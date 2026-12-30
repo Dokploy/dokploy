@@ -5,6 +5,13 @@ import { ImportProject } from "~/components/dashboard/project/export-import/impo
 import { HandleProject } from "~/components/dashboard/projects/handle-project";
 import { EmptyState } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "~/components/ui/select";
 import { Skeleton } from "~/components/ui/skeleton";
 import { api } from "~/utils/api";
 import { ProjectCard } from "./project-card";
@@ -16,8 +23,10 @@ import {
 import { ProjectsTable } from "./projects-table";
 import { ProjectsToolbar } from "./projects-toolbar";
 
-// Divisible by 2, 3 and 4, the columns of the grid, so a full page never leaves gaps.
-const PAGE_SIZE = 24;
+// All divisible by 2, 3 and 4, the columns of the grid, so a full page never leaves gaps.
+const PAGE_SIZES = [12, 24, 48, 96];
+const DEFAULT_PAGE_SIZE = 24;
+const PAGE_SIZE_KEY = "projects-page-size";
 const VIEW_KEY = "projects-view";
 const SORT_KEY = "projectsSort";
 
@@ -44,6 +53,10 @@ export const ProjectsHome = () => {
 	);
 	const [tagIds, setTagIds] = useState<string[]>([]);
 	const [page, setPage] = useState(0);
+	const [pageSize, setPageSize] = useState(() => {
+		const saved = Number(localStorage.getItem(PAGE_SIZE_KEY));
+		return PAGE_SIZES.includes(saved) ? saved : DEFAULT_PAGE_SIZE;
+	});
 
 	const rows = useMemo(
 		() =>
@@ -77,10 +90,10 @@ export const ProjectsHome = () => {
 			: compareRows(b, a, sortField),
 	);
 
-	const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+	const pageCount = Math.max(1, Math.ceil(shown.length / pageSize));
 	const currentPage = Math.min(page, pageCount - 1);
-	const pageStart = currentPage * PAGE_SIZE;
-	const pageRows = shown.slice(pageStart, pageStart + PAGE_SIZE);
+	const pageStart = currentPage * pageSize;
+	const pageRows = shown.slice(pageStart, pageStart + pageSize);
 	const pad = (n: number) => String(n).padStart(2, "0");
 
 	return (
@@ -167,13 +180,38 @@ export const ProjectsHome = () => {
 						) : (
 							<ProjectsTable rows={pageRows} />
 						)}
-						{pageCount > 1 && (
-							<div className="flex items-center gap-3">
-								<span className="text-sm text-muted-foreground tabular-nums">
+						{shown.length > Math.min(...PAGE_SIZES) && (
+							<div className="flex flex-wrap items-center gap-3">
+								<span className="text-sm text-muted-foreground tabular-nums max-sm:w-full">
 									{pad(pageStart + 1)} - {pad(pageStart + pageRows.length)} of{" "}
 									{shown.length}
 								</span>
 								<span className="flex-1" />
+								<Select
+									value={String(pageSize)}
+									onValueChange={(value) => {
+										const next = Number(value);
+										// Stay on the page that has the first project in view.
+										setPage(Math.floor(pageStart / next));
+										setPageSize(next);
+										localStorage.setItem(PAGE_SIZE_KEY, value);
+									}}
+								>
+									<SelectTrigger
+										size="sm"
+										aria-label="Projects per page"
+										className="w-[110px] data-[size=sm]:h-8"
+									>
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										{PAGE_SIZES.map((size) => (
+											<SelectItem key={size} value={String(size)}>
+												{size} / page
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
 								<Button
 									variant="outline"
 									size="sm"
