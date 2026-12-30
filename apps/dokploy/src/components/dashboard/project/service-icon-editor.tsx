@@ -24,11 +24,12 @@ const ServiceIconPicker = lazy(() =>
 
 export const ServiceIconEditor = ({ service }: { service: CanvasService }) => {
 	const [open, setOpen] = useState(false);
+	const [isReading, setIsReading] = useState(false);
 	const utils = api.useUtils();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const application = api.application.update.useMutation();
 	const compose = api.compose.update.useMutation();
-	const isPending = application.isPending || compose.isPending;
+	const isBusy = isReading || application.isPending || compose.isPending;
 
 	const save = async (icon: string | null) => {
 		try {
@@ -82,13 +83,17 @@ export const ServiceIconEditor = ({ service }: { service: CanvasService }) => {
 						</div>
 					}
 				>
-					<ServiceIconPicker disabled={isPending} onSelect={save} />
+					<ServiceIconPicker
+						disabled={isBusy}
+						onReadingChange={setIsReading}
+						onSelect={save}
+					/>
 				</Suspense>
 				{service.icon && (
 					<DialogFooter>
 						<Button
 							variant="secondary"
-							disabled={isPending}
+							disabled={isBusy}
 							onClick={() => save(null)}
 						>
 							Remove icon

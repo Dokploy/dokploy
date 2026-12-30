@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Dropzone } from "~/components/ui/dropzone";
 import { type BundledIcon, bundledIcons } from "~/lib/bundled-icons";
@@ -9,10 +9,21 @@ import { sanitizeSvg } from "~/utils/sanitize-svg";
 const MAX_SIZE = 2 * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/svg+xml"];
 
-const toDataUrl = ({ hex, path }: BundledIcon) =>
-	`data:image/svg+xml;base64,${btoa(
-		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#${hex}"><path d="${path}"/></svg>`,
+// A saved icon is one image for both themes, so dark icons carry a white tile
+// that keeps them visible on a dark background.
+const isDark = (hex: string) => /^([0-7].){3}$/.test(hex);
+
+const toDataUrl = ({ hex, path }: BundledIcon) => {
+	const [viewBox, tile] = isDark(hex)
+		? [
+				"-4 -4 32 32",
+				'<rect x="-4" y="-4" width="32" height="32" rx="6" fill="#fff"/>',
+			]
+		: ["0 0 24 24", ""];
+	return `data:image/svg+xml;base64,${btoa(
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${tile}<path fill="#${hex}" d="${path}"/></svg>`,
 	)}`;
+};
 
 const canRender = (src: string) =>
 	new Promise<boolean>((resolve) => {
@@ -30,10 +41,23 @@ const readSvg = async (file: File) => {
 
 interface Props {
 	disabled: boolean;
+	onReadingChange: (isReading: boolean) => void;
 	onSelect: (icon: string) => void;
 }
 
-export const ServiceIconPicker = ({ disabled, onSelect }: Props) => {
+export const ServiceIconPicker = ({
+	disabled,
+	onReadingChange,
+	onSelect,
+}: Props) => {
+	const isOpen = useRef(false);
+	useEffect(() => {
+		isOpen.current = true;
+		return () => {
+			isOpen.current = false;
+		};
+	}, []);
+
 	const [query, setQuery] = useState("");
 	const q = query.trim().toLowerCase();
 	const icons = bundledIcons.filter(
@@ -42,7 +66,8 @@ export const ServiceIconPicker = ({ disabled, onSelect }: Props) => {
 
 	const upload = async (files: FileList | null) => {
 		const file = files?.[0];
-		if (!file) return;
+		// Dropzone still forwards dropped files while it is disabled.
+		if (!file || disabled) return;
 		if (!ACCEPTED_TYPES.includes(file.type)) {
 			toast.error("Only PNG, JPG and SVG files are allowed");
 			return;
@@ -51,10 +76,13 @@ export const ServiceIconPicker = ({ disabled, onSelect }: Props) => {
 			toast.error("The image must be 2 MB or smaller");
 			return;
 		}
+		onReadingChange(true);
 		const icon = await (file.type === "image/svg+xml"
 			? readSvg(file)
 			: resizeImage(file, 256)
 		).catch(() => null);
+		onReadingChange(false);
+		if (!isOpen.current) return;
 		if (!icon) {
 			toast.error("This file is not a valid image");
 			return;
@@ -96,14 +124,7 @@ export const ServiceIconPicker = ({ disabled, onSelect }: Props) => {
 								onClick={() => onSelect(toDataUrl(icon))}
 								className="flex min-w-0 flex-col items-center gap-1.5 rounded-md p-2 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
 							>
-								<svg
-									viewBox="0 0 24 24"
-									fill={`#${icon.hex}`}
-									className="size-6"
-									aria-hidden
-								>
-									<path d={icon.path} />
-								</svg>
+								<img src={toDataUrl(icon)} alt="" className="size-6" />
 								<span className="w-full truncate text-center text-xs text-muted-foreground">
 									{icon.title}
 								</span>
