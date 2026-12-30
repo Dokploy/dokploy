@@ -39,6 +39,9 @@ import { withSensitiveVerification } from "~/lib/sensitive-action";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
+const ROW_MENU_BUTTON =
+	"inline-flex size-9 items-center justify-center rounded-md border border-border bg-input/30 text-muted-foreground hover:bg-accent hover:text-foreground";
+
 type Tab = "members" | "invitations" | "access" | "roles" | "security";
 
 export function UsersSection() {
@@ -244,7 +247,7 @@ function MembersTable() {
 													<>
 														<DropdownMenuTrigger
 															aria-label={`Actions for ${member.user.email}`}
-															className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-input/30 text-muted-foreground hover:bg-accent hover:text-foreground"
+															className={ROW_MENU_BUTTON}
 														>
 															<MoreVertical className="size-4" />
 														</DropdownMenuTrigger>
@@ -445,7 +448,7 @@ function InvitationsTable() {
 									<DropdownMenu>
 										<DropdownMenuTrigger
 											aria-label={`Actions for ${invitation.email}`}
-											className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-input/30 text-muted-foreground hover:bg-accent hover:text-foreground"
+											className={ROW_MENU_BUTTON}
 										>
 											<MoreVertical className="size-4" />
 										</DropdownMenuTrigger>

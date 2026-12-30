@@ -74,6 +74,7 @@ const getSource = (service: {
 	gitlabRepository: string | null;
 	bitbucketRepository: string | null;
 	giteaRepository: string | null;
+	azureDevopsRepository: string | null;
 	dockerImage?: string | null;
 }) => {
 	const picked: Record<string, string | null | undefined> = {
@@ -81,6 +82,7 @@ const getSource = (service: {
 		gitlab: service.gitlabRepository,
 		bitbucket: service.bitbucketRepository,
 		gitea: service.giteaRepository,
+		"azure-devops": service.azureDevopsRepository,
 		docker: service.dockerImage,
 	};
 	return picked[service.sourceType] ? service.sourceType : undefined;

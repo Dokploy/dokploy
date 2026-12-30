@@ -133,7 +133,6 @@ export const Canvas = ({
 	loading,
 	onOpen,
 }: Props) => {
-	const utils = api.useUtils();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { canDeploy, act, dialog } = useNodeActions(environmentId);
 	const { usage, canSeeUsage, loadingUsage } = useServiceUsage(environmentId);

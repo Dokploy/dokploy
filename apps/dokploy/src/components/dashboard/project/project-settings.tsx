@@ -193,7 +193,6 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 								<ProjectAvatar
 									name={name}
 									icon={projectIconSchema.safeParse(icon).data}
-									className="size-10 rounded-md border border-input bg-muted text-[15px] font-medium"
 								/>
 								<Input
 									id="project-icon"

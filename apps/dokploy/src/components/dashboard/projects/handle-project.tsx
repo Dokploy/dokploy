@@ -218,7 +218,6 @@ export const HandleProject = ({ projectId }: Props) => {
 										<ProjectAvatar
 											name={form.watch("name")}
 											icon={projectIconSchema.safeParse(field.value).data}
-											className="size-10 rounded-md border border-input bg-muted text-[15px] font-medium"
 										/>
 										<FormControl>
 											<Input

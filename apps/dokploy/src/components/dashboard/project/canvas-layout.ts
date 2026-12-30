@@ -118,8 +118,9 @@ const MIN_BEND = 48;
 export const cardHeight = (hasVolumes: boolean) =>
 	NODE_HEIGHT + (hasVolumes ? VOLUME_HEIGHT : 0);
 
-/** Keeps the end of a straight line off the rounded corners. */
+/** Keep the ends of lines off the rounded corners. */
 const ALIGN_INSET = 14;
+const PORT_INSET = 22;
 
 /** The part of two cards that lies side by side or above each other, where a straight line can join them. */
 const sharedRange = (a: Card, b: Card, axis: "x" | "y") => {
@@ -165,9 +166,6 @@ export const connectionSides = (from: Card, to: Card): [Side, Side] => {
 export type Port = { side: Side; at: number };
 
 const PORT_GAP = 22;
-/** Keeps lines off the rounded corners. */
-const PORT_INSET = 22;
-
 const isVertical = (side: Side) => side === "top" || side === "bottom";
 
 const portPoint = (card: Card, { side, at }: Port): Point => {

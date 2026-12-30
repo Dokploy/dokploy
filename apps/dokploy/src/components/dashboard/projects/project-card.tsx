@@ -28,11 +28,7 @@ export const ProjectCard = ({ project, services }: ProjectRow) => {
 			</div>
 			<div className="app-sheet flex flex-1 flex-col gap-3 p-4">
 				<div className="flex items-center gap-3">
-					<ProjectAvatar
-						name={project.name}
-						icon={project.icon}
-						className="size-10 rounded-md border border-input bg-muted text-[15px] font-medium"
-					/>
+					<ProjectAvatar name={project.name} icon={project.icon} />
 					<Link
 						to="/project/$projectId"
 						params={{ projectId: project.projectId }}

@@ -26,13 +26,7 @@ const Chain = ({ className }: { className?: string }) => {
 	);
 };
 
-interface Props {
-	icon: LucideIcon;
-	children: ReactNode;
-}
-
-/** A notice on two chains: the first hangs from the top of the window, the next ones from the sign above. */
-export const HangingSign = ({ icon: Icon, children }: Props) => {
+const useSway = (duration: number) => {
 	const reducedMotion = useReducedMotion();
 	const [scope, animate] = useAnimate<HTMLDivElement>();
 
@@ -41,9 +35,21 @@ export const HangingSign = ({ icon: Icon, children }: Props) => {
 		animate(
 			scope.current,
 			{ rotate: [0, 0.7, -0.5, 0.25, 0] },
-			{ duration: 1.4, ease: "easeInOut" },
+			{ duration, ease: "easeInOut" },
 		);
 	};
+
+	return { reducedMotion, scope, nudge };
+};
+
+interface Props {
+	icon: LucideIcon;
+	children: ReactNode;
+}
+
+/** A notice on two chains: the first hangs from the top of the window, the next ones from the sign above. */
+export const HangingSign = ({ icon: Icon, children }: Props) => {
+	const { reducedMotion, scope, nudge } = useSway(1.4);
 
 	return (
 		<motion.div
@@ -77,17 +83,7 @@ export const HangingSign = ({ icon: Icon, children }: Props) => {
 
 /** A page title on two chains, from the top of the window or of the card around the form on small screens. */
 export const HangingTitle = ({ children }: { children: ReactNode }) => {
-	const reducedMotion = useReducedMotion();
-	const [scope, animate] = useAnimate<HTMLDivElement>();
-
-	const nudge = () => {
-		if (reducedMotion) return;
-		animate(
-			scope.current,
-			{ rotate: [0, 0.7, -0.5, 0.25, 0] },
-			{ duration: 1.8, ease: "easeInOut" },
-		);
-	};
+	const { reducedMotion, scope, nudge } = useSway(1.8);
 
 	return (
 		<motion.div

@@ -3,6 +3,7 @@ import { environments } from "@dokploy/server/db/schema";
 import { TRPCError } from "@trpc/server";
 import { parse } from "dotenv";
 import { eq } from "drizzle-orm";
+import { escapeRegExp } from "../utils/escape-reg-exp";
 
 export interface ConnectableService {
 	id: string;
@@ -18,9 +19,6 @@ export interface ServiceConnection {
 	source: string;
 	target: string;
 }
-
-const escapeRegExp = (value: string) =>
-	value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const mentions = (text: string, name: string, end = "(?![\\w-])") =>
 	new RegExp(`(?<![\\w.-])${escapeRegExp(name)}${end}`, "i").test(text);

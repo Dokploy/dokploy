@@ -25,11 +25,11 @@ import { Textarea } from "~/components/ui/textarea";
 import { api } from "~/utils/api";
 import { WhitelabelingPreview } from "./whitelabeling-preview";
 
-const safeUrlField = z
-	.string()
-	.refine((val) => val === "" || /^https?:\/\//i.test(val), {
-		message: "Only http:// and https:// URLs are allowed",
-	});
+const isHttpUrl = (value: string) => /^https?:\/\//i.test(value);
+
+const safeUrlField = z.string().refine((val) => val === "" || isHttpUrl(val), {
+	message: "Only http:// and https:// URLs are allowed",
+});
 
 const toUrlList = (value: string) =>
 	value
@@ -39,7 +39,7 @@ const toUrlList = (value: string) =>
 
 const logoListField = z
 	.string()
-	.refine((val) => toUrlList(val).every((url) => /^https?:\/\//i.test(url)), {
+	.refine((val) => toUrlList(val).every(isHttpUrl), {
 		message: "Every line has to be an http:// or https:// URL",
 	})
 	.refine((val) => toUrlList(val).length <= 20, {
@@ -86,7 +86,7 @@ const formSchema = z
 			"faviconLightUrl",
 		] as const) {
 			const val = data[field];
-			if (val !== "" && !/^https?:\/\//i.test(val)) {
+			if (val !== "" && !isHttpUrl(val)) {
 				ctx.addIssue({
 					code: z.ZodIssueCode.custom,
 					message: "Only http:// and https:// URLs are allowed",

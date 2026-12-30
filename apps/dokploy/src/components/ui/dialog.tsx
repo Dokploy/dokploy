@@ -89,6 +89,12 @@ function wouldSelectField(content: HTMLElement) {
 	return first.value !== "" || window.matchMedia("(pointer: coarse)").matches;
 }
 
+/** For `onOpenAutoFocus`: keeps the first action button from looking selected. */
+function focusPopup(event: Event) {
+	event.preventDefault();
+	(event.currentTarget as HTMLElement).focus();
+}
+
 function DialogContent({
 	className,
 	children,
@@ -112,10 +118,9 @@ function DialogContent({
 				onOpenAutoFocus={(event) => {
 					onOpenAutoFocus?.(event);
 					if (event.defaultPrevented) return;
-					const content = event.currentTarget as HTMLElement;
-					if (!wouldSelectField(content)) return;
-					event.preventDefault();
-					content.focus();
+					if (wouldSelectField(event.currentTarget as HTMLElement)) {
+						focusPopup(event);
+					}
 				}}
 				onPointerDownOutside={(event) => {
 					if (
@@ -234,5 +239,6 @@ export {
 	DialogPortal,
 	DialogTitle,
 	DialogTrigger,
+	focusPopup,
 	useCloseOwnerMenu,
 };

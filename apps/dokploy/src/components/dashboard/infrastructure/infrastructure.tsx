@@ -23,7 +23,7 @@ import { HandleServers } from "~/components/dashboard/settings/servers/handle-se
 import { SlidingPill } from "~/components/shared/sliding-pill";
 import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
 import { Button } from "~/components/ui/button";
-import { Dialog, DialogContent } from "~/components/ui/dialog";
+import { Dialog, DialogContent, focusPopup } from "~/components/ui/dialog";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { useRenderedPathname } from "~/lib/motion";
 import { api } from "~/utils/api";
@@ -151,11 +151,7 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 				showCloseButton={false}
 				aria-describedby={undefined}
 				className="h-[90dvh] gap-0 overflow-hidden bg-background p-0 sm:max-w-[min(1200px,calc(100%-3rem))]"
-				// Focusing the popup itself keeps the first action button from looking selected.
-				onOpenAutoFocus={(e) => {
-					e.preventDefault();
-					(e.currentTarget as HTMLElement).focus();
-				}}
+				onOpenAutoFocus={focusPopup}
 				// Runs once the closing animation is over; leaving the route earlier would cut it off.
 				onCloseAutoFocus={() => {
 					if (closing) navigate({ to: "/infrastructure", resetScroll: false });

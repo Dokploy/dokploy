@@ -21,6 +21,7 @@ const application = (overrides: Record<string, unknown> = {}) => ({
 	gitlabRepository: null,
 	bitbucketRepository: null,
 	giteaRepository: null,
+	azureDevopsRepository: null,
 	dockerImage: null,
 	domains: [],
 	deployments: [],
@@ -69,6 +70,14 @@ describe("getEnvironmentServices", () => {
 				application({ sourceType: "docker", dockerImage: "nginx:1.29" }),
 			)[0]?.source,
 		).toBe("docker");
+		expect(
+			services(
+				application({
+					sourceType: "azure-devops",
+					azureDevopsRepository: "shop",
+				}),
+			)[0]?.source,
+		).toBe("azure-devops");
 	});
 
 	it("reports a build start only while the latest deployment runs", () => {

@@ -5,6 +5,7 @@ import {
 	DialogContent,
 	DialogHeader,
 	DialogTitle,
+	focusPopup,
 } from "~/components/ui/dialog";
 import {
 	DropdownMenu,
@@ -68,11 +69,7 @@ export const ProjectMenu = ({ projectId, environmentId }: Props) => {
 							? "sm:max-w-[min(1000px,calc(100%-3rem))]"
 							: "sm:max-w-[min(760px,calc(100%-3rem))]",
 					)}
-					// Focusing the popup itself keeps the first action button from looking selected.
-					onOpenAutoFocus={(e) => {
-						e.preventDefault();
-						(e.currentTarget as HTMLElement).focus();
-					}}
+					onOpenAutoFocus={focusPopup}
 					onEscapeKeyDown={(e) => {
 						// Escape in a field should not throw away what was typed.
 						if ((e.target as HTMLElement).closest("input, textarea")) {

@@ -87,6 +87,7 @@ export const findEnvironmentById = async (environmentId: string) => {
 					gitlabRepository: true,
 					bitbucketRepository: true,
 					giteaRepository: true,
+					azureDevopsRepository: true,
 					dockerImage: true,
 				},
 			},
@@ -218,6 +219,7 @@ export const findEnvironmentById = async (environmentId: string) => {
 					gitlabRepository: true,
 					bitbucketRepository: true,
 					giteaRepository: true,
+					azureDevopsRepository: true,
 				},
 			},
 			libsql: {

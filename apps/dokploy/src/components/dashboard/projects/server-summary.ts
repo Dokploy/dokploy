@@ -1,5 +1,5 @@
 /** "inactive" is a server switched off by its plan, which says nothing about whether it can be reached. */
-export type ServerState = "reachable" | "unreachable" | "checking" | "inactive";
+type ServerState = "reachable" | "unreachable" | "checking" | "inactive";
 
 export const summarizeServers = (states: ServerState[]) => {
 	const count = (state: ServerState) =>

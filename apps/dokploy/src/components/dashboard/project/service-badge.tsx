@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import {
+	AzureDevopsIcon,
 	BitbucketIcon,
 	DockerIcon,
 	GiteaIcon,
@@ -15,6 +16,7 @@ const SOURCE_ICONS: Record<string, ComponentType<{ className?: string }>> = {
 	gitlab: GitlabIcon,
 	bitbucket: BitbucketIcon,
 	gitea: GiteaIcon,
+	"azure-devops": AzureDevopsIcon,
 	docker: DockerIcon,
 };
 

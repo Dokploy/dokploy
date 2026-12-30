@@ -7,7 +7,11 @@ interface Props {
 	className?: string;
 }
 
-export const ProjectAvatar = ({ name, icon, className }: Props) => {
+export const ProjectAvatar = ({
+	name,
+	icon,
+	className = "size-10 rounded-md border border-input bg-muted text-[15px] font-medium",
+}: Props) => {
 	const [failedIcon, setFailedIcon] = useState<string>();
 
 	return (
