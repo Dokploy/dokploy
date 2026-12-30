@@ -24,7 +24,7 @@ export const CanvasConnections = memo(
 		return (
 			<svg
 				aria-hidden
-				className="pointer-events-none absolute top-0 left-0 size-px overflow-visible"
+				className="pointer-events-none absolute top-0 left-0 size-px animate-in overflow-visible fade-in-0 duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none"
 			>
 				{lines.map(({ source, target, path, arrow }) => {
 					const live = isRunning(source) && isRunning(target);

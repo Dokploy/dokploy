@@ -4,7 +4,7 @@ import { LayoutGrid, Workflow } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BreadcrumbSeparator } from "~/components/layouts/breadcrumbs";
 import { HeaderSlot } from "~/components/layouts/header";
-import { markProjectView, PROJECT_VIEW_KEY } from "~/lib/project-view";
+import { readProjectView, saveProjectView } from "~/lib/project-view";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { Canvas } from "./canvas";
@@ -26,15 +26,11 @@ const VIEWS = [
 	{ id: "grid", label: "Grid", icon: LayoutGrid },
 ] as const;
 
-type View = (typeof VIEWS)[number]["id"];
-
 export const ProjectPage = () => {
 	const { projectId } = route.useParams();
 	const search = route.useSearch();
 	const navigate = route.useNavigate();
-	const [view, setView] = useState<View>(() =>
-		localStorage.getItem(PROJECT_VIEW_KEY) === "grid" ? "grid" : "canvas",
-	);
+	const [view, setView] = useState(readProjectView);
 	const [phoneBar, setPhoneBar] = useState<HTMLElement | null>(null);
 	const { data: environments } = api.environment.byProjectId.useQuery({
 		projectId,
@@ -94,8 +90,7 @@ export const ProjectPage = () => {
 							setView(id);
 							// Grid shows a service as a full page, which would hide the grid just asked for.
 							if (id === "grid" && selected) openService();
-							localStorage.setItem(PROJECT_VIEW_KEY, id);
-							markProjectView(id);
+							saveProjectView(id);
 						}}
 						className={cn(
 							"flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground",

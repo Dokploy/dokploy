@@ -196,7 +196,8 @@ export const CanvasSkeleton = () => (
 			<div
 				key={i}
 				className={cn(
-					"app-sheet flex h-[86px] w-60 flex-none flex-col",
+					// Late, so a short load goes straight to the real cards instead of flashing these first.
+					"app-sheet flex h-[86px] w-60 flex-none animate-in flex-col fade-in-0 delay-300 duration-200 fill-mode-backwards",
 					i > 2 && "max-md:hidden",
 				)}
 			>
