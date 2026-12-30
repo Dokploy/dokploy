@@ -8,7 +8,7 @@ import { Button } from "~/components/ui/button";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { cn } from "~/lib/utils";
 import { ServiceActions } from "./service-actions";
-import { ServiceBadge } from "./service-badge";
+import { ServiceIconEditor } from "./service-icon-editor";
 import { ServiceStatus } from "./service-status";
 import type { CanvasService } from "./services";
 
@@ -108,7 +108,7 @@ export const ServicePanel = ({
 					>
 						<ArrowLeft className="size-4" />
 					</Button>
-					<ServiceBadge service={service} />
+					<ServiceIconEditor service={service} />
 					<div className="flex min-w-0 flex-1 basis-40 flex-col">
 						<span className="flex items-center gap-2">
 							<span className="truncate text-base font-semibold tracking-[-0.01em]">
