@@ -26,7 +26,10 @@ export const ServiceNode = ({
 }: Props) => (
 	<ContextMenu>
 		<ContextMenuTrigger asChild>
-			<div style={{ width: NODE_WIDTH }} className="relative">
+			<div
+				style={{ width: NODE_WIDTH }}
+				className="relative animate-in fade-in-0 zoom-in-94 duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none"
+			>
 				<ServiceCardBody
 					{...card}
 					note={uses.length > 0 ? `, uses ${uses.join(", ")}` : undefined}

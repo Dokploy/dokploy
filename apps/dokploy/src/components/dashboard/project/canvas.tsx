@@ -1,10 +1,9 @@
 import { PlusIcon } from "lucide-react";
-import { animate } from "motion/react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ProjectSkeleton } from "~/components/layouts/page-skeletons";
 import { Button } from "~/components/ui/button";
-import { EASE_OUT, prefersReducedMotion } from "~/lib/motion";
+import { animate, prefersReducedMotion } from "~/lib/motion";
 import { api } from "~/utils/api";
 import { CanvasConnections } from "./canvas-connections";
 import { CanvasControls } from "./canvas-controls";
@@ -175,6 +174,8 @@ export const Canvas = ({
 			),
 		[services, connections, saved, columns],
 	);
+	const positionsRef = useRef(positions);
+	positionsRef.current = positions;
 	const cards = useMemo(() => {
 		const result: Record<string, Card> = {};
 		for (const { id, volumes } of services) {
@@ -214,12 +215,12 @@ export const Canvas = ({
 	}, [services, connections]);
 	const [panning, setPanning] = useState(false);
 	const glideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const cardAnimation = useRef<{ stop: () => void } | null>(null);
+	const stopCards = useRef<(() => void) | null>(null);
 
 	useEffect(() => {
 		setSaved(readPositions(storageKey));
 		autoPan.current = null;
-		return () => cardAnimation.current?.stop();
+		return () => stopCards.current?.();
 	}, [storageKey]);
 	useEffect(() => () => clearTimeout(glideTimer.current ?? undefined), []);
 
@@ -412,7 +413,7 @@ export const Canvas = ({
 
 	const startDrag = (e: React.PointerEvent, id?: string, origin?: Point) => {
 		if (e.button !== 0 || (id && locked)) return;
-		cardAnimation.current?.stop();
+		stopCards.current?.();
 		const start = { x: e.clientX, y: e.clientY };
 		const from = origin ?? { x: view.x, y: view.y };
 		const zoom = view.zoom;
@@ -465,7 +466,7 @@ export const Canvas = ({
 	};
 
 	const moveCards = (next: Record<string, Point>) => {
-		cardAnimation.current?.stop();
+		stopCards.current?.();
 		localStorage.setItem(storageKey, JSON.stringify(next));
 		const target = placeServices(
 			services.map((service) => service.id),
@@ -479,27 +480,28 @@ export const Canvas = ({
 			setSaved(next);
 			return;
 		}
-		const from = positions;
+		// Undo calls this from an older render, where positions are the ones it goes back to.
+		const from = positionsRef.current;
 		// In JS rather than CSS, so the lines follow the cards.
-		cardAnimation.current = animate(0, 1, {
-			duration: 0.45,
-			ease: EASE_OUT,
-			onUpdate: (progress) =>
-				setSaved(
-					Object.fromEntries(
-						Object.entries(target).map(([id, to]) => {
-							const start = from[id] ?? to;
-							return [
-								id,
-								{
-									x: start.x + (to.x - start.x) * progress,
-									y: start.y + (to.y - start.y) * progress,
-								},
-							];
-						}),
-					),
+		stopCards.current = animate(450, (progress) => {
+			if (progress === 1) {
+				setSaved(next);
+				return;
+			}
+			setSaved(
+				Object.fromEntries(
+					Object.entries(target).map(([id, to]) => {
+						const start = from[id] ?? to;
+						return [
+							id,
+							{
+								x: start.x + (to.x - start.x) * progress,
+								y: start.y + (to.y - start.y) * progress,
+							},
+						];
+					}),
 				),
-			onComplete: () => setSaved(next),
+			);
 		});
 	};
 
