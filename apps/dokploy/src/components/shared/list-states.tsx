@@ -161,7 +161,7 @@ export function Row({
 	dimmed?: boolean;
 }) {
 	return (
-		<div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-muted">
+		<div className="relative flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-muted">
 			<div
 				className={cn(
 					"flex min-w-0 flex-1 basis-48 flex-col gap-0.5",
@@ -179,7 +179,9 @@ export function Row({
 				<div className="flex shrink-0 items-center gap-3">
 					{status}
 					{actions && (
-						<div className="flex shrink-0 items-center gap-0.5">{actions}</div>
+						<div className="relative flex shrink-0 items-center gap-0.5">
+							{actions}
+						</div>
 					)}
 				</div>
 			)}
