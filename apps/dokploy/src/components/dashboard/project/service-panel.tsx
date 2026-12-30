@@ -45,7 +45,10 @@ export const ServicePanel = ({
 	sections,
 	menu,
 }: Props) => {
-	const { tab } = route.useSearch();
+	const search = route.useSearch();
+	const [tab, setShownTab] = useState(search.tab);
+	// Closing also clears the tab from the URL; following it would switch tabs while the panel slides out.
+	if (search.service && tab !== search.tab) setShownTab(search.tab);
 	const close = useCloseService();
 	const isPage = useServiceLayout() === "page";
 	const navigate = route.useNavigate();

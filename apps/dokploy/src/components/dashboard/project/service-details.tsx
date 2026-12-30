@@ -9,6 +9,7 @@ import {
 	useState,
 } from "react";
 import { Skeleton } from "~/components/ui/skeleton";
+import { cn } from "~/lib/utils";
 import { ServiceLayoutContext } from "./service-layout";
 import type { CanvasService } from "./services";
 import { useCloseService } from "./use-close-service";
@@ -91,7 +92,15 @@ const RATIO_KEY = "service-panel-ratio";
 const MIN_RATIO = 0.45;
 const MAX_RATIO = 0.7;
 
-const ServiceDrawer = ({ service }: { service: CanvasService }) => {
+const CLOSE_MS = 250;
+
+const ServiceDrawer = ({
+	service,
+	closing,
+}: {
+	service: CanvasService;
+	closing: boolean;
+}) => {
 	const close = useCloseService();
 	const drawerRef = useRef<HTMLDivElement>(null);
 	const [ratio, setRatio] = useState<number | null>(
@@ -101,7 +110,7 @@ const ServiceDrawer = ({ service }: { service: CanvasService }) => {
 	useEffect(() => {
 		// After creating a service focus is left outside the drawer (on body or the Create button), where the aside's own handler never sees Escape.
 		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key !== "Escape" || isDrawerStacked()) return;
+			if (e.key !== "Escape" || closing || isDrawerStacked()) return;
 			const target = e.target as HTMLElement;
 			if (
 				target.closest(
@@ -148,13 +157,18 @@ const ServiceDrawer = ({ service }: { service: CanvasService }) => {
 					? ({ "--panel-w": `${ratio * 100}%` } as CSSProperties)
 					: undefined
 			}
-			className="absolute top-3 right-0 bottom-0 z-20 w-[clamp(max(45%,min(480px,70%)),var(--panel-w,60%),70%)] max-lg:top-0 max-lg:w-full"
+			className={cn(
+				"absolute top-3 right-0 bottom-0 z-20 w-[clamp(max(45%,min(480px,70%)),var(--panel-w,60%),70%)] motion-reduce:animate-none max-lg:top-0 max-lg:w-full",
+				closing
+					? "pointer-events-none animate-out slide-out-to-right-full duration-250 ease-[cubic-bezier(0.4,0,1,1)] fill-mode-forwards"
+					: "animate-in slide-in-from-right-full duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]",
+			)}
 		>
 			<aside
 				aria-label="Service details"
 				onKeyDown={(e) => {
 					// Dialogs and menus are portaled, so their Escape still bubbles here through the React tree.
-					if (e.key !== "Escape" || isDrawerStacked()) return;
+					if (e.key !== "Escape" || closing || isDrawerStacked()) return;
 					if (!e.currentTarget.contains(e.target as Node)) return;
 					close();
 				}}
@@ -191,5 +205,15 @@ export const ServicePage = ({ service }: { service: CanvasService }) => (
 	</ServiceLayoutContext.Provider>
 );
 
-export const ServiceDetails = ({ service }: { service?: CanvasService }) =>
-	service && <ServiceDrawer service={service} />;
+export const ServiceDetails = ({ service }: { service?: CanvasService }) => {
+	const [shown, setShown] = useState(service);
+	if (service && service !== shown) setShown(service);
+
+	useEffect(() => {
+		if (service) return;
+		const timer = setTimeout(() => setShown(undefined), CLOSE_MS);
+		return () => clearTimeout(timer);
+	}, [service]);
+
+	return shown && <ServiceDrawer service={shown} closing={!service} />;
+};
