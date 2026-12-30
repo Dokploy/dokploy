@@ -33,6 +33,7 @@ import {
 	CommandList,
 	CommandSeparator,
 } from "~/components/ui/command";
+import { isSearchShortcut } from "~/lib/search-shortcut";
 import { SIGN_IN_REQUIREMENT_PATH } from "~/lib/sign-in-requirement";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -85,10 +86,9 @@ export const SearchCommand = () => {
 
 	React.useEffect(() => {
 		const down = (e: KeyboardEvent) => {
-			if (e.code === "KeyJ" && (e.metaKey || e.ctrlKey)) {
-				e.preventDefault();
-				setOpen((open) => !open);
-			}
+			if (!isSearchShortcut(e)) return;
+			e.preventDefault();
+			setOpen((open) => !open);
 		};
 
 		document.addEventListener("keydown", down);

@@ -1,8 +1,9 @@
 import { Search } from "lucide-react";
+import { isMac } from "~/lib/is-mac";
 
 const openSearch = () =>
 	document.dispatchEvent(
-		new KeyboardEvent("keydown", { code: "KeyJ", metaKey: true }),
+		new KeyboardEvent("keydown", { code: "KeyK", metaKey: true }),
 	);
 
 export const SearchButton = () => (
@@ -16,10 +17,10 @@ export const SearchButton = () => (
 		<Search className="size-4 flex-none" />
 		<span className="flex-1 truncate max-xl:hidden">Search...</span>
 		<span className="flex gap-1 max-xl:hidden">
-			{["⌘", "J"].map((key) => (
+			{[isMac() ? "⌘" : "Ctrl", "K"].map((key) => (
 				<kbd
 					key={key}
-					className="flex size-5 items-center justify-center rounded bg-muted font-sans text-[11px] font-medium"
+					className="flex h-5 min-w-5 items-center justify-center rounded bg-muted px-1 font-sans text-[11px] font-medium"
 				>
 					{key}
 				</kbd>
