@@ -19,13 +19,24 @@ import {
 	X,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
 	SETTINGS_GROUPS,
 	SETTINGS_SECTION_META,
 } from "~/components/dashboard/settings/section-meta";
 import { AccountMenu } from "~/components/layouts/account-menu";
 import { SlidingPill } from "~/components/shared/sliding-pill";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "~/components/ui/popover";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
+} from "~/components/ui/tooltip";
 import { EASE_OUT } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -94,6 +105,28 @@ const itemClass = (active: boolean, collapsed: boolean) =>
 		collapsed && "justify-center px-0!",
 	);
 
+const ItemTooltip = ({
+	label,
+	collapsed,
+	children,
+}: {
+	label: string;
+	collapsed: boolean;
+	children: ReactNode;
+}) =>
+	collapsed ? (
+		<TooltipProvider>
+			<Tooltip>
+				<TooltipTrigger asChild>{children}</TooltipTrigger>
+				<TooltipContent side="right" sideOffset={8}>
+					{label}
+				</TooltipContent>
+			</Tooltip>
+		</TooltipProvider>
+	) : (
+		children
+	);
+
 const useSettingsSections = () => {
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
@@ -129,15 +162,136 @@ interface SettingsGroupsProps {
 	sections: ReturnType<typeof useSettingsSections>;
 	pathname: string;
 	collapsed: boolean;
-	onExpand?: () => void;
 	onNavigate?: () => void;
 }
+
+interface SectionLinkProps {
+	section: SettingsGroupsProps["sections"][number];
+	current: boolean;
+	onClick?: () => void;
+}
+
+const SectionLink = ({ section, current, onClick }: SectionLinkProps) => (
+	<Link
+		to="/settings/$section"
+		params={{ section: section.key }}
+		onClick={onClick}
+		aria-current={current ? "page" : undefined}
+		className={cn(itemClass(current, false), "h-8 rounded-md px-2 text-[13px]")}
+	>
+		<span className="flex-1 truncate">{section.label}</span>
+	</Link>
+);
+
+const CLOSE_DELAY_MS = 150;
+
+const CollapsedSettingsGroups = ({
+	sections,
+	activeKey,
+}: {
+	sections: SettingsGroupsProps["sections"];
+	activeKey?: string;
+}) => {
+	const [openGroup, setOpenGroup] = useState<SidebarGroup>();
+	const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+		undefined,
+	);
+	const openedByKeyboard = useRef(false);
+	const activeGroup = sections.find((s) => s.key === activeKey)?.group;
+
+	useEffect(() => () => clearTimeout(closeTimer.current), []);
+
+	const show = (group: SidebarGroup, byKeyboard = false) => {
+		clearTimeout(closeTimer.current);
+		openedByKeyboard.current = byKeyboard;
+		setOpenGroup(group);
+	};
+	const close = () => {
+		clearTimeout(closeTimer.current);
+		setOpenGroup(undefined);
+	};
+	// Leaves time to cross the gap between the icon and the menu.
+	const closeSoon = () => {
+		clearTimeout(closeTimer.current);
+		closeTimer.current = setTimeout(close, CLOSE_DELAY_MS);
+	};
+	// Hovering must not take the focus away from what the user is typing in.
+	const keepFocus = (event: Event) => {
+		if (!openedByKeyboard.current) event.preventDefault();
+	};
+
+	return SIDEBAR_GROUPS.map((group) => {
+		const items = sections.filter((section) => section.group === group);
+		if (items.length === 0) return null;
+		const Icon = GROUP_ICONS[group];
+		const active = activeGroup === group;
+		return (
+			<Popover
+				key={group}
+				open={openGroup === group}
+				onOpenChange={(open) => !open && close()}
+			>
+				<PopoverTrigger
+					aria-label={group}
+					data-pill={active}
+					onPointerEnter={(event) =>
+						event.pointerType === "mouse" && show(group)
+					}
+					onPointerLeave={(event) =>
+						event.pointerType === "mouse" && closeSoon()
+					}
+					onClick={(event) => {
+						// The default would close the menu that hovering just opened.
+						event.preventDefault();
+						show(group, event.detail === 0);
+					}}
+					className={cn(
+						itemClass(active, true),
+						"h-10 text-sm",
+						openGroup === group && !active && "bg-sidebar-accent",
+					)}
+				>
+					<Icon className="size-4 flex-none text-sidebar-foreground" />
+				</PopoverTrigger>
+				<PopoverContent
+					side="right"
+					align="start"
+					sideOffset={8}
+					collisionPadding={8}
+					aria-label={group}
+					onOpenAutoFocus={(event) => {
+						event.preventDefault();
+						if (!openedByKeyboard.current) return;
+						(event.currentTarget as HTMLElement).querySelector("a")?.focus();
+					}}
+					onCloseAutoFocus={keepFocus}
+					onPointerEnter={() => clearTimeout(closeTimer.current)}
+					onPointerLeave={(event) =>
+						event.pointerType === "mouse" && closeSoon()
+					}
+					className="w-48 gap-0.5 p-1.5"
+				>
+					<span className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
+						{group}
+					</span>
+					{items.map((section) => (
+						<SectionLink
+							key={section.key}
+							section={section}
+							current={section.key === activeKey}
+							onClick={close}
+						/>
+					))}
+				</PopoverContent>
+			</Popover>
+		);
+	});
+};
 
 const SettingsGroups = ({
 	sections,
 	pathname,
 	collapsed,
-	onExpand,
 	onNavigate,
 }: SettingsGroupsProps) => {
 	const activeKey = pathname.startsWith("/settings/")
@@ -152,11 +306,17 @@ const SettingsGroups = ({
 
 	const reducedMotion = useReducedMotion();
 
+	if (collapsed) {
+		return (
+			<CollapsedSettingsGroups sections={sections} activeKey={activeKey} />
+		);
+	}
+
 	return SIDEBAR_GROUPS.map((group) => {
 		const items = sections.filter((section) => section.group === group);
 		if (items.length === 0) return null;
 		const Icon = GROUP_ICONS[group];
-		const open = openGroup === group && !collapsed;
+		const open = openGroup === group;
 		const active = activeGroup === group;
 		return (
 			<div key={group} className="flex flex-none flex-col">
@@ -164,32 +324,23 @@ const SettingsGroups = ({
 					type="button"
 					aria-label={group}
 					aria-expanded={open}
-					title={collapsed ? group : undefined}
 					data-pill={active && !open}
-					onClick={() => {
-						// The options have no room next to the icons, so open the sidebar with them.
-						if (collapsed) onExpand?.();
-						setOpenGroup(open ? undefined : group);
-					}}
+					onClick={() => setOpenGroup(open ? undefined : group)}
 					className={cn(
-						itemClass(active && !open, collapsed),
+						itemClass(active && !open, false),
 						"h-10 gap-2 px-2 text-left text-sm",
 						active && "text-sidebar-accent-foreground",
 					)}
 				>
 					<Icon className="size-4 flex-none text-sidebar-foreground" />
-					{!collapsed && (
-						<>
-							<span className="flex-1 truncate">{group}</span>
-							<ChevronRight
-								aria-hidden
-								className={cn(
-									"size-3.5 flex-none transition-transform",
-									open && "rotate-90",
-								)}
-							/>
-						</>
-					)}
+					<span className="flex-1 truncate">{group}</span>
+					<ChevronRight
+						aria-hidden
+						className={cn(
+							"size-3.5 flex-none transition-transform",
+							open && "rotate-90",
+						)}
+					/>
 				</button>
 				<AnimatePresence initial={false}>
 					{open && (
@@ -204,24 +355,14 @@ const SettingsGroups = ({
 							className="overflow-hidden"
 						>
 							<div className="mt-1 ml-4 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
-								{items.map((section) => {
-									const current = section.key === activeKey;
-									return (
-										<Link
-											key={section.key}
-											to="/settings/$section"
-											params={{ section: section.key }}
-											onClick={onNavigate}
-											aria-current={current ? "page" : undefined}
-											className={cn(
-												itemClass(current, false),
-												"h-8 rounded-md px-2 text-[13px]",
-											)}
-										>
-											<span className="flex-1 truncate">{section.label}</span>
-										</Link>
-									);
-								})}
+								{items.map((section) => (
+									<SectionLink
+										key={section.key}
+										section={section}
+										current={section.key === activeKey}
+										onClick={onNavigate}
+									/>
+								))}
 							</div>
 						</motion.div>
 					)}
@@ -315,21 +456,25 @@ export const SidebarContent = ({
 				{items.map((item) => {
 					const active = item.match.test(pathname);
 					return (
-						<Link
+						<ItemTooltip
 							key={item.label}
-							to={item.to}
-							onClick={onNavigate}
-							aria-current={active ? "page" : undefined}
-							aria-label={item.label}
-							title={collapsed ? item.label : undefined}
-							className={cn(
-								itemClass(active, collapsed),
-								"h-10 gap-2 px-2 text-sm",
-							)}
+							label={item.label}
+							collapsed={collapsed}
 						>
-							<item.icon className="size-4 flex-none text-sidebar-foreground" />
-							{!collapsed && <span className="truncate">{item.label}</span>}
-						</Link>
+							<Link
+								to={item.to}
+								onClick={onNavigate}
+								aria-current={active ? "page" : undefined}
+								aria-label={item.label}
+								className={cn(
+									itemClass(active, collapsed),
+									"h-10 gap-2 px-2 text-sm",
+								)}
+							>
+								<item.icon className="size-4 flex-none text-sidebar-foreground" />
+								{!collapsed && <span className="truncate">{item.label}</span>}
+							</Link>
+						</ItemTooltip>
 					);
 				})}
 				{settingsSections.length > 0 &&
@@ -347,7 +492,6 @@ export const SidebarContent = ({
 					sections={settingsSections}
 					pathname={pathname}
 					collapsed={collapsed}
-					onExpand={onToggle}
 					onNavigate={onNavigate}
 				/>
 			</nav>
@@ -360,18 +504,22 @@ export const SidebarContent = ({
 			>
 				<SupportChatButton collapsed={collapsed} onOpen={onNavigate} />
 				{footerLinks.map((link) => (
-					<a
+					<ItemTooltip
 						key={link.label}
-						href={link.href}
-						target="_blank"
-						rel="noreferrer"
-						aria-label={link.label}
-						title={collapsed ? link.label : undefined}
-						className={cn(FOOTER_LINK, collapsed && "px-0!")}
+						label={link.label}
+						collapsed={collapsed}
 					>
-						<link.icon className="size-3.5 flex-none" />
-						{!collapsed && <span className="truncate">{link.label}</span>}
-					</a>
+						<a
+							href={link.href}
+							target="_blank"
+							rel="noreferrer"
+							aria-label={link.label}
+							className={cn(FOOTER_LINK, collapsed && "px-0!")}
+						>
+							<link.icon className="size-3.5 flex-none" />
+							{!collapsed && <span className="truncate">{link.label}</span>}
+						</a>
+					</ItemTooltip>
 				))}
 			</div>
 
