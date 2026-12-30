@@ -254,12 +254,17 @@ const findServicePanel = () =>
 
 const measureFrame = () => {
 	const panel = findServicePanel();
-	const drawer = panel?.parentElement;
-	if (!panel || !drawer) return null;
-	// The panel may still be sliding in, so its own rect can't be trusted.
+	if (!panel) return null;
+	const { top, width } = panel.getBoundingClientRect();
+	const { borderTopWidth, borderLeftWidth, borderTopLeftRadius } =
+		getComputedStyle(panel);
 	return {
-		top: drawer.getBoundingClientRect().top + 16,
-		left: window.innerWidth - panel.offsetWidth + 16,
+		top,
+		// The panel may still be sliding in from the right, so its left can't be trusted.
+		left: window.innerWidth - width,
+		borderTopWidth,
+		borderLeftWidth,
+		borderTopLeftRadius,
 	};
 };
 
@@ -339,7 +344,7 @@ export const StackedPanel = ({
 				)}
 				{status}
 				{meta && (
-					<span className="ml-auto shrink-0 text-xs text-muted-foreground max-sm:hidden">
+					<span className="ml-auto flex h-8 shrink-0 items-center rounded-lg bg-foreground/[0.06] px-3 text-xs text-muted-foreground max-sm:hidden">
 						{meta}
 					</span>
 				)}
@@ -347,7 +352,7 @@ export const StackedPanel = ({
 					variant="ghost"
 					size="icon"
 					className={cn(
-						"size-8 shrink-0 text-muted-foreground",
+						"size-8 shrink-0 bg-foreground/[0.06] text-muted-foreground hover:bg-foreground/10",
 						meta ? "max-sm:ml-auto" : "ml-auto",
 					)}
 					aria-label="Close"
