@@ -607,7 +607,7 @@ export function WhitelabelingSettings() {
 					</div>
 				</Block>
 
-				<div className="flex items-center justify-end gap-2 pt-6">
+				<div className="flex items-center justify-end gap-2 pt-6 max-sm:*:flex-1">
 					<DialogAction
 						title="Reset whitelabeling"
 						description="All whitelabeling settings go back to Dokploy's defaults."
@@ -615,7 +615,7 @@ export function WhitelabelingSettings() {
 						onClick={handleReset}
 					>
 						<Button
-							variant="ghost"
+							variant="outline"
 							size="sm"
 							type="button"
 							isLoading={isResetting}
