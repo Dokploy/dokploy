@@ -1,7 +1,7 @@
 import { sortOverviewServices } from "@dokploy/server/services/overview-shared";
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
-import { Boxes, MoreHorizontal, SearchX } from "lucide-react";
+import { Boxes, MoreVertical, Rocket, SearchX, Square } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ServiceStatus } from "~/components/dashboard/project/service-status";
@@ -307,7 +307,7 @@ export const ServicesList = ({ search, onSearchChange }: ListProps) => {
 												className="relative z-10 text-muted-foreground"
 												aria-label={`Actions for ${service.name}`}
 											>
-												<MoreHorizontal className="size-4" />
+												<MoreVertical className="size-4" />
 											</Button>
 										</DropdownMenuTrigger>
 										<DropdownMenuContent align="end">
@@ -316,12 +316,14 @@ export const ServicesList = ({ search, onSearchChange }: ListProps) => {
 													setConfirm({ service, action: "deploy" })
 												}
 											>
+												<Rocket />
 												Deploy
 											</DropdownMenuItem>
 											<DropdownMenuItem
-												className="text-destructive focus:text-destructive"
+												variant="destructive"
 												onSelect={() => setConfirm({ service, action: "stop" })}
 											>
+												<Square />
 												Stop
 											</DropdownMenuItem>
 										</DropdownMenuContent>

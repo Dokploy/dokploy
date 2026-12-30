@@ -1,5 +1,17 @@
 import copy from "copy-to-clipboard";
-import { ChevronDown, MoreHorizontal, Rocket } from "lucide-react";
+import {
+	ChevronDown,
+	Copy,
+	History,
+	ListX,
+	MoreHorizontal,
+	MoreVertical,
+	OctagonX,
+	RefreshCw,
+	Rocket,
+	ScrollText,
+	Trash2,
+} from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -212,23 +224,14 @@ export const ShowDeployments = ({
 					>
 						{title}
 					</button>
-					<span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-						<DateTooltip
-							date={deployment.createdAt}
-							className="whitespace-nowrap"
-						/>
-						{duration && (
-							<span className="shrink-0 whitespace-nowrap">· {duration}</span>
-						)}
+					<span className="truncate text-xs text-muted-foreground">
+						<DateTooltip date={deployment.createdAt} />
+						{duration && ` · ${duration}`}
 						{deployment.description?.trim() &&
-							deployment.description.trim() !== title && (
-								<span className="min-w-0 truncate">
-									·{" "}
-									{deployment.description
-										.trim()
-										.replace(/\b([0-9a-f]{7})[0-9a-f]{33}\b/gi, "$1")}
-								</span>
-							)}
+							deployment.description.trim() !== title &&
+							` · ${deployment.description
+								.trim()
+								.replace(/\b([0-9a-f]{7})[0-9a-f]{33}\b/gi, "$1")}`}
 					</span>
 				</div>
 				<DropdownMenu>
@@ -239,13 +242,14 @@ export const ShowDeployments = ({
 							className="relative size-8 shrink-0 text-muted-foreground"
 							aria-label="Deployment actions"
 						>
-							<MoreHorizontal className="size-4" />
+							<MoreVertical className="size-4" />
 						</Button>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end" className="w-48">
 						<DropdownMenuItem
 							onSelect={() => setActiveLogId(deployment.deploymentId)}
 						>
+							<ScrollText />
 							View logs
 						</DropdownMenuItem>
 						{canRollback && (
@@ -264,7 +268,8 @@ export const ShowDeployments = ({
 									disabled={isRollingBack}
 									onSelect={(e) => e.preventDefault()}
 								>
-									Rollback
+									<History />
+									Roll back to this
 								</DropdownMenuItem>
 							</DialogAction>
 						)}
@@ -283,6 +288,7 @@ export const ShowDeployments = ({
 									disabled={isKillingProcess}
 									onSelect={(e) => e.preventDefault()}
 								>
+									<OctagonX />
 									Kill process
 								</DropdownMenuItem>
 							</DialogAction>
@@ -298,7 +304,8 @@ export const ShowDeployments = ({
 									variant="destructive"
 									onSelect={(e) => e.preventDefault()}
 								>
-									Delete
+									<Trash2 />
+									Delete logs
 								</DropdownMenuItem>
 							</DialogAction>
 						)}
@@ -313,9 +320,9 @@ export const ShowDeployments = ({
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
 					<Button
-						variant="ghost"
+						variant="outline"
 						size="icon"
-						className="size-7 text-muted-foreground"
+						className="size-8 text-muted-foreground"
 						aria-label="Deployment options"
 					>
 						<MoreHorizontal className="size-4" />
@@ -329,12 +336,14 @@ export const ShowDeployments = ({
 								toast.success("Webhook URL copied");
 							}}
 						>
+							<Copy />
 							Copy webhook URL
 						</DropdownMenuItem>
 					)}
 					{refreshToken && canEditService && (
 						<RefreshToken id={id} type={type}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								<RefreshCw />
 								Regenerate webhook
 							</DropdownMenuItem>
 						</RefreshToken>
@@ -342,6 +351,7 @@ export const ShowDeployments = ({
 					{type === "application" && canEditService && (
 						<ShowRollbackSettings applicationId={id}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								<History />
 								Rollback settings
 							</DropdownMenuItem>
 						</ShowRollbackSettings>
@@ -350,6 +360,7 @@ export const ShowDeployments = ({
 					{canCancel && (
 						<KillBuild id={id} type={type}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								<OctagonX />
 								Kill build
 							</DropdownMenuItem>
 						</KillBuild>
@@ -358,6 +369,7 @@ export const ShowDeployments = ({
 					{(type === "compose" ? canDeploy : canCancel) && (
 						<CancelQueues id={id} type={type}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								<ListX />
 								Cancel queued deployments
 							</DropdownMenuItem>
 						</CancelQueues>
@@ -368,6 +380,7 @@ export const ShowDeployments = ({
 								variant="destructive"
 								onSelect={(e) => e.preventDefault()}
 							>
+								<Trash2 />
 								Clear deployments
 							</DropdownMenuItem>
 						</ClearDeployments>

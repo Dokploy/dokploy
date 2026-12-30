@@ -32,7 +32,7 @@ export const describeResult = (action: string, type: ServiceType) => {
 	const finished: Record<string, string> = {
 		start: "started",
 		stop: "stopped",
-		reload: "reloaded",
+		restart: "restarted",
 	};
 	if (action === "deploy" && type !== "application" && type !== "compose") {
 		return "deployed";

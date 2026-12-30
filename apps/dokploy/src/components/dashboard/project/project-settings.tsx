@@ -1,7 +1,7 @@
 import { projectIconSchema } from "@dokploy/server/utils/project-icon-validation";
 import { projectNameSchema } from "@dokploy/server/utils/project-name-validation";
 import { getRouteApi } from "@tanstack/react-router";
-import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { CopyPlus, MoreVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -275,7 +275,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 											className="size-8 text-muted-foreground"
 											aria-label={`Actions for ${environment.name}`}
 										>
-											<MoreHorizontal className="size-4" />
+											<MoreVertical className="size-4" />
 										</Button>
 									</DropdownMenuTrigger>
 									<DropdownMenuContent align="end" className="w-40">
@@ -283,23 +283,26 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 											<DropdownMenuItem
 												onSelect={() => setEditing({ open: true, environment })}
 											>
-												Edit
+												<Pencil />
+												Edit environment
 											</DropdownMenuItem>
 										)}
 										{permissions?.environment.create && (
 											<DropdownMenuItem
 												onSelect={() => onDuplicate(environment)}
 											>
-												Duplicate
+												<CopyPlus />
+												Duplicate environment
 											</DropdownMenuItem>
 										)}
 										{permissions?.environment.delete &&
 											!environment.isDefault && (
 												<DropdownMenuItem
-													className="text-destructive focus:text-destructive"
+													variant="destructive"
 													onSelect={() => setDeleting(environment)}
 												>
-													Delete
+													<Trash2 />
+													Delete environment
 												</DropdownMenuItem>
 											)}
 									</DropdownMenuContent>

@@ -1,4 +1,4 @@
-import { MoreHorizontal } from "lucide-react";
+import { MoreVertical } from "lucide-react";
 import { type MouseEvent, useState } from "react";
 import { ExportProject } from "~/components/dashboard/project/export-import/export-project";
 import { HandleProject } from "~/components/dashboard/projects/handle-project";
@@ -10,6 +10,7 @@ import {
 	DropdownMenuLabel,
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { DeleteProject } from "./delete-project";
 import type { ProjectRow } from "./project-services";
@@ -47,12 +48,14 @@ interface Props {
 	project: ProjectRow["project"];
 	hasServices: boolean;
 	contextMenu: ReturnType<typeof useProjectContextMenu>["contextMenu"];
+	className?: string;
 }
 
 export const ProjectActions = ({
 	project,
 	hasServices,
 	contextMenu,
+	className,
 }: Props) => {
 	const canAct = useCanAct();
 	if (!canAct) return null;
@@ -65,12 +68,15 @@ export const ProjectActions = ({
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
 					<Button
-						variant="ghost"
+						variant="outline"
 						size="icon"
 						aria-label={`Actions for ${project.name}`}
-						className="relative z-10 size-7 text-muted-foreground hover:text-foreground"
+						className={cn(
+							"relative z-10 size-7 text-muted-foreground hover:text-foreground",
+							className,
+						)}
 					>
-						<MoreHorizontal className="size-4" />
+						<MoreVertical className="size-4" />
 					</Button>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end" className="w-52">

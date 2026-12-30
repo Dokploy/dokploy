@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
-import { Plus, PlusIcon } from "lucide-react";
+import { Pencil, Plus, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -412,6 +412,7 @@ export const HandleServers = ({
 								e.preventDefault();
 							}}
 						>
+							<Pencil />
 							Edit Server
 						</DropdownMenuItem>
 					</DialogTrigger>

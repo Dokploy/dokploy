@@ -204,6 +204,7 @@ export const FilesExplorerModal = ({
 						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
+						<FolderOpen />
 						{children}
 					</DropdownMenuItem>
 				) : (

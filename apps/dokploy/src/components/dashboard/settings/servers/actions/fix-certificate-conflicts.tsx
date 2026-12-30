@@ -1,3 +1,4 @@
+import { ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -101,6 +102,7 @@ export const FixCertificateConflicts = ({
 				onSelect={(e) => e.preventDefault()}
 				className="cursor-pointer"
 			>
+				<ShieldAlert />
 				<span>Fix Certificate Conflicts</span>
 			</DropdownMenuItem>
 		</DialogAction>

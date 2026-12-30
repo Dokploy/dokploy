@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Globe, ListX, RotateCw, ScrollText } from "lucide-react";
 import { toast } from "sonner";
 import { UpdateServerIp } from "~/components/dashboard/settings/web-server/update-server-ip";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -49,6 +49,7 @@ export const ShowDokployActions = () => {
 						}}
 						className="cursor-pointer"
 					>
+						<RotateCw />
 						<span>Reload</span>
 					</DropdownMenuItem>
 					<TerminalModal serverId="local">
@@ -59,6 +60,7 @@ export const ShowDokployActions = () => {
 							className="cursor-pointer"
 							onSelect={(e) => e.preventDefault()}
 						>
+							<ScrollText />
 							View Logs
 						</DropdownMenuItem>
 					</ShowModalLogs>
@@ -68,6 +70,7 @@ export const ShowDokployActions = () => {
 							className="cursor-pointer"
 							onSelect={(e) => e.preventDefault()}
 						>
+							<Globe />
 							Update Server IP
 						</DropdownMenuItem>
 					</UpdateServerIp>
@@ -91,6 +94,7 @@ export const ShowDokployActions = () => {
 							className="cursor-pointer"
 							onSelect={(e) => e.preventDefault()}
 						>
+							<ListX />
 							Clean all deployment queue
 						</DropdownMenuItem>
 					</DialogAction>

@@ -1,7 +1,15 @@
 import { Link, useParams } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
 import { format, formatDistanceToNowStrict } from "date-fns";
-import { Mail, MoreHorizontal, Search } from "lucide-react";
+import {
+	Ban,
+	Copy,
+	Mail,
+	MoreVertical,
+	Search,
+	Trash2,
+	UserMinus,
+} from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AddInvitation } from "~/components/dashboard/settings/users/add-invitation";
@@ -245,7 +253,7 @@ function MembersTable() {
 															aria-label={`Actions for ${member.user.email}`}
 															className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-input/30 text-muted-foreground hover:bg-accent hover:text-foreground"
 														>
-															<MoreHorizontal className="size-4" />
+															<MoreVertical className="size-4" />
 														</DropdownMenuTrigger>
 														<DropdownMenuContent align="end">
 															{canChangeRole && (
@@ -273,9 +281,11 @@ function MembersTable() {
 																	onClose={closeMenu}
 																>
 																	<DropdownMenuItem
-																		className="cursor-pointer text-destructive focus:text-destructive"
+																		variant="destructive"
+																		className="cursor-pointer"
 																		onSelect={(e) => e.preventDefault()}
 																	>
+																		<UserMinus />
 																		{isCloud
 																			? "Remove from organization"
 																			: "Delete user"}
@@ -444,7 +454,7 @@ function InvitationsTable() {
 											aria-label={`Actions for ${invitation.email}`}
 											className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-input/30 text-muted-foreground hover:bg-accent hover:text-foreground"
 										>
-											<MoreHorizontal className="size-4" />
+											<MoreVertical className="size-4" />
 										</DropdownMenuTrigger>
 										<DropdownMenuContent align="end">
 											{open && (
@@ -457,6 +467,7 @@ function InvitationsTable() {
 														toast.success("Invitation link copied");
 													}}
 												>
+													<Copy />
 													Copy invitation link
 												</DropdownMenuItem>
 											)}
@@ -465,14 +476,17 @@ function InvitationsTable() {
 													className="cursor-pointer"
 													onSelect={() => cancel(invitation.id)}
 												>
+													<Ban />
 													Cancel invitation
 												</DropdownMenuItem>
 											)}
 											<DropdownMenuItem
-												className="cursor-pointer text-destructive focus:text-destructive"
+												variant="destructive"
+												className="cursor-pointer"
 												onSelect={() => remove(invitation.id)}
 											>
-												Remove
+												<Trash2 />
+												Remove invitation
 											</DropdownMenuItem>
 										</DropdownMenuContent>
 									</DropdownMenu>

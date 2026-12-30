@@ -1,3 +1,4 @@
+import { SquareTerminal } from "lucide-react";
 import type React from "react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
@@ -67,6 +68,7 @@ export const TerminalModal = ({
 						setIsOpen(true);
 					}}
 				>
+					<SquareTerminal />
 					{children}
 				</DropdownMenuItem>
 			)}

@@ -52,7 +52,7 @@ const ProjectTableRow = ({ project, services, health }: ProjectRow) => {
 					{project.name}
 				</Link>
 				{project.description && (
-					<div className="mt-0.5 text-xs text-muted-foreground">
+					<div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
 						{project.description}
 					</div>
 				)}
@@ -83,6 +83,7 @@ const ProjectTableRow = ({ project, services, health }: ProjectRow) => {
 					project={project}
 					hasServices={services.length > 0}
 					contextMenu={contextMenu}
+					className="size-9"
 				/>
 			</td>
 		</tr>

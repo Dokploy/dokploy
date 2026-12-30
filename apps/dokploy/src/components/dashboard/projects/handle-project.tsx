@@ -2,7 +2,7 @@ import { projectIconSchema } from "@dokploy/server/utils/project-icon-validation
 import { projectNameSchema } from "@dokploy/server/utils/project-name-validation";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { useNavigate } from "@tanstack/react-router";
-import { Plus, PlusIcon } from "lucide-react";
+import { Pencil, Plus, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -150,7 +150,8 @@ export const HandleProject = ({ projectId }: Props) => {
 						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
-						<span>Update</span>
+						<Pencil />
+						<span>Update project</span>
 					</DropdownMenuItem>
 				) : (
 					<Button>

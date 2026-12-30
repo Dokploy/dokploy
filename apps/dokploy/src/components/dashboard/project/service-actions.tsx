@@ -1,4 +1,18 @@
-import { MoreVertical, SquareTerminal } from "lucide-react";
+import {
+	ArrowRightLeft,
+	CopyPlus,
+	FolderInput,
+	Link2,
+	type LucideIcon,
+	MoreVertical,
+	Pencil,
+	Play,
+	RefreshCw,
+	RotateCw,
+	Square,
+	SquareTerminal,
+	Trash2,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { DockerTerminalModal } from "~/components/dashboard/settings/web-server/docker-terminal-modal";
@@ -38,6 +52,14 @@ const findHiddenTools = (trigger: HTMLElement | null) =>
 			?.closest("[data-service-header]")
 			?.querySelectorAll<HTMLButtonElement>("button[aria-label]") ?? []),
 	].filter((button) => button.offsetParent === null);
+
+const TRANSFER_LABEL = "Transfer to another server";
+
+const TOOL_ICONS: Record<string, LucideIcon> = {
+	"Open terminal": SquareTerminal,
+	"Copy link": Link2,
+	[TRANSFER_LABEL]: ArrowRightLeft,
+};
 
 interface Props {
 	service: CanvasService;
@@ -125,6 +147,18 @@ export const ServiceActions = ({
 		return null;
 	}
 
+	const transfer = hiddenTools.find((b) => b.ariaLabel === TRANSFER_LABEL);
+	const tools = hiddenTools.filter((b) => b !== transfer);
+	const toolItem = (button: HTMLButtonElement) => {
+		const Icon = TOOL_ICONS[button.ariaLabel ?? ""] ?? Pencil;
+		return (
+			<DropdownMenuItem key={button.ariaLabel} onSelect={() => button.click()}>
+				<Icon />
+				{button.ariaLabel}
+			</DropdownMenuItem>
+		);
+	};
+
 	return (
 		<>
 			{canDeploy && appName && (
@@ -155,7 +189,7 @@ export const ServiceActions = ({
 					<Button
 						ref={moreRef}
 						data-more-actions
-						variant="ghost"
+						variant="outline"
 						size="icon-sm"
 						className="size-8 text-muted-foreground"
 						aria-label="More actions"
@@ -167,54 +201,48 @@ export const ServiceActions = ({
 					align="end"
 					className="w-auto min-w-44 whitespace-nowrap"
 				>
-					{hiddenTools.map((button) => (
-						<DropdownMenuItem
-							key={button.ariaLabel}
-							onSelect={() => button.click()}
-						>
-							{button.ariaLabel}
-						</DropdownMenuItem>
-					))}
-					{hiddenTools.length > 0 && <DropdownMenuSeparator />}
-					{canDeploy && redeploy && (
-						<DropdownMenuItem
-							onSelect={() =>
-								setConfirm({
-									label: "Redeploy",
-									description:
-										"Rebuilds and restarts the service with its current settings.",
-									action: redeploy,
-								})
-							}
-						>
-							Redeploy
-						</DropdownMenuItem>
-					)}
-					{canDeploy && reload && (
-						<DropdownMenuItem
-							onSelect={() =>
-								setConfirm({
-									label: "Reload",
-									description: "Restarts the service without rebuilding it.",
-									action: reload,
-								})
-							}
-						>
-							Reload
-						</DropdownMenuItem>
-					)}
 					{canDeploy && (
 						<>
+							{redeploy && (
+								<DropdownMenuItem
+									onSelect={() =>
+										setConfirm({
+											label: "Redeploy",
+											description:
+												"Rebuilds and restarts the service with its current settings.",
+											action: redeploy,
+										})
+									}
+								>
+									<RefreshCw />
+									Redeploy
+								</DropdownMenuItem>
+							)}
+							{reload && (
+								<DropdownMenuItem
+									onSelect={() =>
+										setConfirm({
+											label: "Restart",
+											description:
+												"Restarts the service without rebuilding it.",
+											action: reload,
+										})
+									}
+								>
+									<RotateCw />
+									Restart
+								</DropdownMenuItem>
+							)}
 							<DropdownMenuItem
 								onSelect={() =>
 									run("Start", () => runServiceAction("start", service))
 								}
 							>
+								<Play />
 								Start
 							</DropdownMenuItem>
-							<DropdownMenuSeparator />
 							<DropdownMenuItem
-								className="text-destructive focus:text-destructive focus:**:text-destructive!"
+								variant="destructive"
 								onSelect={() =>
 									setConfirm({
 										label: "Stop",
@@ -225,34 +253,46 @@ export const ServiceActions = ({
 									})
 								}
 							>
+								<Square />
 								Stop
 							</DropdownMenuItem>
 						</>
 					)}
-					{(canMove || canDuplicate) && (
+					{tools.length > 0 && (
 						<>
 							{canDeploy && <DropdownMenuSeparator />}
-							{canMove && (
-								<DropdownMenuItem onSelect={() => setRelocating("move")}>
-									Move to…
-								</DropdownMenuItem>
-							)}
+							{tools.map(toolItem)}
+						</>
+					)}
+					{(canMove || canDuplicate || transfer) && (
+						<>
+							{(canDeploy || tools.length > 0) && <DropdownMenuSeparator />}
 							{canDuplicate && (
 								<DropdownMenuItem onSelect={() => setRelocating("duplicate")}>
-									Duplicate…
+									<CopyPlus />
+									Duplicate service…
 								</DropdownMenuItem>
 							)}
+							{canMove && (
+								<DropdownMenuItem onSelect={() => setRelocating("move")}>
+									<FolderInput />
+									Move to project…
+								</DropdownMenuItem>
+							)}
+							{transfer && toolItem(transfer)}
 						</>
 					)}
 					{canDelete && (
 						<>
-							{(canDeploy || canMove || canDuplicate) && (
-								<DropdownMenuSeparator />
-							)}
+							{(canDeploy ||
+								canMove ||
+								canDuplicate ||
+								hiddenTools.length > 0) && <DropdownMenuSeparator />}
 							<DropdownMenuItem
-								className="text-destructive focus:text-destructive focus:**:text-destructive!"
+								variant="destructive"
 								onSelect={() => setDeleting(true)}
 							>
+								<Trash2 />
 								Delete service
 							</DropdownMenuItem>
 						</>

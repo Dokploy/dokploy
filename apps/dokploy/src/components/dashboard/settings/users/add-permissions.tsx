@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -357,6 +358,7 @@ export const AddUserPermissions = ({ userId, role, onClose }: Props) => {
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
+					<ShieldCheck />
 					Edit permissions
 				</DropdownMenuItem>
 			</DialogTrigger>
