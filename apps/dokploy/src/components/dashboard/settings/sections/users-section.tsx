@@ -26,8 +26,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
-import { SlidingPill } from "~/components/shared/sliding-pill";
-import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
+import { centerInTabBar, TAB_BAR, tabItem } from "~/components/shared/tab-bar";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -89,7 +88,6 @@ export function UsersSection() {
 		<div className="flex flex-col gap-4">
 			{visible.length > 1 && (
 				<nav aria-label="Members sections" className={TAB_BAR}>
-					<SlidingPill className={TAB_PILL} handoverKey="members-tabs" />
 					{visible.map((t) => (
 						<Link
 							key={t.id}
@@ -101,6 +99,7 @@ export function UsersSection() {
 							params={{ section: "users", tab: t.id }}
 							activeOptions={{ exact: true }}
 							aria-current={t.id === active ? "page" : undefined}
+							ref={t.id === active ? centerInTabBar : undefined}
 							className={tabItem(t.id === active)}
 						>
 							{t.label}

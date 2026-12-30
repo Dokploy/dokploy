@@ -1,12 +1,10 @@
 import { getRouteApi } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
 import { Link2, Search, X } from "lucide-react";
-import { useIsPresent } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
-import { SlidingPill } from "~/components/shared/sliding-pill";
-import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
+import { centerInTabBar, TAB_BAR, tabItem } from "~/components/shared/tab-bar";
 import { Button } from "~/components/ui/button";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { cn } from "~/lib/utils";
@@ -47,11 +45,7 @@ export const ServicePanel = ({
 	sections,
 	menu,
 }: Props) => {
-	const search = route.useSearch();
-	const isPresent = useIsPresent();
-	const [tab, setShownTab] = useState(search.tab);
-	// Closing also clears the tab from the URL; following it would switch tabs while the panel slides out.
-	if (isPresent && tab !== search.tab) setShownTab(search.tab);
+	const { tab } = route.useSearch();
 	const close = useCloseService();
 	const isPage = useServiceLayout() === "page";
 	const navigate = route.useNavigate();
@@ -150,7 +144,6 @@ export const ServicePanel = ({
 					<p className="text-[13px] text-muted-foreground">{description}</p>
 				)}
 				<div role="tablist" className={TAB_BAR}>
-					<SlidingPill className={TAB_PILL} />
 					{tabs.map((s) => (
 						<button
 							key={s.id}
@@ -158,6 +151,7 @@ export const ServicePanel = ({
 							role="tab"
 							aria-selected={s.id === current}
 							onClick={() => setTab(s.id)}
+							ref={s.id === current ? centerInTabBar : undefined}
 							className={tabItem(s.id === current)}
 						>
 							{s.label}

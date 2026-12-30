@@ -18,20 +18,13 @@ import {
 	Users,
 	X,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import {
-	type PointerEvent,
-	type ReactNode,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
 	SETTINGS_GROUPS,
 	SETTINGS_SECTION_META,
 } from "~/components/dashboard/settings/section-meta";
 import { AccountMenu } from "~/components/layouts/account-menu";
-import { SlidingPill } from "~/components/shared/sliding-pill";
+import { OrganizationSwitcher } from "~/components/layouts/organization-switcher";
 import {
 	Popover,
 	PopoverContent,
@@ -43,7 +36,6 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { EASE_OUT } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { useWhitelabeling } from "~/utils/hooks/use-whitelabeling";
@@ -106,7 +98,7 @@ const itemClass = (active: boolean, collapsed: boolean) =>
 	cn(
 		"flex flex-none items-center rounded-lg font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
 		active
-			? "text-sidebar-accent-foreground"
+			? "bg-sidebar-accent text-sidebar-accent-foreground"
 			: "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
 		collapsed && "justify-center px-0!",
 	);
@@ -168,7 +160,6 @@ interface SettingsGroupsProps {
 	sections: ReturnType<typeof useSettingsSections>;
 	pathname: string;
 	collapsed: boolean;
-	hover: ReturnType<typeof useHoveredGroup>;
 	onNavigate?: () => void;
 }
 
@@ -190,8 +181,6 @@ const SectionLink = ({ section, current, onClick }: SectionLinkProps) => (
 	</Link>
 );
 
-const CLOSE_DELAY_MS = 150;
-
 const CollapsedSettingsGroups = ({
 	sections,
 	activeKey,
@@ -200,32 +189,7 @@ const CollapsedSettingsGroups = ({
 	activeKey?: string;
 }) => {
 	const [openGroup, setOpenGroup] = useState<SidebarGroup>();
-	const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-		undefined,
-	);
-	const openedByKeyboard = useRef(false);
 	const activeGroup = sections.find((s) => s.key === activeKey)?.group;
-
-	useEffect(() => () => clearTimeout(closeTimer.current), []);
-
-	const show = (group: SidebarGroup, byKeyboard = false) => {
-		clearTimeout(closeTimer.current);
-		openedByKeyboard.current = byKeyboard;
-		setOpenGroup(group);
-	};
-	const close = () => {
-		clearTimeout(closeTimer.current);
-		setOpenGroup(undefined);
-	};
-	// Leaves time to cross the gap between the icon and the menu.
-	const closeSoon = () => {
-		clearTimeout(closeTimer.current);
-		closeTimer.current = setTimeout(close, CLOSE_DELAY_MS);
-	};
-	// Hovering must not take the focus away from what the user is typing in.
-	const keepFocus = (event: Event) => {
-		if (!openedByKeyboard.current) event.preventDefault();
-	};
 
 	return SIDEBAR_GROUPS.map((group) => {
 		const items = sections.filter((section) => section.group === group);
@@ -236,46 +200,31 @@ const CollapsedSettingsGroups = ({
 			<Popover
 				key={group}
 				open={openGroup === group}
-				onOpenChange={(open) => !open && close()}
+				onOpenChange={(open) => setOpenGroup(open ? group : undefined)}
 			>
-				<PopoverTrigger
-					aria-label={group}
-					data-pill={active}
-					onPointerEnter={(event) =>
-						event.pointerType === "mouse" && show(group)
-					}
-					onPointerLeave={(event) =>
-						event.pointerType === "mouse" && closeSoon()
-					}
-					onClick={(event) => {
-						// The default would close the menu that hovering just opened.
-						event.preventDefault();
-						show(group, event.detail === 0);
-					}}
-					className={cn(
-						itemClass(active, true),
-						"h-10 text-sm",
-						openGroup === group && !active && "bg-sidebar-accent",
-					)}
-				>
-					<Icon className="size-4 flex-none text-sidebar-foreground" />
-				</PopoverTrigger>
+				<ItemTooltip label={group} collapsed>
+					<PopoverTrigger
+						aria-label={group}
+						// Closing the popover returns focus here, which would reopen the tooltip.
+						onFocus={(e) => {
+							if (!e.currentTarget.matches(":focus-visible"))
+								e.preventDefault();
+						}}
+						className={cn(
+							itemClass(active, true),
+							"h-10 text-sm",
+							openGroup === group && !active && "bg-sidebar-accent",
+						)}
+					>
+						<Icon className="size-4 flex-none text-sidebar-foreground" />
+					</PopoverTrigger>
+				</ItemTooltip>
 				<PopoverContent
 					side="right"
 					align="start"
 					sideOffset={8}
 					collisionPadding={8}
 					aria-label={group}
-					onOpenAutoFocus={(event) => {
-						event.preventDefault();
-						if (!openedByKeyboard.current) return;
-						(event.currentTarget as HTMLElement).querySelector("a")?.focus();
-					}}
-					onCloseAutoFocus={keepFocus}
-					onPointerEnter={() => clearTimeout(closeTimer.current)}
-					onPointerLeave={(event) =>
-						event.pointerType === "mouse" && closeSoon()
-					}
 					className="w-48 gap-0.5 p-1.5"
 				>
 					<span className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
@@ -286,7 +235,7 @@ const CollapsedSettingsGroups = ({
 							key={section.key}
 							section={section}
 							current={section.key === activeKey}
-							onClick={close}
+							onClick={() => setOpenGroup(undefined)}
 						/>
 					))}
 				</PopoverContent>
@@ -295,65 +244,10 @@ const CollapsedSettingsGroups = ({
 	});
 };
 
-const HOVER_REST_MS = 80;
-const HOVER_LEAVE_MS = 200;
-const HOVER_MIN_MOVE = 6;
-
-/** Opens a settings group while the mouse rests on it. */
-const useHoveredGroup = () => {
-	const [group, setGroup] = useState<SidebarGroup>();
-	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-	const switchedAt = useRef<{ x: number; y: number } | undefined>(undefined);
-	const dismissed = useRef<SidebarGroup | undefined>(undefined);
-
-	useEffect(() => () => clearTimeout(timer.current), []);
-
-	return {
-		group,
-		onMove: (event: PointerEvent, next: SidebarGroup, isOpen: boolean) => {
-			if (event.pointerType !== "mouse") return;
-			clearTimeout(timer.current);
-			if (dismissed.current !== next) dismissed.current = undefined;
-			if (isOpen || dismissed.current) return;
-			const { clientX: x, clientY: y } = event;
-			if (switchedAt.current) return;
-			timer.current = setTimeout(() => {
-				switchedAt.current = { x, y };
-				setGroup(next);
-			}, HOVER_REST_MS);
-		},
-		onRowLeave: () => clearTimeout(timer.current),
-		// Closing the previous group slides other rows under a mouse that hasn't moved; those must not open.
-		onSidebarMove: ({ clientX, clientY }: PointerEvent) => {
-			const last = switchedAt.current;
-			if (!last) return;
-			if (Math.hypot(clientX - last.x, clientY - last.y) >= HOVER_MIN_MOVE) {
-				switchedAt.current = undefined;
-			}
-		},
-		onSidebarEnter: () => clearTimeout(timer.current),
-		onSidebarLeave: () => {
-			clearTimeout(timer.current);
-			timer.current = setTimeout(() => {
-				switchedAt.current = undefined;
-				dismissed.current = undefined;
-				setGroup(undefined);
-			}, HOVER_LEAVE_MS);
-		},
-		/** After a click, which decides on its own what stays open. */
-		reset: (closed?: SidebarGroup) => {
-			clearTimeout(timer.current);
-			dismissed.current = closed;
-			setGroup(undefined);
-		},
-	};
-};
-
 const SettingsGroups = ({
 	sections,
 	pathname,
 	collapsed,
-	hover,
 	onNavigate,
 }: SettingsGroupsProps) => {
 	const activeKey = pathname.startsWith("/settings/")
@@ -366,8 +260,6 @@ const SettingsGroups = ({
 		if (activeGroup) setOpenGroup(activeGroup);
 	}, [activeGroup]);
 
-	const reducedMotion = useReducedMotion();
-
 	if (collapsed) {
 		return (
 			<CollapsedSettingsGroups sections={sections} activeKey={activeKey} />
@@ -378,7 +270,7 @@ const SettingsGroups = ({
 		const items = sections.filter((section) => section.group === group);
 		if (items.length === 0) return null;
 		const Icon = GROUP_ICONS[group];
-		const open = (hover.group ?? openGroup) === group;
+		const open = openGroup === group;
 		const active = activeGroup === group;
 		return (
 			<div key={group} className="flex flex-none flex-col">
@@ -386,15 +278,7 @@ const SettingsGroups = ({
 					type="button"
 					aria-label={group}
 					aria-expanded={open}
-					data-pill={active && !open}
-					onPointerMove={(event) => hover.onMove(event, group, open)}
-					onPointerLeave={hover.onRowLeave}
-					onClick={() => {
-						// A group that is only open because of the mouse stays open once clicked.
-						const closing = open && openGroup === group;
-						hover.reset(closing ? group : undefined);
-						setOpenGroup(closing ? undefined : group);
-					}}
+					onClick={() => setOpenGroup(open ? undefined : group)}
 					className={cn(
 						itemClass(active && !open, false),
 						"h-10 gap-2 px-2 text-left text-sm",
@@ -405,37 +289,21 @@ const SettingsGroups = ({
 					<span className="flex-1 truncate">{group}</span>
 					<ChevronRight
 						aria-hidden
-						className={cn(
-							"size-3.5 flex-none transition-transform",
-							open && "rotate-90",
-						)}
+						className={cn("size-3.5 flex-none", open && "rotate-90")}
 					/>
 				</button>
-				<AnimatePresence initial={false}>
-					{open && (
-						<motion.div
-							initial={{ height: 0, opacity: 0 }}
-							animate={{ height: "auto", opacity: 1 }}
-							exit={{ height: 0, opacity: 0 }}
-							transition={{
-								duration: reducedMotion ? 0 : 0.26,
-								ease: EASE_OUT,
-							}}
-							className="overflow-hidden"
-						>
-							<div className="mt-1 ml-4 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
-								{items.map((section) => (
-									<SectionLink
-										key={section.key}
-										section={section}
-										current={section.key === activeKey}
-										onClick={onNavigate}
-									/>
-								))}
-							</div>
-						</motion.div>
-					)}
-				</AnimatePresence>
+				{open && (
+					<div className="mt-1 ml-4 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
+						{items.map((section) => (
+							<SectionLink
+								key={section.key}
+								section={section}
+								current={section.key === activeKey}
+								onClick={onNavigate}
+							/>
+						))}
+					</div>
+				)}
 			</div>
 		);
 	});
@@ -498,7 +366,6 @@ export const SidebarContent = ({
 	const settingsSections = sections.filter((section) =>
 		SIDEBAR_GROUPS.some((group) => group === section.group),
 	);
-	const hover = useHoveredGroup();
 	const { config: whitelabeling } = useWhitelabeling();
 	const { data: version } = api.settings.getDokployVersion.useQuery();
 	const pathname = useLocation({ select: (location) => location.pathname });
@@ -518,14 +385,11 @@ export const SidebarContent = ({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-4 text-sidebar-foreground">
+			{onClose && <OrganizationSwitcher className="w-full flex-none" />}
 			<nav
 				aria-label="Primary"
-				onPointerMoveCapture={hover.onSidebarMove}
-				onPointerEnter={hover.onSidebarEnter}
-				onPointerLeave={hover.onSidebarLeave}
 				className="relative isolate flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
 			>
-				<SlidingPill className="rounded-lg bg-sidebar-accent" />
 				{items.map((item) => {
 					const active = item.match.test(pathname);
 					return (
@@ -565,7 +429,6 @@ export const SidebarContent = ({
 					sections={settingsSections}
 					pathname={pathname}
 					collapsed={collapsed}
-					hover={hover}
 					onNavigate={onNavigate}
 				/>
 			</nav>

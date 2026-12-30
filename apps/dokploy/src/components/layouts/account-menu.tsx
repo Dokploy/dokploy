@@ -6,7 +6,6 @@ import {
 	Smartphone,
 	User,
 } from "lucide-react";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { UserAvatar } from "~/components/shared/user-avatar";
 import {
 	DropdownMenu,
@@ -21,9 +20,6 @@ import { api } from "~/utils/api";
 import { useSignOut } from "~/utils/hooks/use-sign-out";
 import { ThemeSwitcher } from "./theme-switcher";
 
-// A little longer than the sidebar takes to change width.
-const SIDEBAR_SETTLE_MS = 400;
-
 interface Props {
 	collapsed?: boolean;
 	onNavigate?: () => void;
@@ -32,49 +28,14 @@ interface Props {
 export const AccountMenu = ({ collapsed = false, onNavigate }: Props) => {
 	const signOut = useSignOut();
 	const { data: user } = api.user.get.useQuery();
-	const [open, setOpen] = useState(false);
-	const triggerRef = useRef<HTMLButtonElement>(null);
-	const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-		undefined,
-	);
-
-	const toggledAt = useRef(Number.NEGATIVE_INFINITY);
-	const previousCollapsed = useRef(collapsed);
-
-	useEffect(() => () => clearTimeout(hoverTimer.current), []);
-
-	useEffect(() => {
-		if (previousCollapsed.current === collapsed) return;
-		previousCollapsed.current = collapsed;
-		toggledAt.current = performance.now();
-		clearTimeout(hoverTimer.current);
-	}, [collapsed]);
-
-	// The close delay lets the pointer cross the gap between the button and the menu.
-	const hover = (next: boolean) => (e: PointerEvent) => {
-		if (e.pointerType !== "mouse") return;
-		// Expanding the sidebar moves this button under a pointer that was on the toggle.
-		if (next && performance.now() - toggledAt.current < SIDEBAR_SETTLE_MS) {
-			return;
-		}
-		clearTimeout(hoverTimer.current);
-		hoverTimer.current = setTimeout(() => setOpen(next), next ? 80 : 200);
-	};
 
 	const fullName =
 		`${user?.user?.firstName ?? ""} ${user?.user?.lastName ?? ""}`.trim();
 
 	return (
-		<DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+		<DropdownMenu>
 			<DropdownMenuTrigger
-				ref={triggerRef}
 				aria-label="Account menu"
-				onPointerEnter={hover(true)}
-				onPointerLeave={hover(false)}
-				onPointerDown={(e) => {
-					// Hovering already opened it, so a click would toggle it closed.
-					if (open && e.pointerType === "mouse") e.preventDefault();
-				}}
 				className={cn(
 					"flex h-10 w-full min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-input px-2 text-left text-sm font-medium outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent",
 					collapsed && "size-8 flex-none justify-center px-0",
@@ -98,13 +59,6 @@ export const AccountMenu = ({ collapsed = false, onNavigate }: Props) => {
 				side="top"
 				align="start"
 				className="w-[max(14rem,var(--radix-dropdown-menu-trigger-width))]"
-				onInteractOutside={(e) => {
-					// The button handles its own clicks.
-					if (triggerRef.current?.contains(e.target as Node))
-						e.preventDefault();
-				}}
-				onPointerEnter={hover(true)}
-				onPointerLeave={hover(false)}
 			>
 				<DropdownMenuLabel className="flex flex-col gap-0.5 py-2.5">
 					<span className="text-sm font-semibold">{fullName || "Account"}</span>

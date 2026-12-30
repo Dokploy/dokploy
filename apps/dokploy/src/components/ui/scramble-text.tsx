@@ -1,4 +1,3 @@
-import { useReducedMotion } from "motion/react";
 import { Fragment, useEffect, useState } from "react";
 
 const CHARS = "!@#$%^&*()_+-=[]{}|;:,.<>?/~░▒▓█▀▄";
@@ -17,11 +16,10 @@ const scramble = (text: string, progress: number) => {
 
 /** Shows the text through random characters, once on load and then every few seconds. */
 export const ScrambleText = ({ text }: { text: string }) => {
-	const reducedMotion = useReducedMotion();
 	const [scrambled, setScrambled] = useState<string | null>(null);
 
 	useEffect(() => {
-		if (reducedMotion) return;
+		if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 		let frame = 0;
 
 		const play = () => {
@@ -50,7 +48,7 @@ export const ScrambleText = ({ text }: { text: string }) => {
 			cancelAnimationFrame(frame);
 			setScrambled(null);
 		};
-	}, [text, reducedMotion]);
+	}, [text]);
 
 	if (scrambled === null) return text;
 

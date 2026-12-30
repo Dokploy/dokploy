@@ -1,6 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { SlidingPill } from "~/components/shared/sliding-pill";
-import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
+import { centerInTabBar, TAB_BAR, tabItem } from "~/components/shared/tab-bar";
 import { api } from "~/utils/api";
 import { BackupsList } from "./backups-list";
 import { DeploymentsList } from "./deployments-list";
@@ -67,7 +66,6 @@ export const ServicesPage = () => {
 			)}
 			{tabs.length > 1 && (
 				<div className={TAB_BAR}>
-					<SlidingPill className={TAB_PILL} />
 					{tabs.map((tab) => (
 						<button
 							key={tab.label}
@@ -85,6 +83,7 @@ export const ServicesPage = () => {
 									},
 								})
 							}
+							ref={tab === active ? centerInTabBar : undefined}
 							className={tabItem(tab === active)}
 						>
 							{tab.label}

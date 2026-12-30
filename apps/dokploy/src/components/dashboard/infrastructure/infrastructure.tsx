@@ -3,6 +3,7 @@ import {
 	Outlet,
 	useLocation,
 	useNavigate,
+	useRouterState,
 	useSearch,
 } from "@tanstack/react-router";
 import {
@@ -20,12 +21,10 @@ import {
 	StackedPanelHost,
 } from "~/components/dashboard/application/deployments/show-deployment";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
-import { SlidingPill } from "~/components/shared/sliding-pill";
-import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
+import { centerInTabBar, TAB_BAR, tabItem } from "~/components/shared/tab-bar";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, focusPopup } from "~/components/ui/dialog";
 import { useSoloCard } from "~/hooks/use-solo-card";
-import { useRenderedPathname } from "~/lib/motion";
 import { api } from "~/utils/api";
 import {
 	INFRA_SECTIONS,
@@ -125,6 +124,10 @@ export const InfrastructurePage = () => {
 	);
 };
 
+/** The path of the page on screen. useLocation is already ahead of it while the next page loads. */
+const useRenderedPathname = () =>
+	useRouterState({ select: (state) => state.matches.at(-1)?.pathname ?? "" });
+
 export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 	const { isPending, server, serverId, sections } =
 		useInfrastructure(serverParam);
@@ -215,7 +218,6 @@ const SectionTabs = ({
 }) => {
 	return (
 		<nav aria-label="Server sections" className={TAB_BAR}>
-			<SlidingPill className={TAB_PILL} />
 			{sections.map((section) => (
 				<Link
 					key={section}
@@ -225,6 +227,7 @@ const SectionTabs = ({
 					replace
 					resetScroll={false}
 					aria-current={section === active ? "page" : undefined}
+					ref={section === active ? centerInTabBar : undefined}
 					className={tabItem(section === active)}
 				>
 					{SECTION_LABELS[section]}
