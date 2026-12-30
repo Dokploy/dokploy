@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { ArrowRight, Rocket } from "lucide-react";
+import { ListLoader } from "~/components/shared/list-states";
 import { StackedCard } from "~/components/shared/stacked-card";
 import { formatDeploymentDuration } from "~/lib/deployment-duration";
 import { cn } from "~/lib/utils";
@@ -131,10 +132,11 @@ export const DeploymentsTable = ({
 export const RecentDeployments = () => {
 	const refetchInterval = useHomeRefresh();
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: deployments } = api.deployment.allCentralized.useQuery(
-		{ limit: LIMIT },
-		{ enabled: !!permissions?.deployment.read, refetchInterval },
-	);
+	const { data: deployments, isPending } =
+		api.deployment.allCentralized.useQuery(
+			{ limit: LIMIT },
+			{ enabled: !!permissions?.deployment.read, refetchInterval },
+		);
 
 	if (!permissions?.deployment.read) return null;
 
@@ -154,7 +156,11 @@ export const RecentDeployments = () => {
 				</Link>
 			}
 		>
-			<DeploymentsTable flush deployments={deployments ?? []} />
+			{isPending ? (
+				<ListLoader rows={LIMIT} />
+			) : (
+				<DeploymentsTable flush deployments={deployments ?? []} />
+			)}
 		</StackedCard>
 	);
 };

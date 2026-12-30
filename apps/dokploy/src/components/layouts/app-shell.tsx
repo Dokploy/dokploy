@@ -2,8 +2,7 @@ import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { Header } from "~/components/layouts/header";
 import { SidebarContent } from "~/components/layouts/sidebar";
 import { Sheet, SheetContent, SheetTitle } from "~/components/ui/sheet";
-
-const STORAGE_KEY = "sidebar-collapsed";
+import { SIDEBAR_STORAGE_KEY } from "~/lib/sidebar";
 
 interface Props {
 	banner?: ReactNode;
@@ -12,12 +11,12 @@ interface Props {
 
 export const AppShell = ({ banner, children }: Props) => {
 	const [collapsed, setCollapsed] = useState(
-		() => localStorage.getItem(STORAGE_KEY) === "true",
+		() => localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true",
 	);
 	const [menuOpen, setMenuOpen] = useState(false);
 
 	const toggle = () => {
-		localStorage.setItem(STORAGE_KEY, String(!collapsed));
+		localStorage.setItem(SIDEBAR_STORAGE_KEY, String(!collapsed));
 		setCollapsed(!collapsed);
 	};
 

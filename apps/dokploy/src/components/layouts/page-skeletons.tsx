@@ -1,6 +1,8 @@
+import { ScriptOnce, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ListLoader } from "~/components/shared/list-states";
 import { Skeleton } from "~/components/ui/skeleton";
+import { SIDEBAR_STORAGE_KEY } from "~/lib/sidebar";
 import { cn } from "~/lib/utils";
 
 // The route config loads this file up front, so it must not import a page.
@@ -30,52 +32,80 @@ const Title = ({ children }: { children: ReactNode }) => (
 	</h1>
 );
 
-const StackCard = ({ children }: { children: ReactNode }) => (
+const StackCard = ({
+	className,
+	children,
+}: {
+	className?: string;
+	children: ReactNode;
+}) => (
 	<div className="app-stack flex min-w-0 flex-col">
-		<div className="flex h-9 flex-none items-center px-4">
+		<div className="flex h-8 flex-none items-center px-4">
 			<Skeleton className="h-3 w-20" />
 		</div>
-		<div className="app-sheet flex flex-1 flex-col gap-3 p-4">{children}</div>
+		<div
+			className={cn(
+				"app-sheet flex flex-1 flex-col overflow-hidden p-4",
+				className,
+			)}
+		>
+			{children}
+		</div>
 	</div>
 );
 
+const CARD_GRID =
+	"grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4";
+
 export const HomeSkeleton = () => (
 	<Page>
-		<div className="flex flex-col gap-2.5 py-1">
-			<Skeleton className="h-6 w-40" />
-			<Skeleton className="h-5 w-56" />
+		<div className="flex h-10 items-center justify-between gap-4">
+			<Skeleton className="h-6 w-72 max-w-[60%]" />
+			<Skeleton className="h-9 w-36" />
 		</div>
 		<div className="@container">
 			<div className="grid grid-cols-2 gap-4 @min-[848px]:grid-cols-4">
 				{Array.from({ length: 4 }, (_, i) => (
-					<StackCard key={i}>
-						<Skeleton className="h-6 w-12" />
-						<Skeleton className="h-3 w-24" />
+					<StackCard key={i} className="gap-3">
+						<Skeleton className="h-7 w-10" />
+						<Skeleton className="h-3 w-28 max-w-full" />
 					</StackCard>
 				))}
 			</div>
 		</div>
 		<StackCard>
-			<Skeleton className="h-6 w-full" />
-			<Skeleton className="h-1.5 w-full" />
+			<div className="grid grid-cols-3 gap-4 sm:gap-8">
+				{Array.from({ length: 3 }, (_, i) => (
+					<div key={i} className="flex flex-col gap-2">
+						<Skeleton className="my-0.5 h-3 w-20 max-w-full" />
+						<Skeleton className="h-7 w-8" />
+						<Skeleton className="h-1.5 rounded-full" />
+					</div>
+				))}
+			</div>
 		</StackCard>
-		<ListLoader rows={5} />
+		<StackCard className="p-0">
+			<ListLoader rows={5} />
+		</StackCard>
 	</Page>
 );
 
 export const ProjectsSkeleton = () => (
 	<Page>
 		<Title>Projects</Title>
-		<Skeleton className="h-9 w-full max-w-sm" />
-		<div className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-3.5">
+		<Skeleton className="h-10 w-full sm:max-w-[380px]" />
+		<div className={CARD_GRID}>
 			{Array.from({ length: 6 }, (_, i) => (
-				<div key={i} className="app-sheet flex h-[150px] flex-col gap-4 p-5">
+				<StackCard key={i}>
 					<div className="flex items-center gap-3">
 						<Skeleton className="size-10" />
 						<Skeleton className="h-4 w-32" />
 					</div>
-					<Skeleton className="mt-auto h-3 w-full" />
-				</div>
+					<div className="mt-7 flex justify-between gap-3">
+						<Skeleton className="h-3 w-28" />
+						<Skeleton className="h-3 w-10" />
+					</div>
+				</StackCard>
 			))}
 		</div>
 	</Page>
@@ -92,7 +122,7 @@ export const OverviewSkeleton = () => (
 export const InfrastructureSkeleton = () => (
 	<Page>
 		<Title>Infrastructure</Title>
-		<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4">
+		<div className={CARD_GRID}>
 			{Array.from({ length: 3 }, (_, i) => (
 				<StackCard key={i}>
 					<div className="flex items-center gap-3">
@@ -102,7 +132,7 @@ export const InfrastructureSkeleton = () => (
 							<Skeleton className="h-3 w-24" />
 						</div>
 					</div>
-					<Skeleton className="mt-6 h-8 w-full" />
+					<Skeleton className="mt-8 h-8 w-full" />
 				</StackCard>
 			))}
 		</div>
@@ -129,32 +159,99 @@ export const ProjectSkeleton = () => (
 			<div
 				key={i}
 				className={cn(
-					"app-sheet flex h-[86px] w-60 flex-none flex-col justify-between p-3.5",
+					"app-sheet flex h-[86px] w-60 flex-none flex-col",
 					i > 2 && "max-md:hidden",
 				)}
 			>
-				<div className="flex items-center gap-3">
-					<Skeleton className="size-6" />
-					<Skeleton className="h-4 w-28" />
+				<div className="flex flex-1 items-center gap-2.5 border-b border-border px-3.5">
+					<Skeleton className="size-5" />
+					<Skeleton className="h-3.5 w-24" />
+					<Skeleton className="ml-auto h-3 w-12" />
 				</div>
-				<Skeleton className="h-3 w-36" />
+				<div className="flex h-9 flex-none items-center justify-between px-3.5">
+					<Skeleton className="h-3 w-20" />
+					<Skeleton className="h-3 w-16" />
+				</div>
 			</div>
 		))}
 	</div>
 );
 
-export const AppSkeleton = () => (
-	<div className="flex h-dvh flex-col overflow-hidden bg-sidebar">
-		<div className="flex h-14 flex-none items-center px-4">
-			<Skeleton className="h-10 w-56 max-md:w-10" />
-		</div>
-		<div className="flex min-h-0 flex-1">
-			<div className="flex w-64 flex-none flex-col gap-3 px-4 py-4 max-md:hidden">
-				{Array.from({ length: 4 }, (_, i) => (
-					<Skeleton key={i} className="h-9" />
-				))}
-			</div>
-			<div className="min-w-0 flex-1 overflow-hidden border-t border-border bg-background md:rounded-tl-xl md:border-l" />
-		</div>
+const PAGE_SKELETONS: Record<string, () => ReactNode> = {
+	home: HomeSkeleton,
+	projects: ProjectsSkeleton,
+	project: ProjectSkeleton,
+	services: OverviewSkeleton,
+	infrastructure: InfrastructureSkeleton,
+};
+
+const NAV_WIDTHS = ["w-12", "w-16", "w-20", "w-24"];
+const GROUP_WIDTHS = ["w-24", "w-16", "w-20", "w-28", "w-20"];
+
+const NavRow = ({ width }: { width: string }) => (
+	<div className="flex h-10 flex-none items-center gap-2 px-2 in-data-sidebar-collapsed:justify-center">
+		<Skeleton className="size-4 flex-none rounded" />
+		<Skeleton className={cn("h-3.5 in-data-sidebar-collapsed:hidden", width)} />
 	</div>
 );
+
+export const AppSkeleton = () => {
+	const root = useLocation({
+		select: (location) => location.pathname.split("/")[1] ?? "",
+	});
+	const PageSkeleton = PAGE_SKELETONS[root] ?? SettingsSkeleton;
+
+	return (
+		<div
+			data-app-shell
+			className="flex h-dvh flex-col overflow-hidden bg-sidebar"
+		>
+			{/* The server can't know the sidebar is collapsed, and waiting for React would make it jump. */}
+			<ScriptOnce>
+				{`try{if(localStorage.getItem("${SIDEBAR_STORAGE_KEY}")==="true")document.documentElement.dataset.sidebarCollapsed=""}catch{}`}
+			</ScriptOnce>
+			<div className="flex h-14 flex-none items-center gap-3 px-4 md:pr-6">
+				<Skeleton className="size-8 flex-none rounded-lg md:hidden" />
+				<div className="flex h-10 items-center gap-2.5 rounded-lg border border-input px-2 md:w-56">
+					<Skeleton className="size-6 flex-none rounded-full" />
+					<Skeleton className="h-3.5 w-28 max-md:hidden" />
+				</div>
+				<span className="flex-1" />
+				<Skeleton className="size-8 rounded-lg" />
+				<Skeleton className="size-8 rounded-lg" />
+			</div>
+			<div className="flex min-h-0 flex-1">
+				<div className="flex w-64 flex-none flex-col gap-4 overflow-hidden p-4 in-data-sidebar-collapsed:w-16 max-md:hidden">
+					<div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
+						{NAV_WIDTHS.map((width) => (
+							<NavRow key={width} width={width} />
+						))}
+						<div className="flex-none px-2 pt-4.5 pb-1.5 in-data-sidebar-collapsed:invisible in-data-sidebar-collapsed:py-0.5">
+							<Skeleton className="h-3 w-12 in-data-sidebar-collapsed:w-full" />
+						</div>
+						{GROUP_WIDTHS.map((width, i) => (
+							<NavRow key={i} width={width} />
+						))}
+					</div>
+					<div className="grid flex-none grid-cols-2 gap-1 in-data-sidebar-collapsed:grid-cols-1">
+						<Skeleton className="h-8 rounded-lg" />
+						<Skeleton className="h-8 rounded-lg" />
+					</div>
+					<div className="-mx-4 flex-none border-t border-sidebar-border px-4 pt-3">
+						<div className="flex items-center gap-2 in-data-sidebar-collapsed:flex-col">
+							<div className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-input px-2 in-data-sidebar-collapsed:size-8 in-data-sidebar-collapsed:flex-none in-data-sidebar-collapsed:justify-center in-data-sidebar-collapsed:px-0">
+								<Skeleton className="size-6 flex-none rounded-full" />
+								<Skeleton className="h-3.5 w-20 in-data-sidebar-collapsed:hidden" />
+							</div>
+							<Skeleton className="size-10 flex-none rounded-lg in-data-sidebar-collapsed:size-8" />
+						</div>
+						<div className="mt-3 h-4 in-data-sidebar-collapsed:hidden" />
+					</div>
+				</div>
+				<div className="flex min-w-0 flex-1 flex-col overflow-hidden border-t border-border bg-background md:rounded-tl-xl md:border-l">
+					<PageSkeleton />
+				</div>
+			</div>
+		</div>
+	);
+};
