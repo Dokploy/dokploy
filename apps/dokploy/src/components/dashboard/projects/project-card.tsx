@@ -5,7 +5,15 @@ import { TagBadge } from "~/components/shared/tag-badge";
 import { ProjectActions } from "./project-actions";
 import type { ProjectRow } from "./projects-home";
 
-export const ProjectCard = ({ project, serviceCount }: ProjectRow) => {
+interface ProjectCardProps extends ProjectRow {
+	onActionsOpenChange?: (open: boolean) => void;
+}
+
+export const ProjectCard = ({
+	project,
+	serviceCount,
+	onActionsOpenChange,
+}: ProjectCardProps) => {
 	const environments = project.environments.length;
 	const summary = [
 		serviceCount === 0
@@ -37,7 +45,11 @@ export const ProjectCard = ({ project, serviceCount }: ProjectRow) => {
 						</p>
 					)}
 				</div>
-				<ProjectActions project={project} hasServices={serviceCount > 0} />
+				<ProjectActions
+					project={project}
+					hasServices={serviceCount > 0}
+					onOpenChange={onActionsOpenChange}
+				/>
 			</div>
 
 			{project.projectTags.length > 0 && (
