@@ -1,5 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import {
 	EllipsisVertical,
 	LogOut,
@@ -8,7 +7,6 @@ import {
 	User,
 } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { resetPostHog } from "~/components/shared/analytics";
 import { UserAvatar } from "~/components/shared/user-avatar";
 import {
 	DropdownMenu,
@@ -18,10 +16,9 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { authClient } from "~/lib/auth-client";
-import { clearPricingSelection } from "~/lib/pricing-selection";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { useSignOut } from "~/utils/hooks/use-sign-out";
 import { ThemeSwitcher } from "./theme-switcher";
 
 // A little longer than the sidebar takes to change width.
@@ -33,8 +30,7 @@ interface Props {
 }
 
 export const AccountMenu = ({ collapsed = false, onNavigate }: Props) => {
-	const navigate = useNavigate();
-	const queryClient = useQueryClient();
+	const signOut = useSignOut();
 	const { data: user } = api.user.get.useQuery();
 	const [open, setOpen] = useState(false);
 	const triggerRef = useRef<HTMLButtonElement>(null);
@@ -138,16 +134,7 @@ export const AccountMenu = ({ collapsed = false, onNavigate }: Props) => {
 					<ThemeSwitcher />
 				</div>
 				<DropdownMenuSeparator />
-				<DropdownMenuItem
-					className="h-8"
-					onSelect={async () => {
-						clearPricingSelection();
-						await authClient.signOut();
-						resetPostHog();
-						queryClient.clear();
-						await navigate({ to: "/" });
-					}}
-				>
+				<DropdownMenuItem className="h-8" onSelect={signOut}>
 					<LogOut className="text-muted-foreground" />
 					Log out
 				</DropdownMenuItem>

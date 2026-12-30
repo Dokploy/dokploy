@@ -1,6 +1,4 @@
 import { loadStripe } from "@stripe/stripe-js";
-import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -10,16 +8,12 @@ import {
 	STARTUP_SERVERS_INCLUDED,
 } from "~/components/dashboard/settings/billing/show-billing";
 import { RegionLabel } from "~/components/dashboard/settings/billing/show-cloud-servers";
-import { resetPostHog } from "~/components/shared/analytics";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { authClient } from "~/lib/auth-client";
-import {
-	clearPricingSelection,
-	readPricingSelection,
-} from "~/lib/pricing-selection";
+import { readPricingSelection } from "~/lib/pricing-selection";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { useSignOut } from "~/utils/hooks/use-sign-out";
 import { OtherOrganizations } from "./other-organizations";
 import { ScreenHeading, SectionLabel } from "./screen-heading";
 import { trackOnboarding } from "./track";
@@ -110,8 +104,7 @@ const Chip = ({
 );
 
 export const PlanScreen = () => {
-	const navigate = useNavigate();
-	const queryClient = useQueryClient();
+	const signOut = useSignOut();
 	const { data: status } = api.project.onboardingStatus.useQuery();
 	const canManageBilling = status?.canManageBilling === true;
 	const isOwner = status?.isOwner === true;
@@ -241,14 +234,6 @@ export const PlanScreen = () => {
 			);
 			setLoading(null);
 		}
-	};
-
-	const signOut = async () => {
-		clearPricingSelection();
-		await authClient.signOut();
-		resetPostHog();
-		queryClient.clear();
-		await navigate({ to: "/" });
 	};
 
 	const signOutLink = (

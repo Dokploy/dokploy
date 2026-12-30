@@ -116,6 +116,11 @@ function Home() {
 		},
 	});
 
+	// What the last user saw is dropped here, once no page on screen uses it anymore.
+	useEffect(() => {
+		queryClient.removeQueries({ type: "inactive" });
+	}, [queryClient]);
+
 	useEffect(() => {
 		if (demo?.email) {
 			loginForm.reset({ email: demo.email, password: demo.password });
