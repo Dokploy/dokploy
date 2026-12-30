@@ -4,6 +4,7 @@ import * as React from "react";
 import { Button } from "~/components/ui/button";
 import {
 	CloseOwnerMenuContext,
+	wasNestedPopupClosedByPress,
 	wasNestedPopupJustClosed,
 } from "~/components/ui/nested-popup-context";
 import { cn } from "~/lib/utils";
@@ -95,7 +96,10 @@ function DialogContent({
 					className,
 				)}
 				onPointerDownOutside={(event) => {
-					if (wasNestedPopupJustClosed()) {
+					if (
+						wasNestedPopupJustClosed() ||
+						wasNestedPopupClosedByPress(event.detail.originalEvent)
+					) {
 						event.preventDefault();
 						return;
 					}
