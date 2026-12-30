@@ -33,7 +33,8 @@ const withSharedValues = (
 	shared: Record<"project" | "environment", Record<string, string>>,
 ) => {
 	const values = [
-		...text.matchAll(/\$\{\{(project|environment)\.(.*?)\}\}/g),
+		// Not .*?, which takes seconds on a long text full of references that never close.
+		...text.matchAll(/\$\{\{(project|environment)\.([^{}]*)\}\}/g),
 	].map(
 		([, scope, key]) => shared[scope as keyof typeof shared][key ?? ""] ?? "",
 	);

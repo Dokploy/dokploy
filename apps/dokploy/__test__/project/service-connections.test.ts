@@ -26,6 +26,12 @@ describe("findServiceConnections", () => {
 		expect(findServiceConnections([app("OTHER=1"), db], shared)).toEqual([]);
 	});
 
+	it("stays fast on a long text full of references that never close", () => {
+		const start = performance.now();
+		findServiceConnections([app("${{project.".repeat(50_000)), db]);
+		expect(performance.now() - start).toBeLessThan(1000);
+	});
+
 	it("links services by public domain, but not by a subdomain of it", () => {
 		const api = { id: "api", appName: "api-q1w2e3", domains: ["shop.test"] };
 		expect(
