@@ -5,6 +5,7 @@ import {
 	type apiCreateEmail,
 	type apiCreateGotify,
 	type apiCreateLark,
+	type apiCreateMailkube,
 	type apiCreateMattermost,
 	type apiCreateNtfy,
 	type apiCreatePushover,
@@ -17,6 +18,7 @@ import {
 	type apiUpdateEmail,
 	type apiUpdateGotify,
 	type apiUpdateLark,
+	type apiUpdateMailkube,
 	type apiUpdateMattermost,
 	type apiUpdateNtfy,
 	type apiUpdatePushover,
@@ -29,6 +31,7 @@ import {
 	email,
 	gotify,
 	lark,
+	mailkube,
 	mattermost,
 	notifications,
 	ntfy,
@@ -621,6 +624,113 @@ export const updateResendNotification = async (
 	});
 };
 
+export const createMailkubeNotification = async (
+	input: z.infer<typeof apiCreateMailkube>,
+	organizationId: string,
+) => {
+	const projectIds = await findNotificationProjectIds(
+		input.projectIds,
+		organizationId,
+	);
+	await db.transaction(async (tx) => {
+		const newMailkube = await tx
+			.insert(mailkube)
+			.values({
+				apiKey: input.apiKey,
+				fromAddress: input.fromAddress,
+				toAddresses: input.toAddresses,
+			})
+			.returning()
+			.then((value) => value[0]);
+
+		if (!newMailkube) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "Error input: Inserting mailkube",
+			});
+		}
+
+		const newDestination = await tx
+			.insert(notifications)
+			.values({
+				mailkubeId: newMailkube.mailkubeId,
+				name: input.name,
+				appDeploy: input.appDeploy,
+				appBuildError: input.appBuildError,
+				databaseBackup: input.databaseBackup,
+				dokployBackup: input.dokployBackup,
+				volumeBackup: input.volumeBackup,
+				dokployRestart: input.dokployRestart,
+				dockerCleanup: input.dockerCleanup,
+				notificationType: "mailkube",
+				organizationId: organizationId,
+				serverThreshold: input.serverThreshold,
+				projectIds,
+			})
+			.returning()
+			.then((value) => value[0]);
+
+		if (!newDestination) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "Error input: Inserting notification",
+			});
+		}
+
+		return newDestination;
+	});
+};
+
+export const updateMailkubeNotification = async (
+	input: z.infer<typeof apiUpdateMailkube>,
+) => {
+	const projectIds = await findNotificationProjectIds(
+		input.projectIds,
+		input.organizationId,
+		input.notificationId,
+	);
+	await db.transaction(async (tx) => {
+		const newDestination = await tx
+			.update(notifications)
+			.set({
+				name: input.name,
+				appDeploy: input.appDeploy,
+				appBuildError: input.appBuildError,
+				databaseBackup: input.databaseBackup,
+				dokployBackup: input.dokployBackup,
+				volumeBackup: input.volumeBackup,
+				dokployRestart: input.dokployRestart,
+				dockerCleanup: input.dockerCleanup,
+				organizationId: input.organizationId,
+				serverThreshold: input.serverThreshold,
+				projectIds,
+			})
+			.where(eq(notifications.notificationId, input.notificationId))
+			.returning()
+			.then((value) => value[0]);
+
+		if (!newDestination) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "Error Updating notification",
+			});
+		}
+
+		await tx
+			.update(mailkube)
+			.set({
+				apiKey: input.apiKey,
+				fromAddress: input.fromAddress,
+				toAddresses: input.toAddresses,
+			})
+			.where(eq(mailkube.mailkubeId, input.mailkubeId))
+			.returning()
+			.then((value) => value[0]);
+
+		return newDestination;
+	});
+};
+
 export const createGotifyNotification = async (
 	input: z.infer<typeof apiCreateGotify>,
 	organizationId: string,
@@ -947,6 +1057,7 @@ export const findNotificationById = async (notificationId: string) => {
 			discord: true,
 			email: true,
 			resend: true,
+			mailkube: true,
 			gotify: true,
 			ntfy: true,
 			mattermost: true,

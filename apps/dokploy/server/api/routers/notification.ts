@@ -4,6 +4,7 @@ import {
 	createEmailNotification,
 	createGotifyNotification,
 	createLarkNotification,
+	createMailkubeNotification,
 	createMattermostNotification,
 	createNtfyNotification,
 	createPushoverNotification,
@@ -18,6 +19,7 @@ import {
 	sendEmailNotification,
 	sendGotifyNotification,
 	sendLarkNotification,
+	sendMailkubeNotification,
 	sendMattermostNotification,
 	sendNtfyNotification,
 	sendPushoverNotification,
@@ -30,6 +32,7 @@ import {
 	updateEmailNotification,
 	updateGotifyNotification,
 	updateLarkNotification,
+	updateMailkubeNotification,
 	updateMattermostNotification,
 	updateNtfyNotification,
 	updatePushoverNotification,
@@ -49,6 +52,7 @@ import {
 	apiCreateEmail,
 	apiCreateGotify,
 	apiCreateLark,
+	apiCreateMailkube,
 	apiCreateMattermost,
 	apiCreateNtfy,
 	apiCreatePushover,
@@ -62,6 +66,7 @@ import {
 	apiTestEmailConnection,
 	apiTestGotifyConnection,
 	apiTestLarkConnection,
+	apiTestMailkubeConnection,
 	apiTestMattermostConnection,
 	apiTestNtfyConnection,
 	apiTestPushoverConnection,
@@ -74,6 +79,7 @@ import {
 	apiUpdateEmail,
 	apiUpdateGotify,
 	apiUpdateLark,
+	apiUpdateMailkube,
 	apiUpdateMattermost,
 	apiUpdateNtfy,
 	apiUpdatePushover,
@@ -450,6 +456,81 @@ export const notificationRouter = createTRPCRouter({
 				});
 			}
 		}),
+	createMailkube: withPermission("notification", "create")
+		.input(apiCreateMailkube)
+		.mutation(async ({ input, ctx }) => {
+			try {
+				await createMailkubeNotification(
+					input,
+					ctx.session.activeOrganizationId,
+				);
+				await audit(ctx, {
+					action: "create",
+					resourceType: "notification",
+					resourceName: input.name,
+				});
+			} catch (error) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Error creating the notification",
+					cause: error,
+				});
+			}
+		}),
+	updateMailkube: withPermission("notification", "update")
+		.input(apiUpdateMailkube)
+		.mutation(async ({ input, ctx }) => {
+			try {
+				const notification = await findNotificationById(input.notificationId);
+				if (notification.organizationId !== ctx.session.activeOrganizationId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
+				if (notification.mailkubeId !== input.mailkubeId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
+				const result = await updateMailkubeNotification({
+					...input,
+					organizationId: ctx.session.activeOrganizationId,
+				});
+				await audit(ctx, {
+					action: "update",
+					resourceType: "notification",
+					resourceId: input.notificationId,
+					resourceName: notification.name,
+				});
+				return result;
+			} catch (error) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Error updating the notification",
+					cause: error,
+				});
+			}
+		}),
+	testMailkubeConnection: withPermission("notification", "create")
+		.input(apiTestMailkubeConnection)
+		.mutation(async ({ input }) => {
+			try {
+				await sendMailkubeNotification(
+					input,
+					"Test Email",
+					"<p>Hi, From Dokploy 👋</p>",
+				);
+				return true;
+			} catch (error) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: `${error instanceof Error ? error.message : "Unknown error"}`,
+					cause: error,
+				});
+			}
+		}),
 	remove: withPermission("notification", "delete")
 		.input(apiFindOneNotification)
 		.mutation(async ({ input, ctx }) => {
@@ -498,6 +579,7 @@ export const notificationRouter = createTRPCRouter({
 				discord: true,
 				email: true,
 				resend: true,
+				mailkube: true,
 				gotify: true,
 				ntfy: true,
 				mattermost: true,
@@ -1007,6 +1089,7 @@ export const notificationRouter = createTRPCRouter({
 				with: {
 					email: true,
 					resend: true,
+					mailkube: true,
 				},
 			});
 		},

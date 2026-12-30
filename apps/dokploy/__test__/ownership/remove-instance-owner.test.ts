@@ -25,6 +25,7 @@ vi.mock("@dokploy/server", () => ({
 	renderInvitationEmail: noop,
 	sendAccountDeletionCodeEmail: noop,
 	sendEmailNotification: noop,
+	sendMailkubeNotification: noop,
 	sendResendNotification: noop,
 	transferGitProvidersToOrganizationOwner: noop,
 	updateUser: noop,

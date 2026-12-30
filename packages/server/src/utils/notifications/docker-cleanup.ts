@@ -9,6 +9,7 @@ import {
 	sendEmailNotification,
 	sendGotifyNotification,
 	sendLarkNotification,
+	sendMailkubeNotification,
 	sendMattermostNotification,
 	sendNtfyNotification,
 	sendPushoverNotification,
@@ -35,6 +36,7 @@ export const sendDockerCleanupNotifications = async (
 			telegram: true,
 			slack: true,
 			resend: true,
+			mailkube: true,
 			gotify: true,
 			ntfy: true,
 			mattermost: true,
@@ -49,6 +51,7 @@ export const sendDockerCleanupNotifications = async (
 		const {
 			email,
 			resend,
+			mailkube,
 			discord,
 			telegram,
 			slack,
@@ -61,7 +64,7 @@ export const sendDockerCleanupNotifications = async (
 			teams,
 		} = notification;
 		try {
-			if (email || resend) {
+			if (email || resend || mailkube) {
 				const { render } = await import("@react-email/components");
 				const { default: DockerCleanupEmail } = await import(
 					"@dokploy/server/emails/emails/docker-cleanup"
@@ -81,6 +84,14 @@ export const sendDockerCleanupNotifications = async (
 				if (resend) {
 					await sendResendNotification(
 						resend,
+						"Docker cleanup for dokploy",
+						template,
+					);
+				}
+
+				if (mailkube) {
+					await sendMailkubeNotification(
+						mailkube,
 						"Docker cleanup for dokploy",
 						template,
 					);

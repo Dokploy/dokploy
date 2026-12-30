@@ -321,3 +321,44 @@ export const ResendIcon = ({ className }: Props) => {
 		</svg>
 	);
 };
+
+export const MailkubeIcon = ({ className }: Props) => {
+	const body =
+		"M194.05 2.78 A20.44 20.44 0 0 1 214.47 2.78 L398.26 108.79 A20.44 20.44 0 0 1 408.48 126.49 L408.48 338.47 A20.44 20.44 0 0 1 398.26 356.17 L214.47 462.18 A20.44 20.44 0 0 1 194.05 462.18 L10.27 356.17 A20.44 20.44 0 0 1 0.04 338.47 L0.04 126.49 A20.44 20.44 0 0 1 10.27 108.79 Z";
+	return (
+		<svg
+			viewBox="0 0 408.5 465"
+			className={cn("size-8", className)}
+			xmlns="http://www.w3.org/2000/svg"
+		>
+			<defs>
+				<clipPath id="mailkube-body">
+					<path d={body} />
+				</clipPath>
+				<mask
+					id="mailkube-knockout"
+					maskUnits="userSpaceOnUse"
+					x="-163.4"
+					y="-186"
+					width="735.3"
+					height="837"
+				>
+					<rect x="-163.4" y="-186" width="735.3" height="837" fill="#fff" />
+					<g stroke="#000" strokeLinecap="round" fill="none">
+						<path strokeWidth="26.03" d="M-32.8 93.88 L349.11 336.2" />
+						<path strokeWidth="26" d="M423.43 107.4 L202.08 242.91" />
+						<path strokeWidth="26.06" d="M13.64 409.64 L179.7 298.4" />
+					</g>
+				</mask>
+			</defs>
+			<g mask="url(#mailkube-knockout)">
+				<path fill="#25A8E0" d={body} />
+				<path
+					fill="currentColor"
+					clipPath="url(#mailkube-body)"
+					d="M204.26 -3.11 L408.48 114.69 L204.26 232.48 L0.04 114.69 Z"
+				/>
+			</g>
+		</svg>
+	);
+};
