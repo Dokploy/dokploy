@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { UpdateServerIp } from "~/components/dashboard/settings/web-server/update-server-ip";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -29,6 +30,7 @@ export const ShowDokployActions = () => {
 			<DropdownMenuTrigger asChild disabled={isPending}>
 				<Button isLoading={isPending} variant="outline">
 					Server
+					<ChevronDown className="opacity-60" />
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent className="w-56" align="start" collisionPadding={32}>

@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { Button } from "~/components/ui/button";
@@ -78,6 +79,7 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 			<DropdownMenuTrigger asChild disabled={isPending}>
 				<Button isLoading={isPending} variant="outline">
 					Space
+					<ChevronDown className="opacity-60" />
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent className="w-64" align="end" collisionPadding={32}>

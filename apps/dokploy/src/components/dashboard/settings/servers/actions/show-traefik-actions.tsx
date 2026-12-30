@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -76,6 +77,7 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 					variant="outline"
 				>
 					Traefik
+					<ChevronDown className="opacity-60" />
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent className="w-56" align="start" collisionPadding={32}>

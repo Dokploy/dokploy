@@ -51,7 +51,7 @@ export const ServerHeader = ({ serverId, name = "Dokploy Server" }: Props) => {
 					</span>
 				)}
 			</div>
-			<div className="flex flex-none flex-wrap gap-2 empty:hidden max-sm:order-1 max-sm:w-full max-sm:*:data-[size=default]:flex-1">
+			<div className="flex flex-none flex-wrap gap-2 empty:hidden max-sm:order-1 max-sm:w-full max-sm:*:data-[size=default]:flex-1 max-[359px]:gap-1.5 max-[359px]:*:data-[size=default]:px-1.5">
 				{server && <RemoteServerActions server={server} />}
 				{!serverId && !isCloud && permissions?.organization.update && (
 					<>
