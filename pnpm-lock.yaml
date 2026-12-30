@@ -384,6 +384,9 @@ importers:
       '@dokploy/server':
         specifier: workspace:*
         version: link:../../packages/server
+      '@fontsource-variable/geist-mono':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource-variable/inter':
         specifier: ^5.3.0
         version: 5.3.0
@@ -1717,6 +1720,9 @@ packages:
 
   '@floating-ui/utils@0.2.10':
     resolution: {integrity: sha512-aGTxbpbg8/b5JfU1HXSrbH3wXZuLPJcNEcZQFMxLs3oSzgtVu6nFPkbbGGUvBcUjKV2YyB9Wxxabo+HEH9tcRQ==}
+
+  '@fontsource-variable/geist-mono@6.0.1':
+    resolution: {integrity: sha512-Co7agl6kVwqt2vxr8w+FNJ00PeGAwctARJOR4zEVJfQwRxIl88ZZ65CmnUhDABkdnWKF3JLh1hLUYXQCiBc8JA==}
 
   '@fontsource-variable/inter@5.3.0':
     resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
@@ -10225,6 +10231,8 @@ snapshots:
       react-dom: 19.2.7(react@19.2.7)
 
   '@floating-ui/utils@0.2.10': {}
+
+  '@fontsource-variable/geist-mono@6.0.1': {}
 
   '@fontsource-variable/inter@5.3.0': {}
 

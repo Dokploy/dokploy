@@ -1,6 +1,4 @@
 import { loadStripe } from "@stripe/stripe-js";
-import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -10,16 +8,12 @@ import {
 	STARTUP_SERVERS_INCLUDED,
 } from "~/components/dashboard/settings/billing/show-billing";
 import { RegionLabel } from "~/components/dashboard/settings/billing/show-cloud-servers";
-import { resetPostHog } from "~/components/shared/analytics";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { authClient } from "~/lib/auth-client";
-import {
-	clearPricingSelection,
-	readPricingSelection,
-} from "~/lib/pricing-selection";
+import { readPricingSelection } from "~/lib/pricing-selection";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { useSignOut } from "~/utils/hooks/use-sign-out";
 import { OtherOrganizations } from "./other-organizations";
 import { ScreenHeading, SectionLabel } from "./screen-heading";
 import { trackOnboarding } from "./track";
@@ -110,8 +104,7 @@ const Chip = ({
 );
 
 export const PlanScreen = () => {
-	const navigate = useNavigate();
-	const queryClient = useQueryClient();
+	const signOut = useSignOut();
 	const { data: status } = api.project.onboardingStatus.useQuery();
 	const canManageBilling = status?.canManageBilling === true;
 	const isOwner = status?.isOwner === true;
@@ -243,14 +236,6 @@ export const PlanScreen = () => {
 		}
 	};
 
-	const signOut = async () => {
-		clearPricingSelection();
-		await authClient.signOut();
-		resetPostHog();
-		queryClient.clear();
-		await navigate({ to: "/" });
-	};
-
 	const signOutLink = (
 		<button
 			type="button"
@@ -323,14 +308,14 @@ export const PlanScreen = () => {
 									disabled={!!region && !region.plans.includes(plan.id)}
 									onSelect={() => setSize(plan.id)}
 								>
-									<span className="text-[14px] font-medium text-foreground">
+									<span className="text-[13px] font-medium text-foreground">
 										{plan.name}
 									</span>
-									<span className="text-[14px] tabular-nums text-foreground">
+									<span className="text-[13px] tabular-nums text-foreground">
 										{formatCents(plan.priceCents)}
 										<span className="text-xs text-muted-foreground">/mo</span>
 									</span>
-									<span className="text-[12px] tabular-nums text-muted-foreground">
+									<span className="text-[11px] tabular-nums text-muted-foreground">
 										{plan.cpus} vCPU · {plan.memoryGb} GB RAM
 									</span>
 								</Tile>
@@ -421,7 +406,7 @@ export const PlanScreen = () => {
 										<span className="text-sm font-medium text-foreground">
 											{plan.name}
 										</span>
-										<span className="text-[14px] tabular-nums text-foreground">
+										<span className="text-[13px] tabular-nums text-foreground">
 											${price.toFixed(2)}
 											<span className="text-xs text-muted-foreground">
 												{isAnnual ? "/yr" : "/mo"}

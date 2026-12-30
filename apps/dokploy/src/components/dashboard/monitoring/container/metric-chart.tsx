@@ -58,7 +58,7 @@ export const MetricChart = ({
 	) satisfies ChartConfig;
 
 	return (
-		<div className="flex flex-col gap-3 rounded-lg border border-border p-4">
+		<div className="flex flex-col gap-3 app-sheet p-4">
 			<div className="flex items-start justify-between gap-3">
 				<div className="min-w-0">
 					<p className="text-xs text-muted-foreground">{title}</p>
@@ -126,7 +126,7 @@ export const MetricChart = ({
 						tickFormatter={(v) => formatChartTick(v, domain)}
 					/>
 					<YAxis
-						width={36}
+						width="auto"
 						tickLine={false}
 						axisLine={false}
 						fontSize={10}

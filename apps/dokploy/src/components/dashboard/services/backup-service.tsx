@@ -71,7 +71,7 @@ export const BackupService = ({ backup, run }: Props) => {
 				</span>
 				<span
 					title={backup.target}
-					className="max-w-72 truncate text-xs text-muted-foreground"
+					className="max-w-40 lg:max-w-72 truncate text-xs text-muted-foreground"
 				>
 					{KIND_LABEL[backup.kind]} · {backup.target}
 				</span>

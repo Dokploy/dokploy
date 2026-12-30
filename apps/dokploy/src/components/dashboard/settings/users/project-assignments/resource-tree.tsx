@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ServiceBadge } from "~/components/dashboard/project/service-badge";
 import { ServiceStatus } from "~/components/dashboard/project/service-status";
+import { ProjectAvatar } from "~/components/shared/project-avatar";
 import { userName } from "~/components/shared/user-picker";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -25,6 +26,7 @@ interface TreeEnvironment {
 export interface TreeProject {
 	projectId: string;
 	name: string;
+	icon: string | null;
 	assignedTo: string | null;
 	environments: TreeEnvironment[];
 }
@@ -34,6 +36,7 @@ const toProjectTree = (projects: OrganizationProject[]): TreeProject[] =>
 	projects.map((project) => ({
 		projectId: project.projectId,
 		name: project.name,
+		icon: project.icon,
 		assignedTo: project.assignedTo,
 		environments: project.environments.map((environment) => ({
 			environmentId: environment.environmentId,
@@ -262,9 +265,11 @@ export const ResourceTree = ({
 								disabled={!projectSelectable}
 								onCheckedChange={(checked) => onProject(project, !!checked)}
 							/>
-							<span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-accent text-xs font-semibold uppercase ring-1 ring-input ring-inset">
-								{project.name.charAt(0)}
-							</span>
+							<ProjectAvatar
+								name={project.name}
+								icon={project.icon}
+								className="size-8 rounded-md border border-input bg-muted text-xs font-medium"
+							/>
 							<div className="flex min-w-0 flex-1 flex-col">
 								<Link
 									to="/project/$projectId"
@@ -346,7 +351,7 @@ export const ResourceTree = ({
 															onService(service, !!checked)
 														}
 													/>
-													<ServiceBadge service={{ type: service.type }} />
+													<ServiceBadge service={service} />
 													<div className="flex min-w-0 flex-1 items-center gap-3">
 														<Link
 															to="/project/$projectId"

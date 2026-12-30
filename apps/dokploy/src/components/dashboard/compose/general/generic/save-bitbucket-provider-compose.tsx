@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { BitbucketIcon } from "~/components/icons/data-tools-icons";
 import { AlertBlock } from "~/components/shared/alert-block";
+import { CancelSourceButton } from "~/components/shared/source-picker";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -433,7 +434,7 @@ export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
 										<TooltipProvider>
 											<Tooltip>
 												<TooltipTrigger type="button">
-													<div className="size-4 rounded-full bg-muted flex items-center justify-center text-[11px] font-bold">
+													<div className="size-4 rounded-full bg-muted flex items-center justify-center text-[10px] font-bold">
 														?
 													</div>
 												</TooltipTrigger>
@@ -522,7 +523,8 @@ export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
 							)}
 						/>
 					</div>
-					<div className="flex w-full justify-end">
+					<div className="flex w-full justify-end gap-2">
+						<CancelSourceButton />
 						<Button
 							isLoading={isSavingBitbucketProvider}
 							type="submit"

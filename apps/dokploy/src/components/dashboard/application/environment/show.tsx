@@ -172,7 +172,7 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 							editorClassName="h-40"
 							readOnly={!canWrite}
 						/>
-						<div className="rounded-lg border border-border">
+						<div className="app-sheet">
 							<FormField
 								control={form.control}
 								name="createEnvFile"

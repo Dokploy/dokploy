@@ -8,6 +8,7 @@ import {
 	Row,
 	RowList,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 import {
@@ -29,12 +30,14 @@ export const ShowNotifications = () => {
 
 	if (!data?.length) {
 		return (
-			<EmptyState
-				icon={Bell}
-				title="No notifications yet"
-				description="Get deploy, backup and server alerts in Slack, Discord, email and more."
-				action={addButton}
-			/>
+			<StackedCard title="Notifications" className="p-0">
+				<EmptyState
+					icon={Bell}
+					title="No notifications yet"
+					description="Get deploy, backup and server alerts in Slack, Discord, email and more."
+					action={addButton}
+				/>
+			</StackedCard>
 		);
 	}
 
@@ -43,7 +46,7 @@ export const ShowNotifications = () => {
 	);
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-3">
 			<ListToolbar count={data.length} noun="notification">
 				{addButton}
 			</ListToolbar>

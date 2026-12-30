@@ -57,7 +57,7 @@ export function TagFilter({
 						className={cn(
 							"flex h-9 items-center gap-1.5 rounded-md border px-3 font-sans text-[11px] uppercase tracking-[0.08em] transition-colors",
 							selectedTags.length > 0
-								? "border-border bg-foreground/10 text-foreground"
+								? "border-muted-foreground/40 bg-foreground/10 text-foreground"
 								: "border-input text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground",
 						)}
 					>

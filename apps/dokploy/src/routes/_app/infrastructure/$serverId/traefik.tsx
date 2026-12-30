@@ -5,10 +5,12 @@ import {
 	toServerId,
 } from "~/components/dashboard/infrastructure/sections";
 import { ServerConnectionGate } from "~/components/dashboard/infrastructure/server-connection-gate";
+import { ListLoader } from "~/components/shared/list-states";
 
 export const Route = createFileRoute("/_app/infrastructure/$serverId/traefik")({
 	beforeLoad: ({ context, params }) =>
 		guardSection(context.trpc, params.serverId, "traefik"),
+	pendingComponent: ListLoader,
 	component: Page,
 });
 

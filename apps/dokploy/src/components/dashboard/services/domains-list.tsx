@@ -112,7 +112,10 @@ export const DomainsList = ({ search, onSearchChange }: ListProps) => {
 					}
 				/>
 			) : (
-				<ListTable columns={["Domain", "Service", "Port", "Protocol"]}>
+				<ListTable
+					columns={["Domain", "Service", "Port", "Protocol"]}
+					className="max-lg:[&_:is(th,td):nth-child(3)]:hidden max-md:[&_:is(th,td):nth-child(4)]:hidden"
+				>
 					{shown.slice(0, limit).map((domain) => {
 						const path = domain.path && domain.path !== "/" ? domain.path : "";
 						return (
@@ -126,7 +129,7 @@ export const DomainsList = ({ search, onSearchChange }: ListProps) => {
 											href={`${domain.https ? "https" : "http"}://${domain.host}${path}`}
 											target="_blank"
 											rel="noopener noreferrer"
-											className="inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
+											className="inline-flex items-center gap-1.5 text-sm font-medium [overflow-wrap:anywhere] hover:underline"
 										>
 											{domain.host}
 											{path}

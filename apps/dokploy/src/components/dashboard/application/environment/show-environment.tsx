@@ -222,7 +222,7 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 				/>
 
 				{showCreateEnvFileToggle && (
-					<div className="rounded-lg border border-border">
+					<div className="app-sheet">
 						<FormField
 							control={form.control}
 							name="createEnvFile"

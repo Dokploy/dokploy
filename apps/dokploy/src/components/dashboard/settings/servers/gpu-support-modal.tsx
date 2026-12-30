@@ -1,3 +1,4 @@
+import { Cpu } from "lucide-react";
 import { useState } from "react";
 import {
 	Dialog,
@@ -19,6 +20,7 @@ export const GPUSupportModal = () => {
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
+					<Cpu />
 					<span>GPU Setup</span>
 				</DropdownMenuItem>
 			</DialogTrigger>

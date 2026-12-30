@@ -10,6 +10,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 import { HandleCertificate } from "./handle-certificate";
@@ -38,12 +39,14 @@ export const ShowCertificates = () => {
 
 	if (!data?.length) {
 		return (
-			<EmptyState
-				icon={ShieldCheck}
-				title="No certificates yet"
-				description="Upload a TLS certificate to use with your domains."
-				action={permissions?.certificate.create && <HandleCertificate />}
-			/>
+			<StackedCard title="Certificates" className="p-0">
+				<EmptyState
+					icon={ShieldCheck}
+					title="No certificates yet"
+					description="Upload a TLS certificate to use with your domains."
+					action={permissions?.certificate.create && <HandleCertificate />}
+				/>
+			</StackedCard>
 		);
 	}
 

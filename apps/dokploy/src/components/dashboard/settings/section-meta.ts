@@ -29,10 +29,10 @@ import type { RouterOutputs } from "~/utils/api";
 
 export const SETTINGS_GROUPS = [
 	"Account",
-	"Organization",
 	"Integrations",
 	"Security",
-	"Platform",
+	"Instance",
+	"Organization",
 	"Billing",
 	"Enterprise",
 ] as const;
@@ -54,7 +54,8 @@ export const SETTINGS_SECTION_META: {
 		label: "Profile",
 		group: "Account",
 		icon: User,
-		description: "Your account and how you sign in.",
+		description:
+			"Your name, avatar, email, password, passkeys and two-factor authentication.",
 	},
 	{
 		key: "sessions",
@@ -181,7 +182,7 @@ export const SETTINGS_SECTION_META: {
 	{
 		key: "server",
 		label: "Web Server",
-		group: "Platform",
+		group: "Instance",
 		icon: Activity,
 		description:
 			"The Dokploy host itself: domain, Traefik, updates and cleanup.",
@@ -191,7 +192,7 @@ export const SETTINGS_SECTION_META: {
 	{
 		key: "deployments",
 		label: "Builds",
-		group: "Platform",
+		group: "Instance",
 		icon: Boxes,
 		description:
 			"How deployments run: how many builds each server can run at the same time.",

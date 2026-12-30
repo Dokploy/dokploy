@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import {
 	Activity,
 	Calendar as CalendarIcon,
+	ChevronDown,
 	Power,
 	PowerOff,
 	Trash2,
@@ -190,6 +191,7 @@ export const ShowRequests = () => {
 							>
 								<Trash2 />
 								Cleanup · {cronExpression || "0 0 * * *"}
+								<ChevronDown className="opacity-60" />
 							</Button>
 						</PopoverTrigger>
 						<PopoverContent align="end" className="w-72">
@@ -231,7 +233,7 @@ export const ShowRequests = () => {
 					{toggle}
 				</div>
 			</div>
-			<div className="rounded-lg border border-border p-4">
+			<div className="app-sheet p-4">
 				<p className="mb-2 text-sm font-medium">Requests per hour</p>
 				<RequestDistributionChart dateRange={dateRange} />
 			</div>

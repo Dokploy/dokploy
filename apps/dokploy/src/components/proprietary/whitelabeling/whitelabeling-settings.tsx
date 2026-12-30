@@ -1,30 +1,49 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { FolderOpen, Loader2, RotateCcw } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { SwitchRow } from "~/components/dashboard/application/schedules/schedule-fields";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { DialogAction } from "~/components/shared/dialog-action";
+import {
+	CardFooterRow,
+	SettingRow,
+	StackedCard,
+} from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
 	FormField,
 	FormItem,
-	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
+import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import { api } from "~/utils/api";
 import { WhitelabelingPreview } from "./whitelabeling-preview";
 
-const safeUrlField = z
+const isHttpUrl = (value: string) => /^https?:\/\//i.test(value);
+
+const safeUrlField = z.string().refine((val) => val === "" || isHttpUrl(val), {
+	message: "Only http:// and https:// URLs are allowed",
+});
+
+const toUrlList = (value: string) =>
+	value
+		.split("\n")
+		.map((line) => line.trim())
+		.filter(Boolean);
+
+const logoListField = z
 	.string()
-	.refine((val) => val === "" || /^https?:\/\//i.test(val), {
-		message: "Only http:// and https:// URLs are allowed",
+	.refine((val) => toUrlList(val).every(isHttpUrl), {
+		message: "Every line has to be an http:// or https:// URL",
+	})
+	.refine((val) => toUrlList(val).length <= 20, {
+		message: "Up to 20 logos",
 	});
 
 const safeEmailField = z
@@ -54,6 +73,10 @@ const formSchema = z
 		loginLogoLightUrl: z.string(),
 		faviconLightUrl: z.string(),
 		dualModeBranding: z.boolean(),
+		loginHeading: z.string(),
+		loginDescription: z.string(),
+		loginTagline: z.string(),
+		loginLogos: logoListField,
 	})
 	.superRefine((data, ctx) => {
 		if (!data.dualModeBranding) return;
@@ -63,7 +86,7 @@ const formSchema = z
 			"faviconLightUrl",
 		] as const) {
 			const val = data[field];
-			if (val !== "" && !/^https?:\/\//i.test(val)) {
+			if (val !== "" && !isHttpUrl(val)) {
 				ctx.addIssue({
 					code: z.ZodIssueCode.custom,
 					message: "Only http:// and https:// URLs are allowed",
@@ -189,6 +212,8 @@ const DEFAULT_CSS_TEMPLATE = `/* ============================================
 /* Add your own CSS rules below */
 `;
 
+const CONTROL = "w-full lg:w-1/2 lg:flex-none";
+
 export function WhitelabelingSettings() {
 	const utils = api.useUtils();
 	const {
@@ -223,6 +248,10 @@ export function WhitelabelingSettings() {
 			loginLogoLightUrl: "",
 			faviconLightUrl: "",
 			dualModeBranding: false,
+			loginHeading: "",
+			loginDescription: "",
+			loginTagline: "",
+			loginLogos: "",
 		},
 		resolver: zodResolver(formSchema),
 	});
@@ -248,6 +277,10 @@ export function WhitelabelingSettings() {
 				loginLogoLightUrl: data.loginLogoLightUrl ?? "",
 				faviconLightUrl: data.faviconLightUrl ?? "",
 				dualModeBranding: data.dualModeBranding ?? false,
+				loginHeading: data.loginHeading ?? "",
+				loginDescription: data.loginDescription ?? "",
+				loginTagline: data.loginTagline ?? "",
+				loginLogos: data.loginLogos?.join("\n") ?? "",
 			});
 		}
 	}, [data, form]);
@@ -281,6 +314,10 @@ export function WhitelabelingSettings() {
 				loginLogoLightUrl: values.loginLogoLightUrl || null,
 				faviconLightUrl: values.faviconLightUrl || null,
 				dualModeBranding: values.dualModeBranding,
+				loginHeading: values.loginHeading.trim() || null,
+				loginDescription: values.loginDescription.trim() || null,
+				loginTagline: values.loginTagline.trim() || null,
+				loginLogos: toUrlList(values.loginLogos),
 			},
 		})
 			.then(async () => {
@@ -309,78 +346,164 @@ export function WhitelabelingSettings() {
 			});
 	};
 
-	const textField = (
+	const fieldRow = (
 		name: Exclude<keyof FormSchema, "dualModeBranding">,
 		label: string,
+		description: string,
 		placeholder: string,
-		className?: string,
+		multiline?: "text" | "list",
 	) => (
-		<FormField
-			control={form.control}
-			name={name}
-			render={({ field }) => (
-				<FormItem className={className}>
-					<FormLabel>{label}</FormLabel>
-					<FormControl>
-						<Input placeholder={placeholder} {...field} />
-					</FormControl>
-					<FormMessage />
-				</FormItem>
-			)}
-		/>
+		<SettingRow
+			title={label}
+			description={description}
+			className="lg:items-start"
+		>
+			<FormField
+				control={form.control}
+				name={name}
+				render={({ field }) => (
+					<FormItem className={CONTROL}>
+						<FormControl>
+							{multiline === "list" ? (
+								<CodeEditor
+									language="shell"
+									lineWrapping
+									maxHeight="81px"
+									placeholder={placeholder}
+									className="[&_.cm-editor]:rounded-lg"
+									onCreateEditor={(view) =>
+										view.contentDOM.setAttribute("aria-label", label)
+									}
+									{...field}
+								/>
+							) : multiline ? (
+								<Textarea
+									aria-label={label}
+									placeholder={placeholder}
+									className="max-h-[78px] min-h-10 resize-none"
+									{...field}
+								/>
+							) : (
+								<Input
+									aria-label={label}
+									placeholder={placeholder}
+									{...field}
+								/>
+							)}
+						</FormControl>
+						<FormMessage />
+					</FormItem>
+				)}
+			/>
+		</SettingRow>
 	);
 
 	const dualMode = form.watch("dualModeBranding");
 
 	return (
 		<Form {...form}>
-			<form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col">
-				<Block title="Preview" description="How the sidebar header looks.">
+			<form
+				onSubmit={form.handleSubmit(onSubmit)}
+				className="flex flex-col gap-4"
+			>
+				<StackedCard
+					title="Preview"
+					description="How the sidebar header looks."
+					className="p-0"
+				>
 					<WhitelabelingPreview config={form.watch()} />
-				</Block>
+				</StackedCard>
 
-				<Block
+				<StackedCard
 					title="Branding"
 					description="Empty fields fall back to Dokploy's defaults."
+					className="p-0"
 				>
-					<div className={`${panel} grid gap-4 p-5 sm:grid-cols-2`}>
-						{textField("appName", "App name", "Dokploy")}
-						{textField(
-							"appDescription",
-							"Tagline",
-							"The Open Source alternative to Netlify, Vercel, Heroku.",
-						)}
-						{textField("logoUrl", "Logo URL", "https://example.com/logo.svg")}
-						{textField(
-							"loginLogoUrl",
-							"Login logo URL",
-							"https://example.com/login-logo.svg",
-						)}
-						{textField(
-							"faviconUrl",
-							"Favicon URL",
-							"https://example.com/favicon.ico",
-						)}
-						{textField(
-							"ogImageUrl",
-							"OG image URL",
-							"https://example.com/og.png",
-						)}
-					</div>
-				</Block>
+					{fieldRow(
+						"appName",
+						"App name",
+						"In the browser tab, on the login page and on error pages.",
+						"Dokploy",
+					)}
+					{fieldRow(
+						"appDescription",
+						"Tagline",
+						"Shown when someone shares a link to your instance.",
+						"The Open Source alternative to Netlify, Vercel, Heroku.",
+					)}
+					{fieldRow(
+						"logoUrl",
+						"Logo URL",
+						"On error pages, and on the login page if that has no logo.",
+						"https://example.com/logo.svg",
+					)}
+					{fieldRow(
+						"loginLogoUrl",
+						"Login logo URL",
+						"On the login page.",
+						"https://example.com/login-logo.svg",
+					)}
+					{fieldRow(
+						"faviconUrl",
+						"Favicon URL",
+						"The small icon in the browser tab.",
+						"https://example.com/favicon.ico",
+					)}
+					{fieldRow(
+						"ogImageUrl",
+						"OG image URL",
+						"The picture shown when someone shares a link.",
+						"https://example.com/og.png",
+					)}
+				</StackedCard>
 
-				<Block
+				<StackedCard
+					title="Login page"
+					description="The panel next to the login form."
+					className="p-0"
+				>
+					{fieldRow(
+						"loginHeading",
+						"Heading",
+						"The large text in the middle of the panel.",
+						"Deploy on servers you own.",
+					)}
+					{fieldRow(
+						"loginDescription",
+						"Description",
+						"The text under the heading.",
+						"Uses the tagline when empty",
+					)}
+					{fieldRow(
+						"loginTagline",
+						"Footer tagline",
+						"The line above the logos.",
+						"Trusted by teams at",
+					)}
+					{fieldRow(
+						"loginLogos",
+						"Logos",
+						"One image URL per line. Pick logos that work in dark and light mode.",
+						"https://example.com/customer-one.svg",
+						"list",
+					)}
+				</StackedCard>
+
+				<StackedCard
 					title="Light mode logos"
 					description="Separate logos for the light theme."
+					className="p-0"
 				>
-					<div className={panel}>
+					<SettingRow
+						title="Use light mode logos"
+						description="The Branding logos are then used for dark mode."
+					>
 						<FormField
 							control={form.control}
 							name="dualModeBranding"
 							render={({ field }) => (
-								<SwitchRow
-									title="Use light mode logos"
-									description="The Branding logos are then used for dark mode."
+								<Switch
+									aria-label="Use light mode logos"
 									checked={field.value}
 									onCheckedChange={(checked) => {
 										field.onChange(checked);
@@ -395,40 +518,41 @@ export function WhitelabelingSettings() {
 								/>
 							)}
 						/>
-						{dualMode && (
-							<div className="grid gap-4 border-border border-t p-5 sm:grid-cols-2">
-								{textField(
-									"logoLightUrl",
-									"Logo URL",
-									"https://example.com/logo-light.svg",
-								)}
-								{textField(
-									"loginLogoLightUrl",
-									"Login logo URL",
-									"https://example.com/login-logo-light.svg",
-								)}
-								{textField(
-									"faviconLightUrl",
-									"Favicon URL",
-									"https://example.com/favicon-light.ico",
-								)}
-								<p className="self-end pb-2 text-xs text-muted-foreground">
-									The favicon follows the OS theme, not the app theme.
-								</p>
-							</div>
-						)}
-					</div>
-				</Block>
+					</SettingRow>
+					{dualMode && (
+						<>
+							{fieldRow(
+								"logoLightUrl",
+								"Logo URL",
+								"Replaces the logo in light mode.",
+								"https://example.com/logo-light.svg",
+							)}
+							{fieldRow(
+								"loginLogoLightUrl",
+								"Login logo URL",
+								"Replaces the login logo in light mode.",
+								"https://example.com/login-logo-light.svg",
+							)}
+							{fieldRow(
+								"faviconLightUrl",
+								"Favicon URL",
+								"Follows the OS theme, not the app theme.",
+								"https://example.com/favicon-light.ico",
+							)}
+						</>
+					)}
+				</StackedCard>
 
-				<Block
+				<StackedCard
 					title="Custom CSS"
 					description="Injected globally on every page."
+					className="p-0"
 				>
 					<FormField
 						control={form.control}
 						name="customCss"
 						render={({ field }) => (
-							<FormItem className={panel}>
+							<FormItem>
 								<FormControl>
 									<div className="max-h-[350px] overflow-auto">
 										<CodeEditor
@@ -440,99 +564,89 @@ export function WhitelabelingSettings() {
 										/>
 									</div>
 								</FormControl>
-								<FormMessage className="px-5" />
-								<div className="flex items-center justify-between gap-4 border-border border-t bg-background px-5 py-2.5">
-									<span className="text-xs text-muted-foreground/70">
-										Theme variables use oklch().
-									</span>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										onClick={() =>
-											form.setValue("customCss", DEFAULT_CSS_TEMPLATE)
-										}
-									>
-										<FolderOpen />
-										Load defaults
-									</Button>
-								</div>
+								<FormMessage className="px-4" />
 							</FormItem>
 						)}
 					/>
-				</Block>
+					<CardFooterRow hint="Theme variables use oklch().">
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={() => form.setValue("customCss", DEFAULT_CSS_TEMPLATE)}
+						>
+							<FolderOpen />
+							Load defaults
+						</Button>
+					</CardFooterRow>
+				</StackedCard>
 
-				<Block title="Links" description="Footer text and sidebar links.">
-					<div className={`${panel} grid gap-4 p-5 sm:grid-cols-2`}>
-						{textField(
-							"footerText",
-							"Footer text",
-							"Powered by Your Company",
-							"sm:col-span-2",
-						)}
-						{textField(
-							"supportUrl",
-							"Support URL",
-							"https://support.example.com",
-						)}
-						{textField(
-							"docsUrl",
-							"Documentation URL",
-							"https://docs.example.com",
-						)}
-					</div>
-				</Block>
+				<StackedCard
+					title="Links"
+					description="Footer text and sidebar links."
+					className="p-0"
+				>
+					{fieldRow(
+						"footerText",
+						"Footer text",
+						"At the bottom of the sidebar and on error pages.",
+						"Powered by Your Company",
+					)}
+					{fieldRow(
+						"supportUrl",
+						"Support URL",
+						"Where the Support button in the sidebar goes.",
+						"https://support.example.com",
+					)}
+					{fieldRow(
+						"docsUrl",
+						"Documentation URL",
+						"Where the Docs button in the sidebar goes.",
+						"https://docs.example.com",
+					)}
+				</StackedCard>
 
-				<Block title="Error page" description="Shown when something breaks.">
-					<div className={`${panel} grid gap-4 p-5`}>
-						{textField("errorPageTitle", "Title", "Something went wrong")}
-						<FormField
-							control={form.control}
-							name="errorPageDescription"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Description</FormLabel>
-									<FormControl>
-										<Textarea
-											placeholder="We're sorry, but an unexpected error occurred. Please try again later."
-											className="min-h-[72px]"
-											{...field}
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-					</div>
-				</Block>
+				<StackedCard
+					title="Error page"
+					description="Shown when something breaks."
+					className="p-0"
+				>
+					{fieldRow(
+						"errorPageTitle",
+						"Title",
+						"The heading of the page.",
+						"Something went wrong",
+					)}
+					{fieldRow(
+						"errorPageDescription",
+						"Description",
+						"The text under the title.",
+						"We're sorry, but an unexpected error occurred. Please try again later.",
+						"text",
+					)}
+				</StackedCard>
 
-				<Block
+				<StackedCard
 					title="Password reset"
 					description={`Replaces the "Lost your password?" guide when a support email is set.`}
+					className="p-0"
 				>
-					<div className={`${panel} grid gap-4 p-5`}>
-						{textField("supportEmail", "Support email", "support@example.com")}
-						<FormField
-							control={form.control}
-							name="passwordResetGuide"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Guide</FormLabel>
-									<FormControl>
-										<Textarea
-											placeholder="To reset your password, please contact your administrator."
-											className="min-h-[72px]"
-											{...field}
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-					</div>
-				</Block>
+					{fieldRow(
+						"supportEmail",
+						"Support email",
+						"Who users write to for a new password.",
+						"support@example.com",
+					)}
+					{fieldRow(
+						"passwordResetGuide",
+						"Guide",
+						"The text shown above the email.",
+						"To reset your password, please contact your administrator.",
+						"text",
+					)}
+				</StackedCard>
 
-				<div className="flex items-center justify-end gap-2 pt-6">
+				<div className="flex items-center justify-end gap-2 pt-2 max-sm:*:flex-1">
 					<DialogAction
 						title="Reset whitelabeling"
 						description="All whitelabeling settings go back to Dokploy's defaults."
@@ -540,7 +654,7 @@ export function WhitelabelingSettings() {
 						onClick={handleReset}
 					>
 						<Button
-							variant="ghost"
+							variant="outline"
 							size="sm"
 							type="button"
 							isLoading={isResetting}
@@ -555,31 +669,5 @@ export function WhitelabelingSettings() {
 				</div>
 			</form>
 		</Form>
-	);
-}
-
-const panel = "overflow-hidden rounded-xl border border-input bg-card";
-
-function Block({
-	title,
-	description,
-	children,
-}: {
-	title: string;
-	description: string;
-	children: ReactNode;
-}) {
-	return (
-		<section className="grid gap-4 border-border border-b py-6 first:pt-0 md:grid-cols-[220px_minmax(0,1fr)] md:gap-10">
-			<div className="flex flex-col gap-1">
-				<h3 className="m-0 font-medium text-[16px] tracking-[-0.01em]">
-					{title}
-				</h3>
-				<p className="m-0 text-[14px] text-muted-foreground leading-[1.5]">
-					{description}
-				</p>
-			</div>
-			<div className="min-w-0">{children}</div>
-		</section>
 	);
 }

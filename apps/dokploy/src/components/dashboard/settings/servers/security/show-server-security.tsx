@@ -21,7 +21,7 @@ interface Props {
 
 const SUB_LIST = "h-auto max-w-full justify-start gap-1 bg-transparent p-0";
 const SUB_TRIGGER =
-	"h-7 flex-none px-2.5 text-[14px] font-normal data-active:bg-foreground/10 data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-foreground/10";
+	"h-7 flex-none px-2.5 text-[13px] font-normal group-data-[variant=default]/tabs-list:data-active:border-transparent group-data-[variant=default]/tabs-list:data-active:bg-foreground/10 group-data-[variant=default]/tabs-list:data-active:shadow-none";
 
 export const ServerSecurityTabs = ({ serverId }: { serverId: string }) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();

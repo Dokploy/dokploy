@@ -1,4 +1,11 @@
-import { Link, Outlet, useNavigate, useSearch } from "@tanstack/react-router";
+import {
+	Link,
+	Outlet,
+	useLocation,
+	useNavigate,
+	useRouterState,
+	useSearch,
+} from "@tanstack/react-router";
 import {
 	BoxIcon,
 	GlobeIcon,
@@ -8,63 +15,195 @@ import {
 	PlusIcon,
 	ServerIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import {
+	closeTopStackedPanel,
+	StackedPanelHost,
+} from "~/components/dashboard/application/deployments/show-deployment";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
-import { HeaderTitle } from "~/components/layouts/header";
+import { centerInTabBar, TAB_BAR, tabItem } from "~/components/shared/tab-bar";
 import { Button } from "~/components/ui/button";
+import { Dialog, DialogContent, focusPopup } from "~/components/ui/dialog";
 import { useSoloCard } from "~/hooks/use-solo-card";
-import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import { type InfraSection, SECTION_LABELS, SECTION_PATHS } from "./sections";
+import {
+	INFRA_SECTIONS,
+	type InfraSection,
+	LOCAL_SERVER,
+	mergeServers,
+	SECTION_LABELS,
+	SECTION_PATHS,
+	toServerId,
+	visibleSections,
+} from "./sections";
+import { ServerCard } from "./server-card";
 import { ServerHeader } from "./server-header";
-import { ServerList } from "./server-list";
-import { useActiveSection, useInfrastructure } from "./use-infrastructure";
 
-export const InfrastructureLayout = ({
-	serverParam,
-}: {
-	serverParam: string;
-}) => {
-	const { isPending, servers, server, serverId, sections } =
-		useInfrastructure(serverParam);
-	const active = useActiveSection();
-	const contentRef = useSoloCard();
-	const navigate = useNavigate();
-	const isMissing = !isPending && !!serverId && !server;
+const sectionOf = (pathname: string) => {
+	const last = pathname.split("/").filter(Boolean).at(-1);
+	return INFRA_SECTIONS.find((section) => section === last);
+};
 
-	// <Navigate> fires on every render, which restarts the pending navigation forever.
-	useEffect(() => {
-		if (isMissing) navigate({ to: "/infrastructure", replace: true });
-	}, [isMissing, navigate]);
+const useActiveSection = () =>
+	useLocation({
+		select: (location) => sectionOf(location.pathname),
+	});
 
-	if (isPending || isMissing) {
+const useInfrastructure = (serverParam: string) => {
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: user } = api.user.get.useQuery();
+	const deploy = api.server.withSSHKey.useQuery();
+	const build = api.server.buildServers.useQuery();
+
+	const servers = mergeServers(deploy.data, build.data);
+	const serverId = toServerId(serverParam);
+	const server = servers.find((s) => s.serverId === serverId);
+	return {
+		isPending: deploy.isPending || build.isPending,
+		servers,
+		server,
+		serverId,
+		sections: visibleSections({
+			permissions,
+			role: user?.role,
+			isCloud,
+			server,
+		}),
+	};
+};
+
+export const InfrastructurePage = () => {
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { servers } = useInfrastructure(LOCAL_SERVER);
+	const { isAddOpen, setIsAddOpen } = useAddServer();
+
+	if (
+		permissions &&
+		!permissions.docker.read &&
+		!permissions.traefikFiles.read &&
+		!permissions.server.read &&
+		!permissions.sandbox.read
+	) {
 		return (
-			<div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
-				Loading <Loader2 className="size-4 animate-spin" />
+			<div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
+				You don't have access to infrastructure in this organization.
 			</div>
 		);
 	}
+	if (isCloud && servers.length === 0) return <NoServers />;
 
 	return (
-		<div className="flex flex-1 flex-col border-t border-border group-has-data-banner/app:mt-4 min-[1181px]:flex-row">
-			<HeaderTitle>Infrastructure</HeaderTitle>
-			<ServerList servers={servers} selectedId={serverId} section={active} />
-			<div className="flex min-w-0 flex-1 flex-col max-[1180px]:flex-none gap-[22px] px-8 pt-7 pb-[72px] max-sm:px-4">
-				<ServerHeader serverId={serverId} name={server?.name} />
-				<SectionTabs
-					sections={sections}
-					active={active}
-					serverParam={serverParam}
-				/>
-				<div
-					key={`${serverParam}-${active}`}
-					ref={contentRef}
-					className="app-flat flex min-w-0 flex-col gap-4"
-				>
-					<Outlet />
-				</div>
+		<div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-4 pt-6 pb-10 sm:px-6">
+			<div className="flex min-h-8 flex-wrap items-center justify-between gap-4">
+				<h1 className="text-xl font-semibold tracking-[-0.01em]">
+					Infrastructure
+				</h1>
+				{permissions?.server.create && (
+					<>
+						<Button onClick={() => setIsAddOpen(true)}>
+							<PlusIcon className="size-4" />
+							Add Server
+						</Button>
+						<HandleServers open={isAddOpen} onOpenChange={setIsAddOpen} />
+					</>
+				)}
 			</div>
+			<section
+				aria-label="Servers"
+				className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4"
+			>
+				{!isCloud && <ServerCard />}
+				{servers.map((server) => (
+					<ServerCard key={server.serverId} server={server} />
+				))}
+			</section>
+			<Outlet />
 		</div>
+	);
+};
+
+/** The path of the page on screen. useLocation is already ahead of it while the next page loads. */
+const useRenderedPathname = () =>
+	useRouterState({ select: (state) => state.matches.at(-1)?.pathname ?? "" });
+
+export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
+	const { isPending, server, serverId, sections } =
+		useInfrastructure(serverParam);
+	const isMissing = !isPending && !!serverId && !server;
+	const active = useActiveSection();
+	const contentRef = useSoloCard();
+	const navigate = useNavigate();
+	const [closing, setClosing] = useState(false);
+	const [content, setContent] = useState<HTMLDivElement | null>(null);
+	useEffect(() => {
+		if (isMissing) navigate({ to: "/infrastructure", replace: true });
+	}, [isMissing, navigate]);
+	const shown = sectionOf(useRenderedPathname());
+
+	return (
+		<Dialog
+			open={!closing}
+			onOpenChange={(open) => {
+				if (!open) setClosing(true);
+			}}
+		>
+			<DialogContent
+				ref={setContent}
+				showCloseButton={false}
+				aria-describedby={undefined}
+				className="h-[90dvh] gap-0 overflow-hidden bg-background p-0 sm:max-w-[min(1200px,calc(100%-3rem))]"
+				onOpenAutoFocus={focusPopup}
+				// Runs once the closing animation is over; leaving the route earlier would cut it off.
+				onCloseAutoFocus={() => {
+					if (closing) navigate({ to: "/infrastructure", resetScroll: false });
+				}}
+				onPointerDownOutside={(e) => {
+					if (closeTopStackedPanel()) e.preventDefault();
+				}}
+				onEscapeKeyDown={(e) => {
+					// Escape in a filter or the Traefik file editor should not throw away what was typed, and a stacked panel closes itself.
+					if (
+						(e.target as HTMLElement).closest(
+							"input, textarea, [contenteditable=true], [data-stacked-panel]",
+						)
+					) {
+						e.preventDefault();
+					}
+				}}
+			>
+				<div className="flex flex-none flex-col gap-4 px-4 pt-5 pb-4 sm:px-6">
+					<ServerHeader serverId={serverId} name={server?.name} />
+					{sections.length > 0 && (
+						<SectionTabs
+							sections={sections}
+							active={active}
+							serverParam={serverParam}
+						/>
+					)}
+				</div>
+				<div
+					key={`${serverParam}-${shown}`}
+					className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 sm:px-6"
+				>
+					{isPending ? (
+						<div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
+							Loading <Loader2 className="size-4 animate-spin" />
+						</div>
+					) : (
+						<div
+							ref={contentRef}
+							className="app-flat flex min-w-0 flex-col gap-4"
+						>
+							<StackedPanelHost.Provider value={content}>
+								<Outlet />
+							</StackedPanelHost.Provider>
+						</div>
+					)}
+				</div>
+			</DialogContent>
+		</Dialog>
 	);
 };
 
@@ -77,33 +216,19 @@ const SectionTabs = ({
 	active?: InfraSection;
 	serverParam: string;
 }) => {
-	const navRef = useRef<HTMLElement>(null);
-
-	useEffect(() => {
-		const nav = navRef.current;
-		const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-		if (!nav || !current) return;
-		nav.scrollLeft =
-			current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
-	}, [active]);
-
 	return (
-		<nav
-			ref={navRef}
-			aria-label="Server sections"
-			className="no-scrollbar relative flex gap-0.5 overflow-x-auto border-b border-border"
-		>
+		<nav aria-label="Server sections" className={TAB_BAR}>
 			{sections.map((section) => (
 				<Link
 					key={section}
 					to={SECTION_PATHS[section]}
 					params={{ serverId: serverParam }}
+					// Replaced so Back closes the popup instead of walking through its tabs.
+					replace
+					resetScroll={false}
 					aria-current={section === active ? "page" : undefined}
-					className={cn(
-						"flex h-11 flex-none items-center px-3 font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:text-foreground",
-						section === active &&
-							"text-foreground shadow-[inset_0_-1px_0_var(--foreground)]",
-					)}
+					ref={section === active ? centerInTabBar : undefined}
+					className={tabItem(section === active)}
 				>
 					{SECTION_LABELS[section]}
 				</Link>
@@ -118,68 +243,61 @@ export const NoSectionAccess = () => (
 	</p>
 );
 
-export const NoInfrastructureAccess = () => (
-	<div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
-		You don't have access to infrastructure in this organization.
-	</div>
-);
-
-export const NoServers = () => {
-	const { data: permissions } = api.user.getPermissions.useQuery();
+const useAddServer = () => {
 	const navigate = useNavigate();
-	const { addServer } = useSearch({ from: "/_app/infrastructure/" });
-	const [isAddOpen, setIsAddOpen] = useState(!!addServer);
-	const handleAddOpenChange = (open: boolean) => {
-		setIsAddOpen(open);
+	const { addServer } = useSearch({ strict: false });
+	const [isAddOpen, setOpen] = useState(!!addServer);
+	const setIsAddOpen = (open: boolean) => {
+		setOpen(open);
 		if (!open && addServer) {
 			navigate({ to: "/infrastructure", search: {}, replace: true });
 		}
 	};
+	return { isAddOpen, setIsAddOpen };
+};
+
+const NoServers = () => {
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { isAddOpen, setIsAddOpen } = useAddServer();
 	return (
-		<div className="flex flex-1 flex-col p-2 sm:p-4">
-			<HeaderTitle>Infrastructure</HeaderTitle>
-			<div className="flex flex-1 items-center justify-center rounded-lg border border-dashed p-8">
-				<div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
-					<div className="relative isolate flex size-14 items-center justify-center rounded-xl border border-border bg-card shadow-sm">
-						<div className="absolute inset-x-2 -bottom-1.5 -z-10 h-full rounded-xl border border-border bg-card/60" />
-						<ServerIcon className="size-6 text-muted-foreground" />
-						<span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-background bg-muted-foreground/70" />
-					</div>
-					<div className="flex flex-col gap-1.5">
-						<span className="text-base font-semibold">No servers yet</span>
-						<span className="text-[14px] leading-relaxed text-muted-foreground">
-							Connect a remote server to manage it from here.
-						</span>
-					</div>
-					<div className="flex flex-wrap justify-center gap-1.5">
-						{[
-							{ icon: BoxIcon, label: "Containers" },
-							{ icon: LayersIcon, label: "Swarm" },
-							{ icon: NetworkIcon, label: "Networks" },
-							{ icon: GlobeIcon, label: "Traefik" },
-						].map(({ icon: Icon, label }) => (
-							<span
-								key={label}
-								className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground"
-							>
-								<Icon className="size-3.5" />
-								{label}
-							</span>
-						))}
-					</div>
-					{permissions?.server.create && (
-						<>
-							<Button onClick={() => setIsAddOpen(true)}>
-								<PlusIcon className="size-4" />
-								Add Server
-							</Button>
-							<HandleServers
-								open={isAddOpen}
-								onOpenChange={handleAddOpenChange}
-							/>
-						</>
-					)}
+		<div className="flex flex-1 items-center justify-center p-8">
+			<div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
+				<div className="relative isolate flex size-14 items-center justify-center rounded-xl border border-border bg-card shadow-sm">
+					<div className="absolute inset-x-2 -bottom-1.5 -z-10 h-full rounded-xl border border-border bg-card/60" />
+					<ServerIcon className="size-6 text-muted-foreground" />
+					<span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-background bg-muted-foreground/70" />
 				</div>
+				<div className="flex flex-col gap-1.5">
+					<span className="text-base font-semibold">No servers yet</span>
+					<span className="text-[13px] leading-relaxed text-muted-foreground">
+						Connect a remote server to manage it from here.
+					</span>
+				</div>
+				<div className="flex flex-wrap justify-center gap-1.5">
+					{[
+						{ icon: BoxIcon, label: "Containers" },
+						{ icon: LayersIcon, label: "Swarm" },
+						{ icon: NetworkIcon, label: "Networks" },
+						{ icon: GlobeIcon, label: "Traefik" },
+					].map(({ icon: Icon, label }) => (
+						<span
+							key={label}
+							className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground"
+						>
+							<Icon className="size-3.5" />
+							{label}
+						</span>
+					))}
+				</div>
+				{permissions?.server.create && (
+					<>
+						<Button onClick={() => setIsAddOpen(true)}>
+							<PlusIcon className="size-4" />
+							Add Server
+						</Button>
+						<HandleServers open={isAddOpen} onOpenChange={setIsAddOpen} />
+					</>
+				)}
 			</div>
 		</div>
 	);

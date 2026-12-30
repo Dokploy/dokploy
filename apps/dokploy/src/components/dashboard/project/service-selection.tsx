@@ -1,7 +1,6 @@
 import { useId } from "react";
 import { Checkbox } from "~/components/ui/checkbox";
 import { cn } from "~/lib/utils";
-import { BulkActions } from "./bulk-actions";
 import type { CanvasService } from "./services";
 
 export const SELECTED_NODE_CLASS =
@@ -13,7 +12,7 @@ interface ServiceCheckboxProps {
 	onToggle: () => void;
 }
 
-/** Goes in a `group/card relative` wrapper next to the ServiceNode, which is itself a button. */
+/** Goes in a `group/card relative` wrapper next to the ServiceCard, which is itself a button. */
 export const ServiceCheckbox = ({
 	name,
 	selected,
@@ -24,55 +23,41 @@ export const ServiceCheckbox = ({
 		checked={selected}
 		onCheckedChange={onToggle}
 		className={cn(
-			"absolute -bottom-1.5 -left-1.5 size-5 border-muted-foreground/60 bg-background transition-opacity data-checked:border-muted-foreground/60 data-checked:bg-accent data-checked:text-foreground dark:bg-background dark:data-checked:bg-accent",
+			"absolute right-4 bottom-4 size-5 lg:right-auto lg:-bottom-1.5 lg:-left-1.5 border-muted-foreground/60 bg-background transition-opacity data-checked:border-muted-foreground/60 data-checked:bg-accent data-checked:text-foreground dark:bg-background dark:data-checked:bg-accent",
 			!selected &&
 				"opacity-0 focus-visible:opacity-100 group-hover/card:opacity-100 pointer-coarse:opacity-100",
 		)}
 	/>
 );
 
-interface SelectionBarProps {
+interface SelectAllProps {
 	services: CanvasService[];
-	selectedIds: string[];
-	environmentId: string;
+	selectedCount: number;
 	onChange: (ids: string[]) => void;
-	className?: string;
 }
 
-export const SelectionBar = ({
+export const SelectAll = ({
 	services,
-	selectedIds,
-	environmentId,
+	selectedCount,
 	onChange,
-	className,
-}: SelectionBarProps) => {
+}: SelectAllProps) => {
 	const id = useId();
-	const selected = services.filter((s) => selectedIds.includes(s.id));
-
-	if (selected.length === 0) return null;
 
 	return (
-		<div className={cn("flex items-center gap-4", className)}>
-			<label
-				htmlFor={id}
-				className="flex items-center gap-2 text-sm text-muted-foreground"
-			>
-				<Checkbox
-					id={id}
-					aria-label="Select all"
-					checked={selected.length === services.length}
-					onCheckedChange={(checked) =>
-						onChange(checked === true ? services.map((s) => s.id) : [])
-					}
-				/>
-				{selected.length} selected
-			</label>
-			<BulkActions
-				services={selected}
-				environmentId={environmentId}
-				onDone={onChange}
+		<label
+			htmlFor={id}
+			className="flex items-center gap-2 text-sm whitespace-nowrap text-muted-foreground"
+		>
+			<Checkbox
+				id={id}
+				aria-label="Select all"
+				checked={selectedCount === services.length}
+				onCheckedChange={(checked) =>
+					onChange(checked === true ? services.map((s) => s.id) : [])
+				}
 			/>
-		</div>
+			{selectedCount > 0 ? `${selectedCount} selected` : "Select all"}
+		</label>
 	);
 };
 

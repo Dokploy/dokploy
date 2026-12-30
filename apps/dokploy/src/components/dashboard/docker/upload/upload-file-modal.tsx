@@ -86,6 +86,7 @@ export const UploadFileModal = ({ children, containerId, serverId }: Props) => {
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
+					<Upload />
 					{children}
 				</DropdownMenuItem>
 			</DialogTrigger>

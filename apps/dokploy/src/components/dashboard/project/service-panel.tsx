@@ -1,16 +1,19 @@
 import { getRouteApi } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
-import { ArrowLeft, Link2, Search } from "lucide-react";
+import { Link2, Search, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
+import { centerInTabBar, TAB_BAR, tabItem } from "~/components/shared/tab-bar";
 import { Button } from "~/components/ui/button";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { cn } from "~/lib/utils";
-import { ServiceActions } from "./service-actions";
+import { HEADER_TOOLS, ServiceActions } from "./service-actions";
 import { ServiceBadge } from "./service-badge";
+import { useServiceLayout } from "./service-layout";
 import { ServiceStatus } from "./service-status";
 import type { CanvasService } from "./services";
+import { useCloseService } from "./use-close-service";
 
 export interface Section {
 	id: string;
@@ -42,22 +45,21 @@ export const ServicePanel = ({
 	sections,
 	menu,
 }: Props) => {
-	const { tab } = route.useSearch();
+	const search = route.useSearch();
+	const [tab, setShownTab] = useState(search.tab);
+	// Closing also clears the tab from the URL; following it would switch tabs while the panel slides out.
+	if (search.service && tab !== search.tab) setShownTab(search.tab);
+	const close = useCloseService();
+	const isPage = useServiceLayout() === "page";
 	const navigate = route.useNavigate();
 	const visible = sections.filter((s) => !s.hidden);
 	const settings = visible.filter((s) => s.settings);
-	const views = visible.filter((s) => !s.settings);
-	const hasSource = settings.some((s) => s.id === "general");
-	const settingsTab: Section = {
-		id: "settings",
-		label: hasSource ? "General" : "Settings",
-		content: null,
-	};
-	const tabs = hasSource
-		? [settingsTab, ...views]
-		: settings.length
-			? [...views, settingsTab]
-			: views;
+	const tabs = [
+		...(settings.length
+			? [{ id: "settings", label: "General", content: null }]
+			: []),
+		...visible.filter((s) => !s.settings),
+	];
 	const settingsTarget = settings.find((s) => s.id === tab)?.id;
 	const current = settingsTarget
 		? "settings"
@@ -73,57 +75,33 @@ export const ServicePanel = ({
 			}),
 			replace: true,
 		});
-	const tabsRef = useRef<HTMLDivElement>(null);
 
-	useEffect(() => {
-		const list = tabsRef.current;
-		const selected = list?.querySelector<HTMLElement>('[aria-selected="true"]');
-		if (!list || !selected) return;
-		list.scrollLeft =
-			selected.offsetLeft - (list.clientWidth - selected.offsetWidth) / 2;
-	}, [current]);
-	const goBack = () =>
-		navigate({
-			search: (prev) => ({
-				...prev,
-				service: undefined,
-				tab: undefined,
-				deployment: undefined,
-				backup: undefined,
-			}),
-		});
 	return (
-		<section
-			aria-label="Service details"
-			className="app-service flex min-h-0 flex-1 flex-col bg-background"
-		>
-			<div className="px-3 sm:px-5 flex flex-col gap-3 pt-5">
-				<div className="flex flex-wrap items-center gap-3">
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						className="size-8 text-muted-foreground"
-						aria-label="Back to all services"
-						onClick={goBack}
-					>
-						<ArrowLeft className="size-4" />
-					</Button>
-					<ServiceBadge service={service} />
-					<div className="flex min-w-0 flex-1 basis-40 flex-col">
+		<div className="flex min-h-0 flex-1 flex-col">
+			<div className="@container/header flex flex-col gap-3 px-[22px] pt-5">
+				<div
+					data-service-header
+					className="group/header flex items-center gap-3"
+				>
+					<ServiceBadge service={service} className="size-9" />
+					<div className="flex min-w-0 flex-1 flex-col">
 						<span className="flex items-center gap-2">
-							<span className="truncate text-base font-semibold tracking-[-0.01em]">
+							<span
+								title={service.name}
+								className="truncate text-base font-semibold tracking-[-0.01em]"
+							>
 								{service.name}
 							</span>
 							<ServiceStatus
 								status={service.status}
-								className="text-xs text-muted-foreground"
+								className="flex-none text-xs text-muted-foreground"
+								labelClassName="@max-md/header:sr-only"
 							/>
 						</span>
 						<span className="truncate text-xs text-muted-foreground">
 							{[
 								SERVICE_TYPE_OPTIONS.find((o) => o.value === service.type)
 									?.label,
-								appName,
 								service.serverName ?? "Dokploy server",
 							]
 								.filter(Boolean)
@@ -131,36 +109,44 @@ export const ServicePanel = ({
 						</span>
 					</div>
 					<div className="flex shrink-0 items-center gap-1">
-						{menu}
+						<div className={HEADER_TOOLS}>{menu}</div>
 						<ServiceActions
 							service={service}
 							appName={appName}
 							serverId={serverId}
 							composeType={composeType}
 						/>
-						<span aria-hidden className="mx-1 h-5 w-px bg-border" />
+						{/* Without the "More actions" menu there is nowhere to move this to. */}
+						<div className="contents @max-2xl/header:group-has-[[data-more-actions]]/header:hidden">
+							<span aria-hidden className="mx-1 h-5 w-px bg-border" />
+							<Button
+								variant="outline"
+								size="icon-sm"
+								className="size-8 text-muted-foreground"
+								aria-label="Copy link"
+								onClick={() => {
+									copy(window.location.href);
+									toast.success("Link copied");
+								}}
+							>
+								<Link2 className="size-3.5" />
+							</Button>
+						</div>
 						<Button
-							variant="ghost"
+							variant="outline"
 							size="icon-sm"
-							className="size-8 text-muted-foreground"
-							aria-label="Copy link to this service"
-							onClick={() => {
-								copy(window.location.href);
-								toast.success("Link copied");
-							}}
+							className="ml-1 size-8 text-muted-foreground"
+							aria-label={isPage ? "Back to all services" : "Close panel"}
+							onClick={close}
 						>
-							<Link2 className="size-3.5" />
+							<X className="size-4" />
 						</Button>
 					</div>
 				</div>
 				{description && (
-					<p className="text-[14px] text-muted-foreground">{description}</p>
+					<p className="text-[13px] text-muted-foreground">{description}</p>
 				)}
-				<div
-					ref={tabsRef}
-					role="tablist"
-					className="no-scrollbar relative flex gap-0.5 overflow-x-auto border-b border-border"
-				>
+				<div role="tablist" className={TAB_BAR}>
 					{tabs.map((s) => (
 						<button
 							key={s.id}
@@ -168,28 +154,31 @@ export const ServicePanel = ({
 							role="tab"
 							aria-selected={s.id === current}
 							onClick={() => setTab(s.id)}
-							className="h-10 flex-none px-2.5 text-[14px] text-muted-foreground hover:text-foreground aria-selected:text-foreground aria-selected:shadow-[inset_0_-1px_0_var(--foreground)]"
+							ref={s.id === current ? centerInTabBar : undefined}
+							className={tabItem(s.id === current)}
 						>
 							{s.label}
 						</button>
 					))}
 				</div>
 			</div>
-			{current === "settings" ? (
-				<SettingsPage
-					key="settings"
-					sections={settings}
-					target={settingsTarget}
-				/>
-			) : (
-				<TabContent
-					key={current}
-					fill={tabs.find((s) => s.id === current)?.fill}
-				>
-					{tabs.find((s) => s.id === current)?.content}
-				</TabContent>
-			)}
-		</section>
+			<div className="flex min-h-0 flex-1 flex-col">
+				{current === "settings" ? (
+					<SettingsPage
+						key="settings"
+						sections={settings}
+						target={settingsTarget}
+					/>
+				) : (
+					<TabContent
+						key={current}
+						fill={tabs.find((s) => s.id === current)?.fill}
+					>
+						{tabs.find((s) => s.id === current)?.content}
+					</TabContent>
+				)}
+			</div>
+		</div>
 	);
 };
 
@@ -205,7 +194,7 @@ const TabContent = ({
 		<div
 			ref={ref}
 			className={cn(
-				"px-3 sm:px-5 flex min-h-0 flex-1 flex-col gap-4 pt-4 pb-6",
+				"flex min-h-0 flex-1 flex-col gap-4 px-[22px] pt-4 pb-6",
 				fill ? "overflow-hidden" : "overflow-y-auto *:shrink-0",
 			)}
 		>
@@ -235,11 +224,9 @@ const SettingsPage = ({
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const [query, setQuery] = useState("");
 	const [hidden, setHidden] = useState<Set<string>>(new Set());
-	const firstId = sections[0]?.id;
-	const [active, setActive] = useState(firstId);
 
-	// scrollIntoView would also scroll the page's overflow-hidden ancestors.
-	const scrollTo = (id: string, behavior: ScrollBehavior = "auto") => {
+	// scrollIntoView would also scroll the panel's overflow-hidden ancestors.
+	const scrollTo = (id: string) => {
 		const root = scrollRef.current;
 		const el = document.getElementById(`settings-${id}`);
 		if (!root || !el) return;
@@ -249,7 +236,6 @@ const SettingsPage = ({
 				root.getBoundingClientRect().top +
 				root.scrollTop -
 				16,
-			behavior,
 		});
 	};
 
@@ -273,28 +259,9 @@ const SettingsPage = ({
 		setHidden(next);
 	}, [query]);
 
-	useEffect(() => {
-		const root = scrollRef.current;
-		if (!root) return;
-		const onScroll = () => {
-			const top = root.getBoundingClientRect().top + 24;
-			let current = firstId;
-			for (const el of root.querySelectorAll<HTMLElement>(
-				"[data-settings-section]:not([hidden])",
-			)) {
-				if (el.getBoundingClientRect().top <= top)
-					current = el.dataset.settingsSection;
-			}
-			setActive(current);
-		};
-		onScroll();
-		root.addEventListener("scroll", onScroll, { passive: true });
-		return () => root.removeEventListener("scroll", onScroll);
-	}, [firstId]);
-
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
-			<div className="px-3 sm:px-5 pt-4 pb-2">
+			<div className="px-[22px] pt-4 pb-2">
 				<label className="flex h-9 items-center gap-2 rounded-md border border-input bg-card px-3 text-muted-foreground transition-colors focus-within:border-muted-foreground/30 focus-within:text-foreground hover:border-muted-foreground/30">
 					<Search className="size-3.5 shrink-0" />
 					<input
@@ -308,9 +275,9 @@ const SettingsPage = ({
 			</div>
 			<div
 				ref={scrollRef}
-				className="@container flex min-h-0 flex-1 items-start gap-8 overflow-y-auto px-3 sm:px-5 pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]"
+				className="@container min-h-0 flex-1 overflow-y-auto px-[22px] pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]"
 			>
-				<div className="flex min-w-0 flex-1 flex-col gap-10 pb-12">
+				<div className="flex flex-col gap-10 pb-12">
 					{sections.map((s) => (
 						<SettingsSection key={s.id} section={s} />
 					))}
@@ -320,24 +287,6 @@ const SettingsPage = ({
 						</p>
 					)}
 				</div>
-				<nav
-					aria-label="Settings sections"
-					className="sticky top-0 hidden w-32 flex-none flex-col gap-0.5 self-start @3xl:flex"
-				>
-					{sections
-						.filter((s) => !hidden.has(s.id))
-						.map((s) => (
-							<button
-								key={s.id}
-								type="button"
-								aria-current={s.id === active ? "true" : undefined}
-								onClick={() => scrollTo(s.id, "smooth")}
-								className="py-1 text-left text-[14px] leading-tight text-muted-foreground transition-colors hover:text-foreground aria-current:text-foreground"
-							>
-								{s.label}
-							</button>
-						))}
-				</nav>
 			</div>
 		</div>
 	);

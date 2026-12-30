@@ -118,7 +118,7 @@ export const UpdatesTab = ({ serverId }: Props) => {
 								))}
 							</div>
 						) : (
-							<p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-[14px] text-muted-foreground">
+							<p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-[13px] text-muted-foreground">
 								The server is up to date.
 							</p>
 						)}

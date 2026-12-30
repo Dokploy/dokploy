@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { CodeEditor } from "~/components/shared/code-editor";
+import { CancelSourceButton } from "~/components/shared/source-picker";
 import { Button } from "~/components/ui/button";
 import {
 	Form,
@@ -172,14 +173,13 @@ services:
 						/>
 					</form>
 				</Form>
-				<div className="flex justify-between flex-col lg:flex-row gap-2">
-					<div className="w-full flex flex-col lg:flex-row gap-4 items-end" />
+				<div className="flex justify-end gap-2">
+					<CancelSourceButton />
 					{canUpdate && (
 						<Button
 							type="submit"
 							form="hook-form-save-compose-file"
 							isLoading={isPending}
-							className="lg:w-fit w-full"
 						>
 							Save
 						</Button>

@@ -226,7 +226,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 				enableSorting: false,
 				header: () => null,
 				cell: ({ row }) => (
-					<div className="flex items-center justify-end gap-0.5">
+					<div className="app-row-actions flex items-center justify-end">
 						<FilesExplorerModal
 							volumeName={row.original.Name}
 							serverId={serverId}

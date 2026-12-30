@@ -3,6 +3,7 @@ import {
 	ServicesPage,
 	type ServicesSearch,
 } from "~/components/dashboard/services/services-page";
+import { OverviewSkeleton } from "~/components/layouts/page-skeletons";
 
 const VIEWS = ["domains", "deployments", "backups"] as const;
 
@@ -21,5 +22,6 @@ export const Route = createFileRoute("/_app/services")({
 		service: asString(search.service),
 		sort: asString(search.sort),
 	}),
+	pendingComponent: OverviewSkeleton,
 	component: ServicesPage,
 });

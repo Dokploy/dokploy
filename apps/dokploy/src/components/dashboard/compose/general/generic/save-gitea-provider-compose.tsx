@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { GiteaIcon } from "~/components/icons/data-tools-icons";
 import { AlertBlock } from "~/components/shared/alert-block";
+import { CancelSourceButton } from "~/components/shared/source-picker";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -524,7 +525,8 @@ export const SaveGiteaProviderCompose = ({ composeId }: Props) => {
 						/>
 					</div>
 
-					<div className="flex justify-end">
+					<div className="flex justify-end gap-2">
+						<CancelSourceButton />
 						<Button type="submit" isLoading={isSavingGiteaProvider}>
 							Save
 						</Button>

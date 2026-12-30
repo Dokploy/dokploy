@@ -6,6 +6,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 
@@ -42,67 +43,71 @@ export const ShowInvoices = () => {
 	if (isPending) return <ListLoader rows={4} />;
 	if (!invoices?.length) {
 		return (
-			<EmptyState
-				icon={FileText}
-				title="No invoices yet"
-				description="They show up here once you have a subscription."
-			/>
+			<StackedCard title="Invoices" className="p-0">
+				<EmptyState
+					icon={FileText}
+					title="No invoices yet"
+					description="They show up here once you have a subscription."
+				/>
+			</StackedCard>
 		);
 	}
 
 	return (
-		<RowList>
-			{invoices.map((invoice) => {
-				const status = STATUS[invoice.status ?? ""] ?? {
-					label: invoice.status ?? "Unknown",
-					tone: "muted" as const,
-				};
-				return (
-					<Row
-						key={invoice.id}
-						title={invoice.number || invoice.id.slice(0, 12)}
-						meta={formatDate(invoice.created)}
-						status={
-							<span className="flex shrink-0 items-center gap-3">
-								<span className="text-sm tabular-nums">
-									{formatAmount(invoice.amountDue, invoice.currency)}
+		<StackedCard title="Invoices" className="p-0">
+			<RowList>
+				{invoices.map((invoice) => {
+					const status = STATUS[invoice.status ?? ""] ?? {
+						label: invoice.status ?? "Unknown",
+						tone: "muted" as const,
+					};
+					return (
+						<Row
+							key={invoice.id}
+							title={invoice.number || invoice.id.slice(0, 12)}
+							meta={formatDate(invoice.created)}
+							status={
+								<span className="flex shrink-0 items-center gap-3">
+									<span className="text-sm tabular-nums">
+										{formatAmount(invoice.amountDue, invoice.currency)}
+									</span>
+									<StatusPill tone={status.tone}>{status.label}</StatusPill>
 								</span>
-								<StatusPill tone={status.tone}>{status.label}</StatusPill>
-							</span>
-						}
-						actions={
-							<>
-								{invoice.hostedInvoiceUrl && (
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										className="text-muted-foreground"
-										aria-label="Open invoice"
-										onClick={() =>
-											window.open(invoice.hostedInvoiceUrl || "", "_blank")
-										}
-									>
-										<ExternalLink className="size-3.5" />
-									</Button>
-								)}
-								{invoice.invoicePdf && (
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										className="text-muted-foreground"
-										aria-label="Download PDF"
-										onClick={() =>
-											window.open(invoice.invoicePdf || "", "_blank")
-										}
-									>
-										<Download className="size-3.5" />
-									</Button>
-								)}
-							</>
-						}
-					/>
-				);
-			})}
-		</RowList>
+							}
+							actions={
+								<>
+									{invoice.hostedInvoiceUrl && (
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											className="text-muted-foreground"
+											aria-label="Open invoice"
+											onClick={() =>
+												window.open(invoice.hostedInvoiceUrl || "", "_blank")
+											}
+										>
+											<ExternalLink className="size-3.5" />
+										</Button>
+									)}
+									{invoice.invoicePdf && (
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											className="text-muted-foreground"
+											aria-label="Download PDF"
+											onClick={() =>
+												window.open(invoice.invoicePdf || "", "_blank")
+											}
+										>
+											<Download className="size-3.5" />
+										</Button>
+									)}
+								</>
+							}
+						/>
+					);
+				})}
+			</RowList>
+		</StackedCard>
 	);
 };

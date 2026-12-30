@@ -110,7 +110,7 @@ export const AddSwarmSettings = ({ id, type, values }: Props) => {
 
 	return (
 		<>
-			<div className="overflow-hidden rounded-lg border border-border">
+			<div className="overflow-hidden rounded-lg border border-border bg-card">
 				{menuItems.map((item) => {
 					const value = values?.[item.field];
 					const isSet =

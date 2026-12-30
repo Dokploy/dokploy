@@ -1,3 +1,4 @@
+import { ScrollText } from "lucide-react";
 import type React from "react";
 import { lazy, Suspense } from "react";
 import {
@@ -33,6 +34,7 @@ export const ShowDockerModalLogs = ({
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
+					<ScrollText />
 					{children}
 				</DropdownMenuItem>
 			</DialogTrigger>

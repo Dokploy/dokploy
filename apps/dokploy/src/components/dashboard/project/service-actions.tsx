@@ -1,5 +1,19 @@
-import { MoreHorizontal, SquareTerminal } from "lucide-react";
-import { useState } from "react";
+import {
+	ArrowRightLeft,
+	CopyPlus,
+	FolderInput,
+	Link2,
+	type LucideIcon,
+	MoreVertical,
+	Pencil,
+	Play,
+	RefreshCw,
+	RotateCw,
+	Square,
+	SquareTerminal,
+	Trash2,
+} from "lucide-react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { DockerTerminalModal } from "~/components/dashboard/settings/web-server/docker-terminal-modal";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -26,7 +40,26 @@ import { useServiceActions } from "~/utils/hooks/use-service-actions";
 import { DatabaseDeploy, isDatabaseType } from "./database-deploy";
 import { DeleteServiceDialog } from "./delete-service";
 import { RelocateServiceDialog } from "./relocate-service";
-import type { CanvasService } from "./services";
+import { type CanvasService, describeResult } from "./services";
+
+/** Buttons that move into the "More actions" menu when the header is narrow. */
+export const HEADER_TOOLS = "contents @max-2xl/header:hidden";
+
+// Every tool owns its dialog and trigger, so the menu presses the hidden button instead of opening the dialog itself.
+const findHiddenTools = (trigger: HTMLElement | null) =>
+	[
+		...(trigger
+			?.closest("[data-service-header]")
+			?.querySelectorAll<HTMLButtonElement>("button[aria-label]") ?? []),
+	].filter((button) => button.offsetParent === null);
+
+const TRANSFER_LABEL = "Transfer to another server";
+
+const TOOL_ICONS: Record<string, LucideIcon> = {
+	"Open terminal": SquareTerminal,
+	"Copy link": Link2,
+	[TRANSFER_LABEL]: ArrowRightLeft,
+};
 
 interface Props {
 	service: CanvasService;
@@ -61,11 +94,16 @@ export const ServiceActions = ({
 		action: () => Promise<unknown> | undefined,
 	) => {
 		await action()
-			?.then(() => toast.success(`${label} requested`))
+			?.then(() =>
+				toast.success(
+					`${service.name}: ${describeResult(label.toLowerCase(), service.type)}`,
+				),
+			)
 			.catch((error: Error) => toast.error(error.message));
 		await Promise.all([
 			utils.environment.one.invalidate(),
 			utils[service.type].one.invalidate(),
+			utils.deployment.allByType.invalidate(),
 		]);
 	};
 
@@ -96,6 +134,8 @@ export const ServiceActions = ({
 		action: () => Promise<unknown> | undefined;
 	} | null>(null);
 
+	const moreRef = useRef<HTMLButtonElement>(null);
+	const [hiddenTools, setHiddenTools] = useState<HTMLButtonElement[]>([]);
 	const [deleting, setDeleting] = useState(false);
 	const [relocating, setRelocating] = useState<"move" | "duplicate">();
 	const canDeploy = !!permissions?.deployment.create;
@@ -107,76 +147,102 @@ export const ServiceActions = ({
 		return null;
 	}
 
+	const transfer = hiddenTools.find((b) => b.ariaLabel === TRANSFER_LABEL);
+	const tools = hiddenTools.filter((b) => b !== transfer);
+	const toolItem = (button: HTMLButtonElement) => {
+		const Icon = TOOL_ICONS[button.ariaLabel ?? ""] ?? Pencil;
+		return (
+			<DropdownMenuItem key={button.ariaLabel} onSelect={() => button.click()}>
+				<Icon />
+				{button.ariaLabel}
+			</DropdownMenuItem>
+		);
+	};
+
 	return (
 		<>
 			{canDeploy && appName && (
-				<DockerTerminalModal
-					appName={appName}
-					serverId={serverId ?? ""}
-					serviceId={service.id}
-					appType={service.type === "compose" ? composeType : undefined}
-				>
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						className="size-8 text-muted-foreground"
-						aria-label="Open terminal"
+				<div className={HEADER_TOOLS}>
+					<DockerTerminalModal
+						appName={appName}
+						serverId={serverId ?? ""}
+						serviceId={service.id}
+						appType={service.type === "compose" ? composeType : undefined}
 					>
-						<SquareTerminal className="size-4" />
-					</Button>
-				</DockerTerminalModal>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="size-8 text-muted-foreground"
+							aria-label="Open terminal"
+						>
+							<SquareTerminal className="size-4" />
+						</Button>
+					</DockerTerminalModal>
+				</div>
 			)}
-			<DropdownMenu>
+			<DropdownMenu
+				onOpenChange={(open) =>
+					open && setHiddenTools(findHiddenTools(moreRef.current))
+				}
+			>
 				<DropdownMenuTrigger asChild>
 					<Button
-						variant="ghost"
+						ref={moreRef}
+						data-more-actions
+						variant="outline"
 						size="icon-sm"
 						className="size-8 text-muted-foreground"
 						aria-label="More actions"
 					>
-						<MoreHorizontal className="size-4" />
+						<MoreVertical className="size-4" />
 					</Button>
 				</DropdownMenuTrigger>
-				<DropdownMenuContent align="end" className="w-44">
-					{canDeploy && redeploy && (
-						<DropdownMenuItem
-							onSelect={() =>
-								setConfirm({
-									label: "Redeploy",
-									description:
-										"Rebuilds and restarts the service with its current settings.",
-									action: redeploy,
-								})
-							}
-						>
-							Redeploy
-						</DropdownMenuItem>
-					)}
-					{canDeploy && reload && (
-						<DropdownMenuItem
-							onSelect={() =>
-								setConfirm({
-									label: "Reload",
-									description: "Restarts the service without rebuilding it.",
-									action: reload,
-								})
-							}
-						>
-							Reload
-						</DropdownMenuItem>
-					)}
+				<DropdownMenuContent
+					align="end"
+					className="w-auto min-w-44 whitespace-nowrap"
+				>
 					{canDeploy && (
 						<>
+							{redeploy && (
+								<DropdownMenuItem
+									onSelect={() =>
+										setConfirm({
+											label: "Redeploy",
+											description:
+												"Rebuilds and restarts the service with its current settings.",
+											action: redeploy,
+										})
+									}
+								>
+									<RefreshCw />
+									Redeploy
+								</DropdownMenuItem>
+							)}
+							{reload && (
+								<DropdownMenuItem
+									onSelect={() =>
+										setConfirm({
+											label: "Restart",
+											description:
+												"Restarts the service without rebuilding it.",
+											action: reload,
+										})
+									}
+								>
+									<RotateCw />
+									Restart
+								</DropdownMenuItem>
+							)}
 							<DropdownMenuItem
 								onSelect={() =>
 									run("Start", () => runServiceAction("start", service))
 								}
 							>
+								<Play />
 								Start
 							</DropdownMenuItem>
-							<DropdownMenuSeparator />
 							<DropdownMenuItem
-								className="text-destructive focus:text-destructive focus:**:text-destructive!"
+								variant="destructive"
 								onSelect={() =>
 									setConfirm({
 										label: "Stop",
@@ -187,34 +253,46 @@ export const ServiceActions = ({
 									})
 								}
 							>
+								<Square />
 								Stop
 							</DropdownMenuItem>
 						</>
 					)}
-					{(canMove || canDuplicate) && (
+					{tools.length > 0 && (
 						<>
 							{canDeploy && <DropdownMenuSeparator />}
-							{canMove && (
-								<DropdownMenuItem onSelect={() => setRelocating("move")}>
-									Move to…
-								</DropdownMenuItem>
-							)}
+							{tools.map(toolItem)}
+						</>
+					)}
+					{(canMove || canDuplicate || transfer) && (
+						<>
+							{(canDeploy || tools.length > 0) && <DropdownMenuSeparator />}
 							{canDuplicate && (
 								<DropdownMenuItem onSelect={() => setRelocating("duplicate")}>
-									Duplicate…
+									<CopyPlus />
+									Duplicate service…
 								</DropdownMenuItem>
 							)}
+							{canMove && (
+								<DropdownMenuItem onSelect={() => setRelocating("move")}>
+									<FolderInput />
+									Move to project…
+								</DropdownMenuItem>
+							)}
+							{transfer && toolItem(transfer)}
 						</>
 					)}
 					{canDelete && (
 						<>
-							{(canDeploy || canMove || canDuplicate) && (
-								<DropdownMenuSeparator />
-							)}
+							{(canDeploy ||
+								canMove ||
+								canDuplicate ||
+								hiddenTools.length > 0) && <DropdownMenuSeparator />}
 							<DropdownMenuItem
-								className="text-destructive focus:text-destructive focus:**:text-destructive!"
+								variant="destructive"
 								onSelect={() => setDeleting(true)}
 							>
+								<Trash2 />
 								Delete service
 							</DropdownMenuItem>
 						</>

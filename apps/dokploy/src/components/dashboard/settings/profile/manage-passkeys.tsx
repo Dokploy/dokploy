@@ -140,7 +140,7 @@ export const ManagePasskeys = () => {
 										onClick={() => handleDeletePasskey(passkey.id)}
 									>
 										<Button
-											variant="ghost"
+											variant="outline"
 											size="icon"
 											isLoading={deletingId === passkey.id}
 											className="text-muted-foreground hover:text-destructive"

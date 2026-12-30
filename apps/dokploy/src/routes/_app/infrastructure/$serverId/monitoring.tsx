@@ -4,12 +4,14 @@ import {
 	toServerId,
 } from "~/components/dashboard/infrastructure/sections";
 import { ShowServerMonitoring } from "~/components/dashboard/monitoring/server/show-server-monitoring";
+import { ListLoader } from "~/components/shared/list-states";
 
 export const Route = createFileRoute(
 	"/_app/infrastructure/$serverId/monitoring",
 )({
 	beforeLoad: ({ context, params }) =>
 		guardSection(context.trpc, params.serverId, "monitoring"),
+	pendingComponent: ListLoader,
 	component: Page,
 });
 

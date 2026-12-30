@@ -9,6 +9,7 @@ import {
 	Row,
 	RowList,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 import { HandleSSHKeys } from "./handle-ssh-keys";
@@ -23,12 +24,14 @@ export const ShowDestinations = () => {
 
 	if (!data?.length) {
 		return (
-			<EmptyState
-				icon={KeyRound}
-				title="No SSH keys yet"
-				description="Add one to reach remote servers and private repositories."
-				action={permissions?.sshKeys.create && <HandleSSHKeys />}
-			/>
+			<StackedCard title="SSH keys" className="p-0">
+				<EmptyState
+					icon={KeyRound}
+					title="No SSH keys yet"
+					description="Add one to reach remote servers and private repositories."
+					action={permissions?.sshKeys.create && <HandleSSHKeys />}
+				/>
+			</StackedCard>
 		);
 	}
 

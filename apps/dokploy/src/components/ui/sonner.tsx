@@ -35,7 +35,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
 						"group/toast w-full! items-start! gap-2.5! rounded-lg! border! border-border! bg-popover! px-3.5! py-3! text-popover-foreground! shadow-lg! shadow-black/5! dark:shadow-black/40!",
 					icon: "mt-px! size-4! shrink-0!",
 					content: "gap-0.5!",
-					title: "text-[14px]! font-medium! leading-snug!",
+					title: "text-[13px]! font-medium! leading-snug!",
 					description: "text-xs! leading-relaxed! text-muted-foreground!",
 					actionButton:
 						"h-7! rounded-md! bg-primary! px-2.5! text-xs! font-medium! text-primary-foreground!",

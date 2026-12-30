@@ -1,5 +1,17 @@
 import copy from "copy-to-clipboard";
-import { ChevronDown, MoreHorizontal, Rocket } from "lucide-react";
+import {
+	ChevronDown,
+	Copy,
+	History,
+	ListX,
+	MoreHorizontal,
+	MoreVertical,
+	OctagonX,
+	RefreshCw,
+	Rocket,
+	ScrollText,
+	Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
@@ -199,40 +211,32 @@ export const ShowDeployments = ({
 					>
 						{title}
 					</button>
-					<span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-						<DateTooltip
-							date={deployment.createdAt}
-							className="whitespace-nowrap"
-						/>
-						{duration && (
-							<span className="shrink-0 whitespace-nowrap">· {duration}</span>
-						)}
+					<span className="truncate text-xs text-muted-foreground">
+						<DateTooltip date={deployment.createdAt} />
+						{duration && ` · ${duration}`}
 						{deployment.description?.trim() &&
-							deployment.description.trim() !== title && (
-								<span className="min-w-0 truncate">
-									·{" "}
-									{deployment.description
-										.trim()
-										.replace(/\b([0-9a-f]{7})[0-9a-f]{33}\b/gi, "$1")}
-								</span>
-							)}
+							deployment.description.trim() !== title &&
+							` · ${deployment.description
+								.trim()
+								.replace(/\b([0-9a-f]{7})[0-9a-f]{33}\b/gi, "$1")}`}
 					</span>
 				</div>
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
 						<Button
-							variant="ghost"
+							variant="outline"
 							size="icon"
 							className="relative size-8 shrink-0 text-muted-foreground"
 							aria-label="Deployment actions"
 						>
-							<MoreHorizontal className="size-4" />
+							<MoreVertical className="size-4" />
 						</Button>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end" className="w-48">
 						<DropdownMenuItem
 							onSelect={() => setActiveLogId(deployment.deploymentId)}
 						>
+							<ScrollText />
 							View logs
 						</DropdownMenuItem>
 						{canRollback && (
@@ -251,7 +255,8 @@ export const ShowDeployments = ({
 									disabled={isRollingBack}
 									onSelect={(e) => e.preventDefault()}
 								>
-									Rollback
+									<History />
+									Roll back to this
 								</DropdownMenuItem>
 							</DialogAction>
 						)}
@@ -270,6 +275,7 @@ export const ShowDeployments = ({
 									disabled={isKillingProcess}
 									onSelect={(e) => e.preventDefault()}
 								>
+									<OctagonX />
 									Kill process
 								</DropdownMenuItem>
 							</DialogAction>
@@ -285,7 +291,8 @@ export const ShowDeployments = ({
 									variant="destructive"
 									onSelect={(e) => e.preventDefault()}
 								>
-									Delete
+									<Trash2 />
+									Delete logs
 								</DropdownMenuItem>
 							</DialogAction>
 						)}
@@ -300,9 +307,9 @@ export const ShowDeployments = ({
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
 					<Button
-						variant="ghost"
+						variant="outline"
 						size="icon"
-						className="size-7 text-muted-foreground"
+						className="size-8 text-muted-foreground"
 						aria-label="Deployment options"
 					>
 						<MoreHorizontal className="size-4" />
@@ -316,12 +323,14 @@ export const ShowDeployments = ({
 								toast.success("Webhook URL copied");
 							}}
 						>
+							<Copy />
 							Copy webhook URL
 						</DropdownMenuItem>
 					)}
 					{refreshToken && canEditService && (
 						<RefreshToken id={id} type={type}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								<RefreshCw />
 								Regenerate webhook
 							</DropdownMenuItem>
 						</RefreshToken>
@@ -329,6 +338,7 @@ export const ShowDeployments = ({
 					{type === "application" && canEditService && (
 						<ShowRollbackSettings applicationId={id}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								<History />
 								Rollback settings
 							</DropdownMenuItem>
 						</ShowRollbackSettings>
@@ -337,6 +347,7 @@ export const ShowDeployments = ({
 					{canCancel && (
 						<KillBuild id={id} type={type}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								<OctagonX />
 								Kill build
 							</DropdownMenuItem>
 						</KillBuild>
@@ -345,6 +356,7 @@ export const ShowDeployments = ({
 					{(type === "compose" ? canDeploy : canCancel) && (
 						<CancelQueues id={id} type={type}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								<ListX />
 								Cancel queued deployments
 							</DropdownMenuItem>
 						</CancelQueues>
@@ -355,6 +367,7 @@ export const ShowDeployments = ({
 								variant="destructive"
 								onSelect={(e) => e.preventDefault()}
 							>
+								<Trash2 />
 								Clear deployments
 							</DropdownMenuItem>
 						</ClearDeployments>
@@ -407,40 +420,37 @@ export const ShowDeployments = ({
 					description="Deploy the service and its history shows up here."
 				/>
 			) : (
-				<>
+				<div className="flex flex-col gap-2">
 					{active
 						? renderRow(active, true)
-						: (type === "application" || type === "compose") && (
+						: isService && (
 								<div className="rounded-lg border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">
 									There is no active deployment for this service.
 								</div>
 							)}
-
 					{past.length > 0 && (
-						<div className="flex flex-col gap-2">
-							<div className="flex items-center justify-between">
-								<button
-									type="button"
-									onClick={() => setHistoryOpen(!historyOpen)}
-									className="app-label flex items-center gap-1.5 hover:text-foreground"
-								>
-									<ChevronDown
-										className={cn(
-											"size-3.5 transition-transform",
-											!historyOpen && "-rotate-90",
-										)}
-									/>
-									History
-								</button>
-								{optionsMenu}
-							</div>
-							{historyOpen && past.map((deployment) => renderRow(deployment))}
+						<div className="mt-2 flex items-center justify-between">
+							<button
+								type="button"
+								onClick={() => setHistoryOpen(!historyOpen)}
+								className="app-label flex items-center gap-1.5 hover:text-foreground"
+							>
+								<ChevronDown
+									className={cn(
+										"size-3.5 transition-transform",
+										!historyOpen && "-rotate-90",
+									)}
+								/>
+								History
+							</button>
+							{optionsMenu}
 						</div>
 					)}
+					{historyOpen && past.map((deployment) => renderRow(deployment))}
 					{past.length === 0 && optionsMenu && (
-						<div className="flex justify-end">{optionsMenu}</div>
+						<div className="mt-2 flex justify-end">{optionsMenu}</div>
 					)}
-				</>
+				</div>
 			)}
 
 			{activeLog && (

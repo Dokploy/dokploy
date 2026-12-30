@@ -48,7 +48,7 @@ function Row({
 }) {
 	if (!children) return null;
 	return (
-		<div className="flex gap-4 px-3 py-2 text-[14px]">
+		<div className="flex gap-4 px-3 py-2 text-[13px]">
 			<span className="w-28 shrink-0 text-muted-foreground">{label}</span>
 			<span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-foreground">
 				{children}
@@ -59,7 +59,7 @@ function Row({
 
 function Change({ change }: { change: AuditChange }) {
 	return (
-		<div className="flex flex-col gap-1.5 px-3 py-2 text-[14px]">
+		<div className="flex flex-col gap-1.5 px-3 py-2 text-[13px]">
 			<span className="font-medium text-foreground">{change.field}</span>
 			{"redacted" in change ? (
 				<span className="text-muted-foreground">Changed, value hidden</span>

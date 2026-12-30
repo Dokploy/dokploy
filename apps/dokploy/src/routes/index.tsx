@@ -67,7 +67,7 @@ export const Route = createFileRoute("/")({
 		}
 		const session = await context.trpc.user.session.fetch().catch(() => null);
 		if (session) {
-			throw redirect({ to: "/projects" });
+			throw redirect({ to: "/home" });
 		}
 		return { isCloud };
 	},
@@ -75,6 +75,7 @@ export const Route = createFileRoute("/")({
 		await Promise.all([
 			context.trpc.whitelabeling.getPublic.prefetch(),
 			context.trpc.sso.showSignInWithSSO.prefetch(),
+			context.trpc.settings.demo.prefetch(),
 		]);
 		const enforceSSO = context.isCloud
 			? false
@@ -106,14 +107,19 @@ function Home() {
 	const [showForgotPassword, setShowForgotPassword] = useState(false);
 
 	const hasCustomPasswordReset = !IS_CLOUD && !!whitelabeling?.supportEmail;
+	const { data: demo } = api.settings.demo.useQuery();
 	const loginForm = useForm<LoginForm>({
 		resolver: zodResolver(LoginSchema),
 		defaultValues: {
-			email: "",
-			password: "",
+			email: demo?.email ?? "",
+			password: demo?.password ?? "",
 		},
 	});
-	const { data: demo } = api.settings.demo.useQuery();
+
+	// What the last user saw is dropped here, once no page on screen uses it anymore.
+	useEffect(() => {
+		queryClient.removeQueries({ type: "inactive" });
+	}, [queryClient]);
 
 	useEffect(() => {
 		if (demo?.email) {
@@ -150,7 +156,7 @@ function Home() {
 			return;
 		}
 		await queryClient.invalidateQueries({ refetchType: "none" });
-		await navigate({ to: "/projects" });
+		await navigate({ to: "/home" });
 	};
 
 	const onSubmit = async (values: LoginForm) => {
@@ -280,6 +286,24 @@ function Home() {
 		}
 	};
 
+	const resetPasswordAction = IS_CLOUD ? (
+		<Link to="/send-reset-password">Forgot password?</Link>
+	) : hasCustomPasswordReset && !isTwoFactor ? (
+		showForgotPassword ? null : (
+			<button type="button" onClick={() => setShowForgotPassword(true)}>
+				Forgot password?
+			</button>
+		)
+	) : !hasCustomPasswordReset ? (
+		<a
+			href="https://docs.dokploy.com/docs/core/reset-password"
+			target="_blank"
+			rel="noreferrer"
+		>
+			Forgot password?
+		</a>
+	) : null;
+
 	const providerCount = 1 + (showSignInWithSSO ? 1 : 0) + (IS_CLOUD ? 2 : 0);
 	const providerDisplay =
 		providerCount === 1 ? "full" : providerCount === 2 ? "short" : "icon";
@@ -325,6 +349,11 @@ function Home() {
 									/>
 								</FormControl>
 								<FormMessage />
+								{!demo && resetPasswordAction && (
+									<div className="flex justify-end text-[13px] text-muted-foreground [&>*]:transition-colors [&>*]:hover:text-foreground">
+										{resetPasswordAction}
+									</div>
+								)}
 							</FormItem>
 						)}
 					/>
@@ -345,19 +374,8 @@ function Home() {
 							providerCount === 4 && "grid-cols-4",
 						)}
 					>
-						<Button
-							variant="outline"
-							className="w-full"
-							type="button"
-							aria-label="Sign in with passkey"
-							title={providerDisplay === "icon" ? "Passkey" : undefined}
-							onClick={onPasskeySignIn}
-							isLoading={isPasskeyLoading}
-						>
-							<Fingerprint className="size-[18px]" />
-							{providerDisplay === "full" && "Sign in with passkey"}
-							{providerDisplay === "short" && "Passkey"}
-						</Button>
+						{IS_CLOUD && <SignInWithGithub display={providerDisplay} />}
+						{IS_CLOUD && <SignInWithGoogle display={providerDisplay} />}
 						{openSSO && (
 							<Button
 								variant="outline"
@@ -371,8 +389,19 @@ function Home() {
 								{providerDisplay !== "icon" && "SSO"}
 							</Button>
 						)}
-						{IS_CLOUD && <SignInWithGithub display={providerDisplay} />}
-						{IS_CLOUD && <SignInWithGoogle display={providerDisplay} />}
+						<Button
+							variant="outline"
+							className="w-full"
+							type="button"
+							aria-label="Sign in with passkey"
+							title={providerDisplay === "icon" ? "Passkey" : undefined}
+							onClick={onPasskeySignIn}
+							isLoading={isPasskeyLoading}
+						>
+							<Fingerprint className="size-[18px]" />
+							{providerDisplay === "full" && "Sign in with passkey"}
+							{providerDisplay === "short" && "Passkey"}
+						</Button>
 					</div>
 				</>
 			)}
@@ -394,32 +423,6 @@ function Home() {
 		</div>
 	);
 
-	const resetPasswordAction = IS_CLOUD ? (
-		<Link to="/send-reset-password">Forgot password?</Link>
-	) : hasCustomPasswordReset && !isTwoFactor ? (
-		showForgotPassword ? null : (
-			<button type="button" onClick={() => setShowForgotPassword(true)}>
-				Forgot password?
-			</button>
-		)
-	) : !hasCustomPasswordReset ? (
-		<a
-			href="https://docs.dokploy.com/docs/core/reset-password"
-			target="_blank"
-			rel="noreferrer"
-		>
-			Forgot password?
-		</a>
-	) : null;
-
-	const forgotPasswordLink = showForgotPassword ? (
-		<button type="button" onClick={() => setShowForgotPassword(false)}>
-			Back to sign in
-		</button>
-	) : resetPasswordAction ? (
-		<span className="ml-auto">{resetPasswordAction}</span>
-	) : null;
-
 	return (
 		<OnboardingLayout
 			title={
@@ -438,15 +441,14 @@ function Home() {
 			}
 			footer={
 				isTwoFactor || demo ? undefined : IS_CLOUD ? (
-					<>
-						<span>
-							No account? <Link to="/register">Create one</Link>
-						</span>
-						{forgotPasswordLink}
-					</>
-				) : (
-					forgotPasswordLink
-				)
+					<span>
+						No account? <Link to="/register">Create one</Link>
+					</span>
+				) : showForgotPassword ? (
+					<button type="button" onClick={() => setShowForgotPassword(false)}>
+						Back to sign in
+					</button>
+				) : undefined
 			}
 		>
 			{error && <AuthError>{error}</AuthError>}
@@ -474,7 +476,7 @@ function Home() {
 								2FA Code
 							</Label>
 							{/* Visible input so password managers can autofill it */}
-							<div className="group relative isolate w-60">
+							<div className="group relative isolate mx-auto w-60">
 								<Input
 									id="totp-code"
 									name="totp"
@@ -514,7 +516,7 @@ function Home() {
 							<button
 								type="button"
 								onClick={() => setIsBackupCodeModalOpen(true)}
-								className="self-start text-[14px] text-muted-foreground hover:text-foreground"
+								className="self-center text-[13px] text-muted-foreground hover:text-foreground"
 							>
 								Use a backup code instead
 							</button>
@@ -532,7 +534,7 @@ function Home() {
 								setIsTwoFactor(false);
 								setTwoFactorCode("");
 							}}
-							className="self-center text-[14px] text-muted-foreground hover:text-foreground"
+							className="self-center text-[13px] text-muted-foreground hover:text-foreground"
 						>
 							Use a different account
 						</button>
