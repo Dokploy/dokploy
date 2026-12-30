@@ -4,6 +4,7 @@ import { NoServerBanner } from "~/components/dashboard/billing/no-server-banner"
 import { ImpersonationBar } from "~/components/dashboard/impersonation/impersonation-bar";
 import { AppShell } from "~/components/layouts/app-shell";
 import { DemoBanner } from "~/components/layouts/demo-banner";
+import { AppSkeleton } from "~/components/layouts/page-skeletons";
 import { useHubSpotChat } from "~/components/shared/analytics";
 import { installDemoToastGuard } from "~/lib/demo-notice";
 import { api } from "~/utils/api";
@@ -56,6 +57,7 @@ export const Route = createFileRoute("/_app")({
 			trpc.organization.all.ensureData(),
 		]);
 	},
+	pendingComponent: AppSkeleton,
 	component: AppLayout,
 });
 

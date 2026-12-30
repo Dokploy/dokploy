@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ProjectPage } from "~/components/dashboard/project/project-page";
+import { ProjectSkeleton } from "~/components/layouts/page-skeletons";
 
 export const Route = createFileRoute("/_app/project/$projectId")({
 	validateSearch: (
@@ -42,6 +43,7 @@ export const Route = createFileRoute("/_app/project/$projectId")({
 				.catch(() => null);
 		}
 	},
+	pendingComponent: ProjectSkeleton,
 	component: Page,
 });
 

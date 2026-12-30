@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { SettingsView } from "~/components/dashboard/settings/settings-view";
+import { SettingsSkeleton } from "~/components/layouts/page-skeletons";
 
 export const Route = createFileRoute("/_app/settings/$section")({
 	validateSearch: (
@@ -30,6 +31,7 @@ export const Route = createFileRoute("/_app/settings/$section")({
 			throw redirect({ to: "/profile/sessions", replace: true });
 		}
 	},
+	pendingComponent: SettingsSkeleton,
 	component: Page,
 });
 

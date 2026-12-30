@@ -46,6 +46,10 @@ export function getRouter() {
 		// The app shell scrolls inside its panel, not the window.
 		scrollToTopSelectors: ["[data-scroll-restoration-id=app-main]"],
 		defaultPreload: "intent",
+		// Pages with a pendingComponent swap to it this soon, so the sidebar never points at a page that
+		// isn't on screen. Faster loads skip it, and once shown it stays long enough not to flicker.
+		defaultPendingMs: 100,
+		defaultPendingMinMs: 200,
 		Wrap: ({ children }) => (
 			<api.Provider client={trpcClient} queryClient={queryClient}>
 				{children}

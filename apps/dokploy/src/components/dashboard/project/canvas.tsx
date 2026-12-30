@@ -1,7 +1,8 @@
-import { Loader2, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { animate, MotionConfig } from "motion/react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ProjectSkeleton } from "~/components/layouts/page-skeletons";
 import { Button } from "~/components/ui/button";
 import { EASE_OUT, prefersReducedMotion } from "~/lib/motion";
 import { api } from "~/utils/api";
@@ -559,8 +560,8 @@ export const Canvas = ({
 		<MotionConfig reducedMotion="user">
 			<div className="relative min-w-0 flex-1 overflow-hidden bg-background">
 				{loading || (findingConnections && services.length > 0) ? (
-					<div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(color-mix(in_srgb,var(--foreground)_12%,transparent)_1px,transparent_1px)] bg-size-[22px_22px]">
-						<Loader2 className="size-4 animate-spin text-muted-foreground/70" />
+					<div className="absolute inset-0 flex">
+						<ProjectSkeleton />
 					</div>
 				) : services.length === 0 ? (
 					<EmptyCanvas
