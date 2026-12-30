@@ -57,6 +57,7 @@ export const domains = pgTable("domain", {
 	middlewares: text("middlewares").array().default(sql`ARRAY[]::text[]`),
 	forwardAuthEnabled: boolean("forwardAuthEnabled").notNull().default(false),
 	enabled: boolean("enabled").notNull().default(true),
+	maintenanceEnabled: boolean("maintenanceEnabled").notNull().default(false),
 });
 
 export const domainsRelations = relations(domains, ({ one }) => ({
@@ -97,6 +98,7 @@ export const apiCreateDomain = createSchema.pick({
 	stripPath: true,
 	middlewares: true,
 	forwardAuthEnabled: true,
+	maintenanceEnabled: true,
 });
 
 export const apiFindDomain = z.object({
@@ -131,5 +133,6 @@ export const apiUpdateDomain = createSchema
 		middlewares: true,
 		forwardAuthEnabled: true,
 		enabled: true,
+		maintenanceEnabled: true,
 	})
 	.merge(createSchema.pick({ domainId: true }).required());
