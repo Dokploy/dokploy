@@ -16,9 +16,14 @@ import type { ProjectRow } from "./projects-home";
 interface Props {
 	project: ProjectRow["project"];
 	hasServices: boolean;
+	onOpenChange?: (open: boolean) => void;
 }
 
-export const ProjectActions = ({ project, hasServices }: Props) => {
+export const ProjectActions = ({
+	project,
+	hasServices,
+	onOpenChange,
+}: Props) => {
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canTransfer = auth?.role === "owner" || auth?.role === "admin";
@@ -33,7 +38,7 @@ export const ProjectActions = ({ project, hasServices }: Props) => {
 	}
 
 	return (
-		<DropdownMenu>
+		<DropdownMenu onOpenChange={onOpenChange}>
 			<DropdownMenuTrigger asChild>
 				<Button
 					variant="ghost"

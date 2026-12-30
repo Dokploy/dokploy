@@ -23,6 +23,7 @@ interface Props {
 	selectedTagIds: string[];
 	expandedIds: Set<string>;
 	onToggleExpand: (projectId: string) => void;
+	onActionsOpenChange?: (projectId: string, open: boolean) => void;
 }
 
 const TH =
@@ -62,6 +63,7 @@ export const ProjectsTable = ({
 	selectedTagIds,
 	expandedIds,
 	onToggleExpand,
+	onActionsOpenChange,
 }: Props) => {
 	const term = query.trim();
 
@@ -306,6 +308,9 @@ export const ProjectsTable = ({
 										<ProjectActions
 											project={project}
 											hasServices={serviceCount > 0}
+											onOpenChange={(open) =>
+												onActionsOpenChange?.(project.projectId, open)
+											}
 										/>
 									</td>
 								</tr>

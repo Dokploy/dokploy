@@ -1,6 +1,6 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, FolderKanban } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ImportProject } from "~/components/dashboard/project/export-import/import-project";
 import { HandleProject } from "~/components/dashboard/projects/handle-project";
 import { HeaderTitle } from "~/components/layouts/header";
@@ -75,8 +75,13 @@ const compareRows = (
 export const ProjectsHome = () => {
 	const { q = "" } = useSearch({ from: "/_app/projects" });
 	const navigate = useNavigate({ from: "/projects" });
+	const [activeActionsProjectId, setActiveActionsProjectId] = useState<
+		string | null
+	>(null);
 	const { data: projects, isPending } = api.project.all.useQuery(undefined, {
-		refetchInterval: 10_000,
+		// Pause background refreshes while an actions menu or nested edit dialog is open.
+		refetchInterval: activeActionsProjectId ? false : 10_000,
+		refetchOnWindowFocus: !activeActionsProjectId,
 	});
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
@@ -93,6 +98,25 @@ export const ProjectsHome = () => {
 	const [segment, setSegment] = useState<"all" | "failed">("all");
 	const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
 	const [page, setPage] = useState(0);
+
+	useEffect(() => {
+		if (
+			activeActionsProjectId &&
+			projects &&
+			!projects.some((p) => p.projectId === activeActionsProjectId)
+		) {
+			setActiveActionsProjectId(null);
+		}
+	}, [activeActionsProjectId, projects]);
+
+	const handleActionsOpenChange = useCallback(
+		(projectId: string, open: boolean) => {
+			setActiveActionsProjectId((prev) =>
+				open ? projectId : prev === projectId ? null : prev,
+			);
+		},
+		[],
+	);
 
 	const rows = useMemo<EnrichedProjectRow[]>(
 		() =>
@@ -161,7 +185,20 @@ export const ProjectsHome = () => {
 	const pageCount = Math.max(1, Math.ceil(shown.length / effectivePageSize));
 	const currentPage = Math.min(page, pageCount - 1);
 	const pageStart = currentPage * effectivePageSize;
-	const pageRows = shown.slice(pageStart, pageStart + effectivePageSize);
+	const rawPageRows = shown.slice(pageStart, pageStart + effectivePageSize);
+	const pageRows = useMemo(() => {
+		if (
+			!activeActionsProjectId ||
+			rawPageRows.some((r) => r.project.projectId === activeActionsProjectId)
+		) {
+			return rawPageRows;
+		}
+		const held = rows.find(
+			(r) => r.project.projectId === activeActionsProjectId,
+		);
+		if (!held) return rawPageRows;
+		return [...rawPageRows, { ...held, matchedServices: [] }];
+	}, [activeActionsProjectId, rawPageRows, rows]);
 
 	const expandableOnPage = pageRows;
 	const allExpandedOnPage =
@@ -317,7 +354,7 @@ export const ProjectsHome = () => {
 									: "Ask an admin to give you access to a project."
 							}
 						/>
-					) : shown.length === 0 ? (
+					) : pageRows.length === 0 ? (
 						<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-4 py-10 text-center">
 							<p className="text-sm text-muted-foreground">
 								No projects match these filters.
@@ -331,7 +368,13 @@ export const ProjectsHome = () => {
 							{view === "grid" ? (
 								<div className={GRID}>
 									{pageRows.map((row) => (
-										<ProjectCard key={row.project.projectId} {...row} />
+										<ProjectCard
+											key={row.project.projectId}
+											{...row}
+											onActionsOpenChange={(open) =>
+												handleActionsOpenChange(row.project.projectId, open)
+											}
+										/>
 									))}
 								</div>
 							) : (
@@ -341,6 +384,7 @@ export const ProjectsHome = () => {
 									selectedTagIds={tagIds}
 									expandedIds={expandedIds}
 									onToggleExpand={toggleExpand}
+									onActionsOpenChange={handleActionsOpenChange}
 								/>
 							)}
 
@@ -348,7 +392,7 @@ export const ProjectsHome = () => {
 								<div className="flex flex-wrap items-center gap-3">
 									<span className="text-xs text-muted-foreground tabular-nums">
 										{pageStart + 1}–{pageStart + pageRows.length} of{" "}
-										{shown.length}
+										{Math.max(shown.length, pageStart + pageRows.length)}
 									</span>
 									{view === "list" && (
 										<Select
