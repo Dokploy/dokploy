@@ -93,7 +93,7 @@ export const InfrastructurePage = () => {
 	if (isCloud && servers.length === 0) return <NoServers />;
 
 	return (
-		<div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 pt-6 pb-10 sm:px-6">
+		<div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-4 pt-6 pb-10 sm:px-6">
 			<div className="flex min-h-8 flex-wrap items-center justify-between gap-4">
 				<h1 className="text-xl font-semibold tracking-[-0.01em]">
 					Infrastructure

@@ -75,7 +75,7 @@ export const DashboardHome = () => {
 	);
 
 	return (
-		<div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 pt-6 pb-10 sm:px-6">
+		<div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-4 pt-6 pb-10 sm:px-6">
 			<div className="flex items-center gap-3 sm:gap-4">
 				<h1 className="flex h-10 min-w-0 flex-1 flex-col justify-center text-base/5 text-muted-foreground lg:block lg:h-8 lg:truncate lg:text-2xl/8 lg:font-semibold lg:tracking-[-0.02em] lg:text-foreground">
 					{greeting && auth && (

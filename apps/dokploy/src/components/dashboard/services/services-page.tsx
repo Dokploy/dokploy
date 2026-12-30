@@ -65,7 +65,7 @@ export const ServicesPage = () => {
 	});
 
 	return (
-		<div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5 px-4 pt-6 pb-20 sm:px-6">
+		<div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-4 pt-6 pb-20 sm:px-6">
 			<h1 className="text-xl font-semibold tracking-[-0.01em]">Overview</h1>
 			{permissions && !active && (
 				<p className="text-sm text-muted-foreground">

@@ -16,7 +16,7 @@ const Page = ({
 		aria-busy="true"
 		aria-label="Loading"
 		className={cn(
-			"mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 pt-6 pb-10 sm:px-6",
+			"mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-4 pt-6 pb-10 sm:px-6",
 			className,
 		)}
 	>
@@ -80,7 +80,7 @@ export const ProjectsSkeleton = () => (
 );
 
 export const OverviewSkeleton = () => (
-	<Page className="max-w-[1400px]">
+	<Page>
 		<Title>Overview</Title>
 		<Skeleton className="h-10 w-full max-w-sm" />
 		<ListLoader rows={6} />
@@ -108,7 +108,7 @@ export const InfrastructureSkeleton = () => (
 );
 
 export const SettingsSkeleton = () => (
-	<Page className="mx-0 max-w-[1200px]">
+	<Page>
 		<div className="flex flex-col gap-2.5 py-1">
 			<Skeleton className="h-5 w-36" />
 			<Skeleton className="h-3.5 w-72 max-w-full" />

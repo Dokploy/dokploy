@@ -53,7 +53,7 @@ export function SettingsView({
 			<div className="flex flex-1 flex-wrap max-[760px]:content-start">
 				<div
 					key={current.key}
-					className="box-border flex min-w-0 max-w-[1200px] flex-[1_1_460px] flex-col gap-5 px-4 pt-6 pb-[72px] sm:px-6"
+					className="mx-auto box-border flex min-w-0 max-w-[1200px] flex-[1_1_460px] flex-col gap-5 px-4 pt-6 pb-[72px] sm:px-6"
 				>
 					<div className="flex flex-col gap-1">
 						<h1 className="m-0 text-xl font-semibold tracking-[-0.01em]">

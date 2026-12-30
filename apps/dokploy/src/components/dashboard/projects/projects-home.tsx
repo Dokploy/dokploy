@@ -83,7 +83,7 @@ export const ProjectsHome = () => {
 	const pad = (n: number) => String(n).padStart(2, "0");
 
 	return (
-		<div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3.5 px-4 pt-6 pb-10 sm:px-6">
+		<div className="mx-auto flex w-full max-w-[1200px] flex-col gap-3.5 px-4 pt-6 pb-10 sm:px-6">
 			<div className="flex flex-wrap items-center gap-4 pb-1">
 				<h1 className="flex-[1_1_280px] text-xl font-semibold tracking-[-0.01em]">
 					Projects
