@@ -80,7 +80,7 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 					Space
 				</Button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent className="w-64" align="start">
+			<DropdownMenuContent className="w-64" align="end" collisionPadding={32}>
 				<DropdownMenuLabel>Actions</DropdownMenuLabel>
 				<DropdownMenuSeparator />
 				<DropdownMenuGroup>

@@ -31,7 +31,7 @@ export const ShowDokployActions = () => {
 					Server
 				</Button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent className="w-56" align="start">
+			<DropdownMenuContent className="w-56" align="start" collisionPadding={32}>
 				<DropdownMenuLabel>Actions</DropdownMenuLabel>
 				<DropdownMenuSeparator />
 				<DropdownMenuGroup>
