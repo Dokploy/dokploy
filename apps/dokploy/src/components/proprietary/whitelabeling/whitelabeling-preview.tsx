@@ -19,7 +19,7 @@ export function WhitelabelingPreview({ config }: WhitelabelingPreviewProps) {
 			: config.logoUrl;
 
 	return (
-		<div className="app-sheet overflow-hidden">
+		<div>
 			<div className="flex items-center gap-2.5 border-border border-b px-4 py-3">
 				{effectiveLogoUrl ? (
 					<img
