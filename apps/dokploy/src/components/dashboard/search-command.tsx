@@ -111,6 +111,13 @@ const extractEnvServices = (
 	];
 };
 
+const hasRunningDeployment = (projects?: ProjectItem[]) =>
+	projects?.some((project) =>
+		project.environments.some((env) =>
+			extractEnvServices(project, env).some((s) => s.status === "running"),
+		),
+	) ?? false;
+
 const SCOPES: { id: SearchScope; label: string }[] = [
 	{ id: "all", label: "All" },
 	{ id: "projects", label: "Projects" },
@@ -134,7 +141,11 @@ export const SearchCommand = () => {
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
 	const { data: session } = api.user.session.useQuery();
 	const enabled = !!session && pathname !== SIGN_IN_REQUIREMENT_PATH;
-	const { data } = api.project.all.useQuery(undefined, { enabled });
+	const { data, refetch } = api.project.all.useQuery(undefined, {
+		enabled,
+		refetchInterval: (query) =>
+			open && hasRunningDeployment(query.state.data) ? 5_000 : false,
+	});
 	const { data: permissions } = api.user.getPermissions.useQuery(undefined, {
 		enabled,
 	});
@@ -222,6 +233,12 @@ export const SearchCommand = () => {
 		}
 		setOpen(next);
 	};
+
+	React.useEffect(() => {
+		if (open && enabled) {
+			void refetch();
+		}
+	}, [open, enabled, refetch]);
 
 	React.useEffect(() => {
 		const down = (e: KeyboardEvent) => {
