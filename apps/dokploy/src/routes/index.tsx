@@ -299,40 +299,12 @@ function Home() {
 		</a>
 	) : null;
 
+	const providerCount = 1 + (showSignInWithSSO ? 1 : 0) + (IS_CLOUD ? 2 : 0);
+	const providerDisplay =
+		providerCount === 1 ? "full" : providerCount === 2 ? "short" : "icon";
+
 	const loginContent = (openSSO?: () => void) => (
 		<div className="flex flex-col gap-5">
-			{!demo && (
-				<>
-					<div className="grid gap-3">
-						<Button
-							variant="outline"
-							className="w-full"
-							type="button"
-							aria-label="Sign in with passkey"
-							onClick={onPasskeySignIn}
-							isLoading={isPasskeyLoading}
-						>
-							<Fingerprint className="size-[18px]" />
-							Sign in with passkey
-						</Button>
-						{openSSO && (
-							<Button
-								variant="outline"
-								className="w-full"
-								type="button"
-								aria-label="Sign in with SSO"
-								onClick={openSSO}
-							>
-								<LogIn className="size-[18px]" />
-								Sign in with SSO
-							</Button>
-						)}
-						{IS_CLOUD && <SignInWithGithub display="full" />}
-						{IS_CLOUD && <SignInWithGoogle display="full" />}
-					</div>
-					<AuthDivider />
-				</>
-			)}
 			<Form {...loginForm}>
 				<form
 					method="post"
@@ -386,6 +358,48 @@ function Home() {
 					</Button>
 				</form>
 			</Form>
+			{!demo && (
+				<>
+					<AuthDivider />
+					<div
+						className={cn(
+							"grid gap-2",
+							providerCount === 2 && "grid-cols-2",
+							providerCount === 3 && "grid-cols-3",
+							providerCount === 4 && "grid-cols-4",
+						)}
+					>
+						{IS_CLOUD && <SignInWithGithub display={providerDisplay} />}
+						{IS_CLOUD && <SignInWithGoogle display={providerDisplay} />}
+						{openSSO && (
+							<Button
+								variant="outline"
+								className="w-full"
+								type="button"
+								aria-label="Sign in with SSO"
+								title={providerDisplay === "icon" ? "SSO" : undefined}
+								onClick={openSSO}
+							>
+								<LogIn className="size-[18px]" />
+								{providerDisplay !== "icon" && "SSO"}
+							</Button>
+						)}
+						<Button
+							variant="outline"
+							className="w-full"
+							type="button"
+							aria-label="Sign in with passkey"
+							title={providerDisplay === "icon" ? "Passkey" : undefined}
+							onClick={onPasskeySignIn}
+							isLoading={isPasskeyLoading}
+						>
+							<Fingerprint className="size-[18px]" />
+							{providerDisplay === "full" && "Sign in with passkey"}
+							{providerDisplay === "short" && "Passkey"}
+						</Button>
+					</div>
+				</>
+			)}
 		</div>
 	);
 

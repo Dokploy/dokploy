@@ -54,19 +54,26 @@ const DATABASES = [
 	{ name: "Redis", icon: RedisIcon },
 ];
 
-const Brand = ({ className }: { className?: string }) => {
+const Brand = ({
+	className,
+	stacked,
+}: {
+	className?: string;
+	stacked?: boolean;
+}) => {
 	const { config: whitelabeling } = useWhitelabelingPublic();
 
 	return (
 		<Link
 			to="/"
 			className={cn(
-				"flex w-max max-w-full items-center gap-2.5 text-foreground",
+				"flex w-max max-w-full items-center text-foreground",
+				stacked ? "flex-col gap-3" : "gap-2.5",
 				className,
 			)}
 		>
 			<Logo
-				className="size-8 flex-none"
+				className={cn("flex-none", stacked ? "size-12" : "size-8")}
 				logoUrl={
 					whitelabeling?.loginLogoUrl || whitelabeling?.logoUrl || undefined
 				}
@@ -76,7 +83,7 @@ const Brand = ({ className }: { className?: string }) => {
 					undefined
 				}
 			/>
-			<span className="truncate text-lg font-semibold tracking-[-0.02em]">
+			<span className="max-w-full truncate text-lg font-semibold tracking-[-0.02em]">
 				{whitelabeling?.appName || "Dokploy"}
 			</span>
 		</Link>
@@ -142,18 +149,20 @@ export const OnboardingLayout = ({
 			<FlickeringDots className="auth-dots absolute inset-0 size-full" />
 			<main className="relative flex flex-1 flex-col items-center justify-center px-6 py-10">
 				<div className="auth-card normal-nums flex w-full max-w-sm flex-col gap-6">
-					<Brand className="mx-auto md:hidden" />
-					<div className="flex flex-col gap-1.5 text-center">
-						<h1 className="text-xl font-semibold tracking-[-0.01em]">
-							{title}
-						</h1>
-						{description && (
-							<p className="text-sm text-balance text-muted-foreground">
-								{description}
-							</p>
-						)}
+					<Brand stacked className="mx-auto mb-2 md:hidden" />
+					<div className="flex flex-col gap-6 max-md:app-sheet max-md:px-5 max-md:py-6">
+						<div className="flex flex-col gap-1.5 text-center">
+							<h1 className="text-xl font-semibold tracking-[-0.01em]">
+								{title}
+							</h1>
+							{description && (
+								<p className="text-sm text-balance text-muted-foreground">
+									{description}
+								</p>
+							)}
+						</div>
+						{children}
 					</div>
-					{children}
 					{footer && (
 						<div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[13px] text-muted-foreground [&_a]:text-foreground [&_a]:hover:underline [&_button]:text-foreground [&_button]:hover:underline">
 							{footer}
