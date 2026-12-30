@@ -1,4 +1,4 @@
-import { MoreHorizontal, SquareTerminal } from "lucide-react";
+import { MoreVertical, SquareTerminal } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { DockerTerminalModal } from "~/components/dashboard/settings/web-server/docker-terminal-modal";
@@ -160,7 +160,7 @@ export const ServiceActions = ({
 						className="size-8 text-muted-foreground"
 						aria-label="More actions"
 					>
-						<MoreHorizontal className="size-4" />
+						<MoreVertical className="size-4" />
 					</Button>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent

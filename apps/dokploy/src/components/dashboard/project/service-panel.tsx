@@ -1,6 +1,6 @@
 import { getRouteApi } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
-import { ArrowLeft, Link2, Search, X } from "lucide-react";
+import { Link2, Search, X } from "lucide-react";
 import { useIsPresent } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -93,17 +93,6 @@ export const ServicePanel = ({
 					data-service-header
 					className="group/header flex items-center gap-3"
 				>
-					{isPage && (
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							className="size-8 text-muted-foreground"
-							aria-label="Back to all services"
-							onClick={close}
-						>
-							<ArrowLeft className="size-4" />
-						</Button>
-					)}
 					<ServiceBadge service={service} className="size-9" />
 					<div className="flex min-w-0 flex-1 flex-col">
 						<span className="flex items-center gap-2">
@@ -141,7 +130,7 @@ export const ServicePanel = ({
 						<div className="contents @max-2xl/header:group-has-[[data-more-actions]]/header:hidden">
 							<span aria-hidden className="mx-1 h-5 w-px bg-border" />
 							<Button
-								variant="ghost"
+								variant="outline"
 								size="icon-sm"
 								className="size-8 text-muted-foreground"
 								aria-label="Copy link"
@@ -153,17 +142,15 @@ export const ServicePanel = ({
 								<Link2 className="size-3.5" />
 							</Button>
 						</div>
-						{!isPage && (
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								className="size-8 text-muted-foreground"
-								aria-label="Close panel"
-								onClick={close}
-							>
-								<X className="size-4" />
-							</Button>
-						)}
+						<Button
+							variant="outline"
+							size="icon-sm"
+							className="ml-1 size-8 text-muted-foreground"
+							aria-label={isPage ? "Back to all services" : "Close panel"}
+							onClick={close}
+						>
+							<X className="size-4" />
+						</Button>
 					</div>
 				</div>
 				{description && (
