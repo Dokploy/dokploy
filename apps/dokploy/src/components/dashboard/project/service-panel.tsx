@@ -123,7 +123,6 @@ export const ServicePanel = ({
 							{[
 								SERVICE_TYPE_OPTIONS.find((o) => o.value === service.type)
 									?.label,
-								appName,
 								service.serverName ?? "Dokploy server",
 							]
 								.filter(Boolean)

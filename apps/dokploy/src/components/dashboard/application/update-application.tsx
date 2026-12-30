@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { AppIdField } from "~/components/dashboard/shared/app-id-field";
 import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
@@ -149,6 +150,7 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 										</FormItem>
 									)}
 								/>
+								<AppIdField appName={data?.appName} />
 								<DialogFooter>
 									<Button
 										type="button"
