@@ -307,7 +307,13 @@ const insertChildren = async (
 				);
 			}
 			await tx.insert(domains).values({
-				...omit(row, ["domainId", "uniqueConfigKey", "previewDeploymentId"]),
+				...omit(row, [
+					"domainId",
+					"uniqueConfigKey",
+					"previewDeploymentId",
+					"dnsProviderId",
+					"dns",
+				]),
 				host,
 				enabled: conflict || forwardAuth ? false : row.enabled,
 				forwardAuthEnabled: false,

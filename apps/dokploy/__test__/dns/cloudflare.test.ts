@@ -451,3 +451,155 @@ describe("cloudflareClient auth header", () => {
 		);
 	});
 });
+
+describe("cloudflareClient.listZones servable flag", () => {
+	it("marks zones that are not active as not servable", async () => {
+		mockFetch.mockResolvedValue(
+			cfSuccess([
+				{ id: "z1", name: "live.com", status: "active" },
+				{ id: "z2", name: "pending.com", status: "pending" },
+				{ id: "z3", name: "moved.com", status: "moved" },
+			]),
+		);
+
+		const zones = await cloudflareClient.listZones(config);
+
+		expect(zones[0]).not.toHaveProperty("servable");
+		expect(zones[1]).toMatchObject({ id: "z2", servable: false });
+		expect(zones[2]).toMatchObject({ id: "z3", servable: false });
+	});
+});
+
+describe("cloudflareClient.findRecordsByName", () => {
+	const record = (overrides: Record<string, unknown>) => ({
+		id: "r1",
+		type: "A",
+		name: "app.example.com",
+		content: "1.2.3.4",
+		ttl: 1,
+		proxied: true,
+		...overrides,
+	});
+
+	it("asks the API for the exact name, normalized", async () => {
+		mockFetch.mockResolvedValue(
+			cfSuccess([
+				record({}),
+				record({ id: "r2", type: "AAAA", content: "::1", proxied: false }),
+			]),
+		);
+
+		const records = await cloudflareClient.findRecordsByName(
+			config,
+			"zone-1",
+			"App.Example.com.",
+		);
+
+		const [url] = mockFetch.mock.calls[0] as [string];
+		expect(url).toContain("/zones/zone-1/dns_records?per_page=50&page=1");
+		expect(url).toContain("&name=app.example.com");
+		expect(records).toEqual([
+			{
+				id: "r1",
+				type: "A",
+				name: "app.example.com",
+				content: "1.2.3.4",
+				ttl: 1,
+				proxied: true,
+			},
+			{
+				id: "r2",
+				type: "AAAA",
+				name: "app.example.com",
+				content: "::1",
+				ttl: 1,
+				proxied: false,
+			},
+		]);
+	});
+
+	it("drops records for other names in case the filter over-matches", async () => {
+		mockFetch.mockResolvedValue(
+			cfSuccess([
+				record({}),
+				record({ id: "r9", name: "api.app.example.com" }),
+			]),
+		);
+
+		const records = await cloudflareClient.findRecordsByName(
+			config,
+			"zone-1",
+			"app.example.com",
+		);
+
+		expect(records.map((r) => r.id)).toEqual(["r1"]);
+	});
+
+	it("finds wildcard and apex records", async () => {
+		mockFetch
+			.mockResolvedValueOnce(
+				cfSuccess([record({ name: "*.example.com", type: "CNAME" })]),
+			)
+			.mockResolvedValueOnce(cfSuccess([record({ name: "example.com" })]));
+
+		const wildcard = await cloudflareClient.findRecordsByName(
+			config,
+			"zone-1",
+			"*.example.com",
+		);
+		const apex = await cloudflareClient.findRecordsByName(
+			config,
+			"zone-1",
+			"example.com",
+		);
+
+		expect(mockFetch.mock.calls[0]?.[0]).toContain("&name=*.example.com");
+		expect(wildcard).toHaveLength(1);
+		expect(wildcard[0]?.name).toBe("*.example.com");
+		expect(apex).toHaveLength(1);
+		expect(apex[0]?.name).toBe("example.com");
+	});
+
+	it("paginates the filtered listing", async () => {
+		const page = (count: number, offset: number) =>
+			cfSuccess(
+				Array.from({ length: count }, (_, i) =>
+					record({ id: `r${offset + i}`, content: `10.0.0.${offset + i}` }),
+				),
+			);
+		mockFetch
+			.mockResolvedValueOnce(page(50, 0))
+			.mockResolvedValueOnce(page(2, 50));
+
+		const records = await cloudflareClient.findRecordsByName(
+			config,
+			"zone-1",
+			"app.example.com",
+		);
+
+		expect(records).toHaveLength(52);
+		expect(mockFetch).toHaveBeenCalledTimes(2);
+		expect(mockFetch.mock.calls[1]?.[0]).toContain("page=2&name=");
+	});
+
+	it("inlines the MX priority like listRecords does", async () => {
+		mockFetch.mockResolvedValue(
+			cfSuccess([
+				record({
+					type: "MX",
+					name: "example.com",
+					content: "mail.example.com",
+					priority: 10,
+				}),
+			]),
+		);
+
+		const records = await cloudflareClient.findRecordsByName(
+			config,
+			"zone-1",
+			"example.com",
+		);
+
+		expect(records[0]?.content).toBe("10 mail.example.com");
+	});
+});

@@ -640,3 +640,118 @@ describe("ovhClient with a configured zone", () => {
 		);
 	});
 });
+
+describe("ovhClient.findRecordsByName", () => {
+	const record = (id: number, subDomain: string | null, fieldType = "A") => ({
+		id,
+		zone: "example.com",
+		fieldType,
+		subDomain,
+		target: `10.0.0.${id}`,
+		ttl: 60,
+	});
+
+	it("filters by subDomain and fetches only the matching ids", async () => {
+		const cfg = freshConfig();
+		mockApi(
+			ovhSuccess([1, 2]),
+			ovhSuccess(record(1, "app")),
+			ovhSuccess(record(2, "app", "AAAA")),
+		);
+
+		const records = await ovhClient.findRecordsByName(
+			cfg,
+			"example.com",
+			"App.Example.com.",
+		);
+
+		const calls = apiCalls();
+		expect(calls).toHaveLength(3);
+		expect(calls[0]?.[0]).toBe(
+			`${cfg.baseUrl}/domain/zone/example.com/record?subDomain=app`,
+		);
+		expect(records).toEqual([
+			{
+				id: "1",
+				type: "A",
+				name: "app.example.com",
+				content: "10.0.0.1",
+				ttl: 60,
+			},
+			{
+				id: "2",
+				type: "AAAA",
+				name: "app.example.com",
+				content: "10.0.0.2",
+				ttl: 60,
+			},
+		]);
+	});
+
+	it("drops records the ILIKE filter over-matched", async () => {
+		const cfg = freshConfig();
+		mockApi(
+			ovhSuccess([1, 2]),
+			ovhSuccess(record(1, "_acme")),
+			ovhSuccess(record(2, "xacme")),
+		);
+
+		const records = await ovhClient.findRecordsByName(
+			cfg,
+			"example.com",
+			"_acme.example.com",
+		);
+
+		expect(records.map((r) => r.id)).toEqual(["1"]);
+	});
+
+	it("looks up the apex with an empty subDomain", async () => {
+		const cfg = freshConfig();
+		mockApi(ovhSuccess([3]), ovhSuccess(record(3, null)));
+
+		const records = await ovhClient.findRecordsByName(
+			cfg,
+			"example.com",
+			"example.com",
+		);
+
+		expect(apiCalls()[0]?.[0]).toBe(
+			`${cfg.baseUrl}/domain/zone/example.com/record?subDomain=`,
+		);
+		expect(records).toEqual([
+			{
+				id: "3",
+				type: "A",
+				name: "example.com",
+				content: "10.0.0.3",
+				ttl: 60,
+			},
+		]);
+	});
+
+	it("looks up a wildcard name", async () => {
+		const cfg = freshConfig();
+		mockApi(ovhSuccess([4]), ovhSuccess(record(4, "*", "CNAME")));
+
+		const records = await ovhClient.findRecordsByName(
+			cfg,
+			"example.com",
+			"*.example.com",
+		);
+
+		expect(apiCalls()[0]?.[0]).toBe(
+			`${cfg.baseUrl}/domain/zone/example.com/record?subDomain=*`,
+		);
+		expect(records[0]?.name).toBe("*.example.com");
+	});
+
+	it("refuses a zone outside the configured restriction", async () => {
+		const cfg = { ...freshConfig(), zone: "example.com" };
+		mockApi();
+
+		await expect(
+			ovhClient.findRecordsByName(cfg, "other.com", "app.other.com"),
+		).rejects.toThrow('restricted to the zone "example.com"');
+		expect(apiCalls()).toHaveLength(0);
+	});
+});

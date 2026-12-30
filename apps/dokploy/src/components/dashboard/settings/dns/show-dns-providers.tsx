@@ -77,7 +77,11 @@ export const ShowDnsProviders = () => {
 									{permissions?.dnsProvider.delete && (
 										<DialogAction
 											title="Delete DNS provider"
-											description={`Delete ${provider.name}? Domains using it will need their records managed by hand.`}
+											description={
+												provider.linkedDomains > 0
+													? `Delete ${provider.name}? ${provider.linkedDomains} domain(s) manage DNS records with it; Dokploy stops managing them and their records stay in the zone.`
+													: `Delete ${provider.name}?`
+											}
 											type="destructive"
 											onClick={async () => {
 												setRemovingId(provider.dnsProviderId);

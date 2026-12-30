@@ -24,6 +24,8 @@ const baseSettings: WebServerSettings = {
 	https: false,
 	certificateType: "none",
 	host: null,
+	dnsProviderId: null,
+	dns: null,
 	serverIp: null,
 	letsEncryptEmail: null,
 	sshPrivateKey: null,

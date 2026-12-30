@@ -1,9 +1,12 @@
 import {
+	countLinkedDomains,
+	countLinkedDomainsByProvider,
 	createDnsProvider,
 	createDnsProviderRecord,
 	deleteDnsProviderRecord,
 	findDnsProviderInOrganization,
 	findDnsProvidersByOrganizationId,
+	invalidateDnsZoneCache,
 	listDnsProviderRecords,
 	listDnsProviderZones,
 	maskDnsProviderConfig,
@@ -55,15 +58,25 @@ export const dnsProviderRouter = createTRPCRouter({
 		.use(requireSensitiveVerification)
 		.input(apiUpdateDnsProvider)
 		.mutation(async ({ ctx, input }) => {
-			await findDnsProviderInOrganization(
+			const current = await findDnsProviderInOrganization(
 				input.dnsProviderId,
 				ctx.session.activeOrganizationId,
 			);
+			if (current.providerType !== input.config.providerType) {
+				const linked = await countLinkedDomains(input.dnsProviderId);
+				if (linked > 0) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: `${linked} domain(s) manage DNS records with this provider. Stop managing them before changing the provider type.`,
+					});
+				}
+			}
 			const updated = await updateDnsProvider(
 				input.dnsProviderId,
 				input.name,
 				input.config,
 			);
+			invalidateDnsZoneCache(updated.dnsProviderId);
 			await audit(ctx, {
 				action: "update",
 				resourceType: "dnsProvider",
@@ -88,6 +101,7 @@ export const dnsProviderRouter = createTRPCRouter({
 				resourceName: provider.name,
 			});
 			await removeDnsProvider(input.dnsProviderId);
+			invalidateDnsZoneCache(input.dnsProviderId);
 			return true;
 		}),
 
@@ -95,9 +109,13 @@ export const dnsProviderRouter = createTRPCRouter({
 		const providers = await findDnsProvidersByOrganizationId(
 			ctx.session.activeOrganizationId,
 		);
+		const linked = await countLinkedDomainsByProvider(
+			providers.map((provider) => provider.dnsProviderId),
+		);
 		return providers.map((provider) => ({
 			...provider,
 			config: maskDnsProviderConfig(provider.config),
+			linkedDomains: linked.get(provider.dnsProviderId) ?? 0,
 		}));
 	}),
 

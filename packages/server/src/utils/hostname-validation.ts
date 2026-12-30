@@ -6,3 +6,13 @@ export const VALID_HOSTNAME_REGEX =
 
 export const INVALID_HOSTNAME_MESSAGE =
 	"Invalid domain name. Use only letters, numbers, hyphens and dots (e.g. example.com). Underscores are not allowed.";
+
+// Hosts whose DNS Dokploy can't own: wildcards and the magic DNS services it generates.
+export const isDnsAutomatableHost = (host: string) => {
+	const normalized = host.trim().toLowerCase().replace(/\.$/, "");
+	return (
+		!normalized.includes("*") &&
+		!normalized.endsWith(".sslip.io") &&
+		!normalized.endsWith(".traefik.me")
+	);
+};

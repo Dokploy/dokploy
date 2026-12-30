@@ -58,6 +58,8 @@ import {
 import { api } from "~/utils/api";
 import { showCertificateConflictsHint } from "../../settings/servers/actions/fix-certificate-conflicts";
 import { SwitchRow } from "../schedules/schedule-fields";
+import { showDnsSyncResult } from "./dns-sync-toast";
+import { isCandidateHost, ManageDnsRecord } from "./manage-dns-record";
 import { COMPOSE_REDEPLOY_TOAST } from "./redeploy-hint";
 
 export type CacheType = "fetch" | "cache";
@@ -90,6 +92,10 @@ export const domain = z
 		serviceName: z.string().optional(),
 		domainType: z.enum(["application", "compose", "preview"]).optional(),
 		middlewares: z.array(z.string()).optional(),
+		dnsEnabled: z.boolean().optional(),
+		dnsProviderId: z.string().optional(),
+		dnsProxied: z.boolean().optional(),
+		dnsReleaseRecord: z.boolean().optional(),
 	})
 	.superRefine((input, ctx) => {
 		if (input.https && !input.certificateType) {
@@ -198,6 +204,10 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 	const { mutateAsync: generateDomain, isPending: isLoadingGenerate } =
 		api.domain.generateDomain.useMutation();
 
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canManageDns =
+		(permissions?.dnsProvider.read && permissions?.dnsProvider.update) ?? false;
+
 	const { data: domainRestriction, isPending: restrictionPending } =
 		api.domain.restriction.useQuery(undefined, { enabled: isOpen });
 
@@ -244,6 +254,10 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 			serviceName: undefined,
 			domainType: type,
 			middlewares: [],
+			dnsEnabled: false,
+			dnsProviderId: undefined,
+			dnsProxied: false,
+			dnsReleaseRecord: true,
 		},
 		mode: "onChange",
 	});
@@ -271,6 +285,10 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 				serviceName: data?.serviceName || undefined,
 				domainType: data?.domainType || type,
 				middlewares: data?.middlewares || [],
+				dnsEnabled: !!data.dnsProviderId,
+				dnsProviderId: data.dnsProviderId ?? undefined,
+				dnsProxied: data.dns?.proxied ?? false,
+				dnsReleaseRecord: true,
 			});
 		}
 
@@ -288,6 +306,10 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 				customCertResolver: undefined,
 				domainType: type,
 				middlewares: [],
+				dnsEnabled: false,
+				dnsProviderId: undefined,
+				dnsProxied: false,
+				dnsReleaseRecord: true,
 			});
 		}
 	}, [form, data, isOpen, domainId]);
@@ -317,16 +339,36 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 	};
 
 	const onSubmit = async (data: Domain) => {
+		const {
+			dnsEnabled,
+			dnsProviderId,
+			dnsProxied,
+			dnsReleaseRecord,
+			...domainData
+		} = data;
+		const dnsChanges = canManageDns
+			? {
+					dnsProviderId:
+						dnsEnabled && dnsProviderId && isCandidateHost(domainData.host)
+							? dnsProviderId
+							: null,
+					dnsProxied,
+					...(domainId && { releaseDnsRecord: dnsReleaseRecord !== false }),
+				}
+			: {};
 		await mutateAsync({
 			domainId,
-			...(data.domainType === "application" && {
+			...(domainData.domainType === "application" && {
 				applicationId: id,
 			}),
-			...(data.domainType === "compose" && {
+			...(domainData.domainType === "compose" && {
 				composeId: id,
 			}),
-			...data,
-			customEntrypoint: data.useCustomEntrypoint ? data.customEntrypoint : null,
+			...domainData,
+			...dnsChanges,
+			customEntrypoint: domainData.useCustomEntrypoint
+				? domainData.customEntrypoint
+				: null,
 		})
 			.then(async (result) => {
 				toast.success(
@@ -335,6 +377,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 						? { description: COMPOSE_REDEPLOY_TOAST }
 						: undefined,
 				);
+				showDnsSyncResult(result);
 				showCertificateConflictsHint(result.certificateConflicts);
 
 				if (data.domainType === "application") {
@@ -601,6 +644,16 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 									<FormMessage />
 								</FormItem>
 							)}
+						/>
+
+						<ManageDnsRecord
+							form={form}
+							serviceId={id}
+							serviceType={type}
+							domainId={domainId}
+							isOpen={isOpen}
+							initialProviderId={data?.dnsProviderId}
+							managedRecord={data?.dns?.record}
 						/>
 
 						<div className="grid gap-4 sm:grid-cols-2">

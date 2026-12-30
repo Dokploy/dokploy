@@ -102,6 +102,15 @@ export const porkbunClient: DnsClient<PorkbunConfig> = {
 		}));
 	},
 
+	// retrieveByNameType needs a type, so one zone retrieve beats a call per type.
+	async findRecordsByName(config, zoneId, name) {
+		const fqdn = name.replace(/\.$/, "").toLowerCase();
+		const records = await porkbunClient.listRecords(config, zoneId);
+		return records
+			.map((record) => ({ ...record, name: record.name.toLowerCase() }))
+			.filter((record) => record.name === fqdn);
+	},
+
 	async upsertRecord(config, record) {
 		const subdomain = toSubdomain(record.name, record.zoneId);
 		const existing = await pbFetch<{ records: PorkbunRecord[] }>(
@@ -141,7 +150,7 @@ export const porkbunClient: DnsClient<PorkbunConfig> = {
 			`/dns/create/${record.zoneId}`,
 			payload,
 		);
-		return { id: created.id };
+		return { id: String(created.id) };
 	},
 
 	async updateRecord(config, zoneId, recordId, record) {

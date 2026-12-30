@@ -235,3 +235,79 @@ describe("porkbunClient.testConnection", () => {
 		);
 	});
 });
+
+describe("porkbunClient.findRecordsByName", () => {
+	const record = (id: string, name: string, type = "A") => ({
+		id,
+		type,
+		name,
+		content: "1.2.3.4",
+		ttl: "600",
+		prio: null,
+		notes: "",
+	});
+
+	it("filters one zone retrieve down to the exact name, all types", async () => {
+		mockFetch.mockResolvedValue(
+			pbSuccess({
+				records: [
+					record("1", "app.example.com"),
+					record("2", "app.example.com", "AAAA"),
+					record("3", "api.app.example.com"),
+					record("4", "example.com"),
+				],
+			}),
+		);
+
+		const records = await porkbunClient.findRecordsByName(
+			config,
+			"example.com",
+			"App.Example.com.",
+		);
+
+		expect(mockFetch).toHaveBeenCalledTimes(1);
+		expect(mockFetch.mock.calls[0]?.[0]).toContain("/dns/retrieve/example.com");
+		expect(records).toEqual([
+			{
+				id: "1",
+				type: "A",
+				name: "app.example.com",
+				content: "1.2.3.4",
+				ttl: 600,
+			},
+			{
+				id: "2",
+				type: "AAAA",
+				name: "app.example.com",
+				content: "1.2.3.4",
+				ttl: 600,
+			},
+		]);
+	});
+
+	it("matches the apex and wildcard names", async () => {
+		mockFetch.mockResolvedValue(
+			pbSuccess({
+				records: [
+					record("1", "example.com", "ALIAS"),
+					record("2", "*.example.com", "CNAME"),
+					record("3", "www.example.com"),
+				],
+			}),
+		);
+
+		const apex = await porkbunClient.findRecordsByName(
+			config,
+			"example.com",
+			"example.com",
+		);
+		const wildcard = await porkbunClient.findRecordsByName(
+			config,
+			"example.com",
+			"*.example.com",
+		);
+
+		expect(apex.map((r) => r.id)).toEqual(["1"]);
+		expect(wildcard.map((r) => r.id)).toEqual(["2"]);
+	});
+});

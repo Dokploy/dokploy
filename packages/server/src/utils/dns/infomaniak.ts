@@ -197,6 +197,27 @@ export const infomaniakClient: DnsClient<InfomaniakConfig> = {
 		}));
 	},
 
+	async findRecordsByName(config, zoneId, name) {
+		const zone = zoneId.toLowerCase();
+		const source = toSource(name.toLowerCase(), zone);
+		// filter[source] is a substring match, so the exact source is checked here.
+		const candidates = await ikFetch<InfomaniakRecord[]>(
+			config,
+			`/2/zones/${encodeURIComponent(zoneId)}/records?${new URLSearchParams({ "filter[source]": source })}`,
+		);
+		return candidates
+			.filter(
+				(record) => normalizeSource(record.source.toLowerCase()) === source,
+			)
+			.map((record) => ({
+				id: String(record.id),
+				type: record.type,
+				name: toFqdn(record.source, zoneId).toLowerCase(),
+				content: unquoteTarget(record.target),
+				ttl: Number(record.ttl),
+			}));
+	},
+
 	async upsertRecord(config, record) {
 		const source = toSource(record.name, record.zoneId);
 		const expectedContent = unquoteTarget(

@@ -18,9 +18,10 @@ interface Props {
 		path?: string;
 	};
 	serverIp?: string;
+	managedBy?: string;
 }
 
-export const DnsHelperModal = ({ domain, serverIp }: Props) => {
+export const DnsHelperModal = ({ domain, serverIp, managedBy }: Props) => {
 	const copyToClipboard = (text: string) => {
 		navigator.clipboard.writeText(text);
 		toast.success("Copied to clipboard!");
@@ -50,11 +51,18 @@ export const DnsHelperModal = ({ domain, serverIp }: Props) => {
 				</DialogHeader>
 
 				<div className="flex flex-col gap-4">
-					<AlertBlock type="info">
-						To make your domain accessible, you need to configure your DNS
-						records with your domain provider (e.g., Cloudflare, GoDaddy,
-						NameCheap).
-					</AlertBlock>
+					{managedBy ? (
+						<AlertBlock type="success">
+							Dokploy manages the DNS record of this domain in {managedBy}. The
+							steps below are only needed if you point it manually.
+						</AlertBlock>
+					) : (
+						<AlertBlock type="info">
+							To make your domain accessible, you need to configure your DNS
+							records with your domain provider (e.g., Cloudflare, GoDaddy,
+							NameCheap).
+						</AlertBlock>
+					)}
 
 					<div className="flex flex-col gap-6">
 						<div className="rounded-lg border p-4">

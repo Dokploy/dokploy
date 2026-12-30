@@ -25,6 +25,7 @@ import {
 	readConfig,
 	readRemoteConfig,
 	rebalanceHighAvailability,
+	releaseDnsForServices,
 	removeDeployments,
 	removeDirectoryCode,
 	removePreviewDeployment,
@@ -394,6 +395,8 @@ export const applicationRouter = createTRPCRouter({
 			for (const previewDeployment of previewDeploymentsList) {
 				await removePreviewDeployment(previewDeployment.previewDeploymentId);
 			}
+
+			await releaseDnsForServices({ applicationIds: [input.applicationId] });
 
 			const result = await db
 				.delete(applications)

@@ -1,3 +1,4 @@
+import { TRPCClientError } from "@trpc/client";
 import {
 	ArrowUpRight,
 	GlobeIcon,
@@ -24,6 +25,7 @@ import { api, type RouterOutputs } from "~/utils/api";
 import { DnsHelperModal } from "./dns-helper-modal";
 import { AddDomain } from "./handle-domain";
 import { HandleForwardAuth } from "./handle-forward-auth";
+import { ManagedDnsStatus } from "./managed-dns-status";
 import { COMPOSE_REDEPLOY_TOAST, ComposeRedeployAlert } from "./redeploy-hint";
 
 export type ValidationState = {
@@ -47,6 +49,25 @@ export const ShowDomains = ({ id, type }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canCreateDomain = permissions?.domain.create ?? false;
 	const canDeleteDomain = permissions?.domain.delete ?? false;
+	const canReadDns = permissions?.dnsProvider.read ?? false;
+	const canManageDns = canReadDns && (permissions?.dnsProvider.update ?? false);
+	const { data: dnsProviders } = api.dnsProvider.all.useQuery(undefined, {
+		enabled: canReadDns,
+	});
+	const dnsProviderNames = new Map(
+		dnsProviders?.map((provider) => [provider.dnsProviderId, provider.name]),
+	);
+	// Capped so a sync interrupted by a restart doesn't poll forever.
+	const pollWhilePending = (query: {
+		state: {
+			data?: { dns: { status: string } | null }[];
+			dataUpdateCount: number;
+		};
+	}) =>
+		query.state.dataUpdateCount < 60 &&
+		query.state.data?.some((domain) => domain.dns?.status === "pending")
+			? 3000
+			: false;
 	const { data: application } =
 		type === "application"
 			? api.application.one.useQuery(
@@ -82,6 +103,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 				},
 				{
 					enabled: !!id,
+					refetchInterval: pollWhilePending,
 				},
 			)
 		: api.domain.byComposeId.useQuery(
@@ -90,6 +112,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 				},
 				{
 					enabled: !!id,
+					refetchInterval: pollWhilePending,
 				},
 			);
 
@@ -99,6 +122,9 @@ export const ShowDomains = ({ id, type }: Props) => {
 		api.domain.delete.useMutation();
 	const { mutateAsync: toggleEnable, isPending: isToggling } =
 		api.domain.toggleEnable.useMutation();
+	const { mutateAsync: syncDns } = api.domain.syncDns.useMutation();
+	const { mutateAsync: replaceDns } = api.domain.replaceDns.useMutation();
+	const { mutateAsync: updateDomain } = api.domain.update.useMutation();
 
 	const handleToggleEnable = async (domainId: string) => {
 		try {
@@ -115,9 +141,9 @@ export const ShowDomains = ({ id, type }: Props) => {
 		}
 	};
 
-	const handleDeleteDomain = async (domainId: string) => {
+	const handleDeleteDomain = async (domainId: string, force = false) => {
 		try {
-			await deleteDomain({ domainId });
+			await deleteDomain({ domainId, force });
 			refetch();
 			utils.environment.one.invalidate();
 			toast.success(
@@ -126,7 +152,18 @@ export const ShowDomains = ({ id, type }: Props) => {
 					? { description: COMPOSE_REDEPLOY_TOAST }
 					: undefined,
 			);
-		} catch {
+		} catch (error) {
+			const isDnsFailure =
+				error instanceof TRPCClientError && error.data?.code === "CONFLICT";
+			if (isDnsFailure) {
+				toast.error(error.message, {
+					action: {
+						label: "Delete anyway",
+						onClick: () => handleDeleteDomain(domainId, true),
+					},
+				});
+				return;
+			}
 			toast.error("Error deleting domain");
 		}
 	};
@@ -203,6 +240,29 @@ export const ShowDomains = ({ id, type }: Props) => {
 								item={item}
 								validation={validationStates[item.host]}
 								onValidate={() => handleValidateDomain(item.host)}
+								dnsStatus={
+									item.dnsProviderId ? (
+										<ManagedDnsStatus
+											dns={item.dns}
+											providerName={dnsProviderNames.get(item.dnsProviderId)}
+											canManage={canManageDns && canCreateDomain}
+											onSync={(replace) =>
+												replace
+													? replaceDns({ domainId: item.domainId })
+													: syncDns({ domainId: item.domainId })
+											}
+											onStopManaging={(releaseDnsRecord) =>
+												updateDomain({
+													domainId: item.domainId,
+													host: item.host,
+													dnsProviderId: null,
+													releaseDnsRecord,
+												})
+											}
+											onChanged={refetch}
+										/>
+									) : undefined
+								}
 								actions={
 									<>
 										{!item.host.includes("sslip.io") && (
@@ -213,6 +273,12 @@ export const ShowDomains = ({ id, type }: Props) => {
 													path: item.path || undefined,
 												}}
 												serverIp={serverIp}
+												managedBy={
+													item.dnsProviderId
+														? (dnsProviderNames.get(item.dnsProviderId) ??
+															"your DNS provider")
+														: undefined
+												}
 											/>
 										)}
 										{canCreateDomain && type === "application" && (
@@ -236,7 +302,11 @@ export const ShowDomains = ({ id, type }: Props) => {
 										{canDeleteDomain && (
 											<DialogAction
 												title="Delete domain"
-												description={`${item.host} will stop routing to this service.`}
+												description={
+													item.dns?.record?.managed
+														? `${item.host} will stop routing to this service and the A record Dokploy created will be deleted from ${dnsProviderNames.get(item.dnsProviderId ?? "") ?? "the DNS provider"}, unless another domain still uses this host.`
+														: `${item.host} will stop routing to this service.`
+												}
 												type="destructive"
 												onClick={() => handleDeleteDomain(item.domainId)}
 											>
@@ -283,11 +353,13 @@ const DomainRow = ({
 	item,
 	validation,
 	onValidate,
+	dnsStatus,
 	actions,
 }: {
 	item: Domain;
 	validation?: ValidationState;
 	onValidate: () => void;
+	dnsStatus?: ReactNode;
 	actions: ReactNode;
 }) => {
 	const url = `${item.https ? "https" : "http"}://${item.host}${item.path ?? ""}`;
@@ -322,7 +394,9 @@ const DomainRow = ({
 					{details.join(" · ")}
 				</span>
 			</div>
-			<DnsStatus validation={validation} onValidate={onValidate} />
+			{dnsStatus ?? (
+				<DnsStatus validation={validation} onValidate={onValidate} />
+			)}
 			<div className="flex shrink-0 items-center gap-0.5">{actions}</div>
 		</div>
 	);

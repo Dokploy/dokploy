@@ -166,6 +166,8 @@ const baseDomain: Domain = {
 	middlewares: null,
 	forwardAuthEnabled: false,
 	enabled: true,
+	dnsProviderId: null,
+	dns: null,
 };
 
 const baseRedirect: Redirect = {

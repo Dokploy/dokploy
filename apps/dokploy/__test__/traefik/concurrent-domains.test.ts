@@ -54,6 +54,8 @@ const domainFor = (uniqueConfigKey: number): Domain => ({
 	middlewares: null,
 	forwardAuthEnabled: false,
 	enabled: true,
+	dnsProviderId: null,
+	dns: null,
 });
 
 const keys = [1, 2, 3, 4, 5];
