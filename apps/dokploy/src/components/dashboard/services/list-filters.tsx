@@ -21,7 +21,7 @@ const CHIP =
 	"flex h-9 items-center gap-1.5 rounded-md border px-3 font-sans text-[11px] uppercase tracking-[0.08em] transition-colors";
 const CHIP_OFF =
 	"border-input text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground";
-const CHIP_ON = "border-border bg-foreground/10 text-foreground";
+const CHIP_ON = "border-muted-foreground/40 bg-foreground/10 text-foreground";
 
 interface Props extends ListProps {
 	placeholder?: string;

@@ -67,12 +67,11 @@ export const ProjectsSkeleton = () => (
 		<Skeleton className="h-9 w-full max-w-sm" />
 		<div className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-3.5">
 			{Array.from({ length: 6 }, (_, i) => (
-				<div key={i} className="app-sheet flex h-[180px] flex-col gap-4 p-5">
+				<div key={i} className="app-sheet flex h-[150px] flex-col gap-4 p-5">
 					<div className="flex items-center gap-3">
 						<Skeleton className="size-10" />
 						<Skeleton className="h-4 w-32" />
 					</div>
-					<Skeleton className="h-6 w-24" />
 					<Skeleton className="mt-auto h-3 w-full" />
 				</div>
 			))}

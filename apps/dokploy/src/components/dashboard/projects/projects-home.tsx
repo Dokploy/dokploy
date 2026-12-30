@@ -89,7 +89,7 @@ export const ProjectsHome = () => {
 					Projects
 				</h1>
 				{permissions?.project.create && (
-					<div className="flex flex-wrap gap-2">
+					<div className="flex flex-wrap gap-2 max-sm:w-full max-sm:*:flex-1">
 						{(auth?.role === "owner" || auth?.role === "admin") && (
 							<ImportProject />
 						)}
@@ -131,13 +131,12 @@ export const ProjectsHome = () => {
 						{Array.from({ length: 3 }, (_, i) => (
 							<div
 								key={i}
-								className="flex h-[180px] flex-col app-sheet gap-4 p-5"
+								className="flex h-[150px] flex-col app-sheet gap-4 p-5"
 							>
 								<div className="flex items-center gap-3">
 									<Skeleton className="size-10" />
 									<Skeleton className="h-4 w-32" />
 								</div>
-								<Skeleton className="h-6 w-24" />
 								<Skeleton className="mt-auto h-3 w-full" />
 							</div>
 						))}

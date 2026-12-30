@@ -36,7 +36,7 @@ export const ProjectsToolbar = ({
 
 	return (
 		<div className="flex flex-wrap items-center gap-3">
-			<label className="app-field flex h-10 max-w-[380px] flex-[1_1_280px] items-center gap-2.5 border px-3">
+			<label className="app-field flex h-10 basis-full items-center sm:max-w-[380px] sm:flex-[1_1_280px] gap-2.5 border px-3">
 				<Search className="size-4 flex-none text-muted-foreground" />
 				<span className="sr-only">Search projects</span>
 				<input
@@ -57,12 +57,17 @@ export const ProjectsToolbar = ({
 					}))}
 					selectedTags={tagIds}
 					onTagsChange={onTagIdsChange}
+					className="max-sm:order-1"
 				/>
 			)}
 			<Select value={sort} onValueChange={onSortChange}>
-				<SelectTrigger size="sm" aria-label="Sort projects" className="w-44">
+				<SelectTrigger
+					size="sm"
+					aria-label="Sort projects"
+					className="min-w-0 max-sm:flex-1 sm:w-44"
+				>
 					<ArrowUpDown className="size-3.5 text-muted-foreground" />
-					<span className="flex-1 text-left">
+					<span className="min-w-0 flex-1 truncate text-left">
 						<SelectValue />
 					</span>
 				</SelectTrigger>
@@ -75,8 +80,8 @@ export const ProjectsToolbar = ({
 					<SelectItem value="services-asc">Least services</SelectItem>
 				</SelectContent>
 			</Select>
-			<span className="flex-1" />
-			<div className="flex border border-input overflow-hidden rounded-lg">
+			<span className="flex-1 max-sm:hidden" />
+			<div className="flex border border-input overflow-hidden rounded-lg max-sm:order-2">
 				<ViewButton
 					label="Grid view"
 					active={view === "grid"}
