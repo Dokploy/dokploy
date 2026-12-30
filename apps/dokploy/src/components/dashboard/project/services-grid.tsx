@@ -13,11 +13,12 @@ import {
 } from "~/components/ui/select";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { BulkActions } from "./bulk-actions";
 import { CreateServiceDialog } from "./create-service-dialog";
 import { ServiceCard } from "./service-card";
 import {
 	SELECTED_NODE_CLASS,
-	SelectionBar,
+	SelectAll,
 	ServiceCheckbox,
 	toggleId,
 } from "./service-selection";
@@ -115,6 +116,10 @@ export const ServicesGrid = ({
 			: compareServices(b, a, sortField);
 	});
 
+	const selected = canSelect
+		? visible.filter((s) => selectedIds.includes(s.id))
+		: [];
+
 	return (
 		<div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
 			<SectionFrame>
@@ -194,33 +199,36 @@ export const ServicesGrid = ({
 								<SelectItem value="type-desc">Type (Z-A)</SelectItem>
 							</SelectContent>
 						</Select>
-						{canSelect && (
-							<SelectionBar
-								services={visible}
-								selectedIds={selectedIds}
+						{selected.length > 0 && (
+							<BulkActions
+								services={selected}
 								environmentId={environmentId}
-								onChange={setSelectedIds}
-								className="pl-2"
+								onDone={setSelectedIds}
 							/>
 						)}
-						{permissions?.service.create && (
-							<>
-								<Button
-									size="sm"
-									className="ml-auto"
-									onClick={() => setCreating(true)}
-								>
-									<PlusIcon />
-									Create
-								</Button>
-								<CreateServiceDialog
-									environmentId={environmentId}
-									projectName={projectName}
-									open={creating}
-									onOpenChange={setCreating}
+						<div className="ml-auto flex items-center gap-4">
+							{canSelect && visible.length > 0 && (
+								<SelectAll
+									services={visible}
+									selectedCount={selected.length}
+									onChange={setSelectedIds}
 								/>
-							</>
-						)}
+							)}
+							{permissions?.service.create && (
+								<>
+									<Button size="sm" onClick={() => setCreating(true)}>
+										<PlusIcon />
+										Create
+									</Button>
+									<CreateServiceDialog
+										environmentId={environmentId}
+										projectName={projectName}
+										open={creating}
+										onOpenChange={setCreating}
+									/>
+								</>
+							)}
+						</div>
 					</div>
 					{services.length === 0 ? (
 						<EmptyState

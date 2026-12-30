@@ -1,7 +1,6 @@
 import { useId } from "react";
 import { Checkbox } from "~/components/ui/checkbox";
 import { cn } from "~/lib/utils";
-import { BulkActions } from "./bulk-actions";
 import type { CanvasService } from "./services";
 
 export const SELECTED_NODE_CLASS =
@@ -31,48 +30,34 @@ export const ServiceCheckbox = ({
 	/>
 );
 
-interface SelectionBarProps {
+interface SelectAllProps {
 	services: CanvasService[];
-	selectedIds: string[];
-	environmentId: string;
+	selectedCount: number;
 	onChange: (ids: string[]) => void;
-	className?: string;
 }
 
-export const SelectionBar = ({
+export const SelectAll = ({
 	services,
-	selectedIds,
-	environmentId,
+	selectedCount,
 	onChange,
-	className,
-}: SelectionBarProps) => {
+}: SelectAllProps) => {
 	const id = useId();
-	const selected = services.filter((s) => selectedIds.includes(s.id));
-
-	if (selected.length === 0) return null;
 
 	return (
-		<div className={cn("flex items-center gap-4", className)}>
-			<label
-				htmlFor={id}
-				className="flex items-center gap-2 text-sm text-muted-foreground"
-			>
-				<Checkbox
-					id={id}
-					aria-label="Select all"
-					checked={selected.length === services.length}
-					onCheckedChange={(checked) =>
-						onChange(checked === true ? services.map((s) => s.id) : [])
-					}
-				/>
-				{selected.length} selected
-			</label>
-			<BulkActions
-				services={selected}
-				environmentId={environmentId}
-				onDone={onChange}
+		<label
+			htmlFor={id}
+			className="flex items-center gap-2 text-sm whitespace-nowrap text-muted-foreground"
+		>
+			<Checkbox
+				id={id}
+				aria-label="Select all"
+				checked={selectedCount === services.length}
+				onCheckedChange={(checked) =>
+					onChange(checked === true ? services.map((s) => s.id) : [])
+				}
 			/>
-		</div>
+			{selectedCount > 0 ? `${selectedCount} selected` : "Select all"}
+		</label>
 	);
 };
 
