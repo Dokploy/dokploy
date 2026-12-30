@@ -16,8 +16,9 @@ const DEPLOYMENT_LABEL: Record<string, string> = {
 	cancelled: "Cancelled",
 };
 
-const TH = "app-label border-b border-border px-[18px] py-3 font-normal";
-const TD = "border-b border-accent px-[18px] py-[13px]";
+const TH =
+	"app-label border-b border-border px-[18px] py-3 font-normal max-sm:px-4";
+const TD = "border-b border-accent px-[18px] py-[13px] max-sm:px-4";
 
 type Deployment = RouterOutputs["deployment"]["allCentralized"][number];
 
@@ -41,7 +42,7 @@ export const DeploymentsTable = ({
 				<tr className="text-left">
 					<th className={TH}>Service</th>
 					<th className={`${TH} max-lg:hidden`}>Deployment</th>
-					<th className={`${TH} w-[130px]`}>Status</th>
+					<th className={`${TH} w-[130px] max-sm:w-28`}>Status</th>
 					<th className={`${TH} w-[110px] max-xl:hidden`}>Duration</th>
 					<th className={`${TH} w-[180px] text-right max-sm:hidden`}>When</th>
 				</tr>
@@ -144,7 +145,7 @@ export const RecentDeployments = () => {
 				<Link
 					to="/services"
 					search={{ view: "deployments" }}
-					className="flex flex-none items-center gap-1 transition-colors hover:text-foreground"
+					className="flex flex-none items-center gap-1 transition-colors hover:text-foreground max-sm:w-20"
 				>
 					View all
 					<ArrowRight className="size-3" />
