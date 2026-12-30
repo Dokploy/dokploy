@@ -22,11 +22,12 @@ export interface ServiceConnection {
 const escapeRegExp = (value: string) =>
 	value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const mentions = (text: string, name: string, allowSuffix = false) =>
-	new RegExp(
-		`(?<![\\w.-])${escapeRegExp(name)}${allowSuffix ? "(?![a-zA-Z0-9])" : "(?![\\w-])"}`,
-		"i",
-	).test(text);
+const mentions = (text: string, name: string, end = "(?![\\w-])") =>
+	new RegExp(`(?<![\\w.-])${escapeRegExp(name)}${end}`, "i").test(text);
+
+const STACK_NAME_END = "(?![a-zA-Z0-9])";
+/** shop.test.example is another host than shop.test, but a sentence may end in "shop.test." */
+const HOST_END = "(?![\\w-]|\\.\\w)";
 
 /** Appends the shared variables a text points at, so a connection string kept in the project still counts. */
 const withSharedValues = (
@@ -59,8 +60,12 @@ export const findServiceConnections = (
 			.filter(
 				(target) =>
 					target.id !== source.id &&
-					(mentions(text, target.appName, target.isStack) ||
-						target.domains?.some((host) => mentions(text, host))),
+					(mentions(
+						text,
+						target.appName,
+						target.isStack ? STACK_NAME_END : undefined,
+					) ||
+						target.domains?.some((host) => mentions(text, host, HOST_END))),
 			)
 			.map((target) => ({ source: source.id, target: target.id }));
 	});

@@ -7,7 +7,9 @@ import { ProjectsStats } from "./projects-stats";
 import { RecentDeployments } from "./recent-deployments";
 
 export const DashboardHome = () => {
-	const { data: projects } = api.project.all.useQuery();
+	const { data: projects } = api.project.all.useQuery(undefined, {
+		refetchInterval: 10000,
+	});
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const firstName = auth?.user?.firstName?.trim();

@@ -36,6 +36,15 @@ describe("findServiceConnections", () => {
 		).toEqual([]);
 	});
 
+	it("tells a domain apart from a longer one that starts with it", () => {
+		const api = { id: "api", appName: "api-q1w2e3", domains: ["shop.test"] };
+		const links = (config: string) =>
+			findServiceConnections([app(config), api]).length;
+		expect(links("API_URL=https://shop.test.external.example")).toBe(0);
+		expect(links("API_URL=https://shop.test:8443")).toBe(1);
+		expect(links("# served from shop.test.")).toBe(1);
+	});
+
 	it("does not mistake a longer name for a match", () => {
 		expect(
 			findServiceConnections([app("HOST=shop-db-a1b2c3-replica"), db]),
