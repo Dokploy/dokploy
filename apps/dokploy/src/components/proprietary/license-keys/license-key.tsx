@@ -119,7 +119,7 @@ export function LicenseKeySettings() {
 							onChange={(e) => setLicenseKey(e.target.value)}
 							className="font-mono"
 						/>
-						<div className="flex shrink-0 gap-2">
+						<div className="flex shrink-0 gap-2 max-sm:*:flex-1">
 							{haveValidLicenseKey ? (
 								<>
 									<Button
