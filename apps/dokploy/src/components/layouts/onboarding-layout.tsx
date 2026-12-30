@@ -152,6 +152,8 @@ const BrandPanel = () => {
 		!config?.appName &&
 		!config?.logoUrl &&
 		!config?.loginLogoUrl &&
+		!config?.logoLightUrl &&
+		!config?.loginLogoLightUrl &&
 		!config?.loginTagline &&
 		customLogos.length === 0;
 	const tagline = isDokploy ? (
