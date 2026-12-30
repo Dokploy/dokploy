@@ -6,6 +6,7 @@ import { OrganizationSwitcher } from "~/components/layouts/organization-switcher
 import { SearchButton } from "~/components/layouts/search-button";
 import { ServerClock } from "~/components/layouts/server-clock";
 import { UpdateServerButton } from "~/components/layouts/update-server";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 const HEADER_SLOT_ID = "header-slot";
@@ -17,7 +18,13 @@ export const HeaderSlot = ({ children }: { children: ReactNode }) => {
 	return slot ? createPortal(children, slot) : null;
 };
 
-export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
+export const Header = ({
+	collapsed,
+	onOpenMenu,
+}: {
+	collapsed: boolean;
+	onOpenMenu: () => void;
+}) => {
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 
@@ -32,7 +39,10 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 				>
 					<Menu className="size-4" />
 				</button>
-				<OrganizationSwitcher className="w-56 flex-none max-md:hidden" />
+				<OrganizationSwitcher
+					collapsed={collapsed}
+					className={cn("flex-none max-md:hidden", collapsed ? "w-8" : "w-56")}
+				/>
 				<div
 					id={HEADER_SLOT_ID}
 					className="flex min-w-0 items-center gap-2 self-stretch bg-sidebar empty:hidden"

@@ -46,7 +46,7 @@ export const AppShell = ({ banner, children }: Props) => {
 			}
 			className="flex h-dvh flex-col overflow-hidden bg-sidebar text-foreground"
 		>
-			<Header onOpenMenu={() => setMenuOpen(true)} />
+			<Header collapsed={collapsed} onOpenMenu={() => setMenuOpen(true)} />
 			<div className="flex min-h-0 flex-1">
 				<aside
 					aria-label="Sidebar"

@@ -262,9 +262,9 @@ export const AppSkeleton = () => {
 			</ScriptOnce>
 			<div className="flex h-14 flex-none items-center gap-3 px-4 md:pr-6">
 				<Skeleton className="size-8 flex-none rounded-lg md:hidden" />
-				<div className="flex h-10 items-center gap-2.5 rounded-lg border border-input px-2 w-56 max-md:hidden">
+				<div className="flex h-10 items-center gap-2.5 rounded-lg border border-input px-2 w-56 in-data-sidebar-collapsed:size-8 in-data-sidebar-collapsed:px-[3px] max-md:hidden">
 					<Skeleton className="size-6 flex-none rounded-full" />
-					<Skeleton className="h-3.5 w-28" />
+					<Skeleton className="h-3.5 w-28 in-data-sidebar-collapsed:hidden" />
 				</div>
 				<span className="flex-1" />
 				<Skeleton className="size-8 rounded-lg" />

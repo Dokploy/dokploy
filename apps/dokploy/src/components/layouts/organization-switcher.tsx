@@ -97,7 +97,13 @@ const OrgRowAction = ({
 	</button>
 );
 
-export const OrganizationSwitcher = ({ className }: { className?: string }) => {
+export const OrganizationSwitcher = ({
+	collapsed = false,
+	className,
+}: {
+	collapsed?: boolean;
+	className?: string;
+}) => {
 	const { data: user } = api.user.get.useQuery();
 	const { data: organizations, refetch: refetchOrganizations } =
 		api.organization.all.useQuery();
@@ -133,8 +139,10 @@ export const OrganizationSwitcher = ({ className }: { className?: string }) => {
 			>
 				<DropdownMenuTrigger
 					aria-label="Switch organization"
+					title={collapsed ? activeOrganization?.name : undefined}
 					className={cn(
-						"flex h-10 min-w-0 items-center gap-2.5 rounded-lg border border-input bg-sidebar px-2 text-left text-sm font-medium outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent",
+						"flex min-w-0 items-center gap-2.5 rounded-lg border border-input bg-sidebar text-left text-sm font-medium outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent overflow-hidden transition-[width,height,padding,background-color] duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+						collapsed ? "h-8 px-[3px]" : "h-10 px-2",
 						className,
 					)}
 				>
@@ -142,10 +150,14 @@ export const OrganizationSwitcher = ({ className }: { className?: string }) => {
 						name={activeOrganization?.name}
 						logo={activeOrganization?.logo}
 					/>
-					<span className="min-w-0 flex-1 truncate">
-						{activeOrganization?.name}
-					</span>
-					<ChevronsUpDown className="size-4 flex-none text-muted-foreground" />
+					{!collapsed && (
+						<>
+							<span className="min-w-0 flex-1 truncate">
+								{activeOrganization?.name}
+							</span>
+							<ChevronsUpDown className="size-4 flex-none text-muted-foreground" />
+						</>
+					)}
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="start" className="w-80">
 					<DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
