@@ -181,22 +181,17 @@ export const SSOSettings = () => {
 				description="OIDC or SAML providers your members can sign in with."
 				className="p-0"
 				action={
-					<div className="flex flex-wrap items-center gap-1.5">
+					<div className="flex flex-wrap items-center gap-1.5 max-sm:my-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:gap-2 max-[359px]:[&_svg]:hidden">
 						<Button
-							variant="ghost"
+							variant="outline"
 							size="sm"
-							className="text-muted-foreground"
 							onClick={() => setManageOriginsOpen(true)}
 						>
 							<ShieldCheck />
 							Trusted origins
 						</Button>
 						<ScimDialog>
-							<Button
-								variant="ghost"
-								size="sm"
-								className="text-muted-foreground"
-							>
+							<Button variant="outline" size="sm">
 								<ShieldCheck />
 								SCIM
 							</Button>
