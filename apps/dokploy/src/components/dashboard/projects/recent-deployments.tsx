@@ -6,6 +6,7 @@ import { formatDeploymentDuration } from "~/lib/deployment-duration";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 import { StatusDot } from "./status-dot";
+import { useHomeRefresh } from "./use-home-refresh";
 
 const LIMIT = 5;
 
@@ -128,10 +129,11 @@ export const DeploymentsTable = ({
 );
 
 export const RecentDeployments = () => {
+	const refetchInterval = useHomeRefresh();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: deployments } = api.deployment.allCentralized.useQuery(
 		{ limit: LIMIT },
-		{ enabled: !!permissions?.deployment.read, refetchInterval: 10000 },
+		{ enabled: !!permissions?.deployment.read, refetchInterval },
 	);
 
 	if (!permissions?.deployment.read) return null;

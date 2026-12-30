@@ -5,6 +5,7 @@ import { ServiceTypesCard } from "./overview-cards";
 import { getHealth, getProjectServices } from "./project-services";
 import { ProjectsStats } from "./projects-stats";
 import { RecentDeployments } from "./recent-deployments";
+import { useHomeRefresh } from "./use-home-refresh";
 
 const GREETINGS = {
 	morning: [
@@ -57,8 +58,9 @@ const useGreeting = () =>
 	useSyncExternalStore(subscribeToMinute, getGreeting, () => null);
 
 export const DashboardHome = () => {
+	const refetchInterval = useHomeRefresh();
 	const { data: projects } = api.project.all.useQuery(undefined, {
-		refetchInterval: 10000,
+		refetchInterval,
 	});
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
