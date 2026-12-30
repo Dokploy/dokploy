@@ -5,7 +5,7 @@ import {
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
 import { format, formatDistanceToNow } from "date-fns";
-import { Pencil, Trash2, TriangleAlert } from "lucide-react";
+import { Trash2, TriangleAlert } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -29,6 +29,12 @@ import {
 import { UserAvatar } from "~/components/shared/user-avatar";
 import { Button } from "~/components/ui/button";
 import {
+	Dialog,
+	DialogContent,
+	DialogTitle,
+	DialogTrigger,
+} from "~/components/ui/dialog";
+import {
 	Form,
 	FormControl,
 	FormField,
@@ -42,6 +48,7 @@ import {
 	PopoverTrigger,
 } from "~/components/ui/popover";
 import { Switch } from "~/components/ui/switch";
+import { isSolidColorAvatar } from "~/lib/avatar-utils";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -125,6 +132,14 @@ function AvatarRow() {
 		}
 	};
 
+	const avatar = (
+		<UserAvatar
+			image={user.image}
+			name={name || user.email}
+			className="size-12 shrink-0 text-base"
+		/>
+	);
+
 	return (
 		<SettingRow
 			title="Avatar"
@@ -139,26 +154,44 @@ function AvatarRow() {
 				</StatusPill>
 			}
 		>
-			<div className={CONTROL}>
-				<Popover>
-					<PopoverTrigger asChild>
-						<button
-							type="button"
-							aria-label="Change avatar"
-							disabled={isPending}
-							className="group relative size-12 shrink-0 rounded-full ring-1 ring-border transition hover:ring-muted-foreground"
+			<div className={cn(CONTROL, "flex items-center gap-3")}>
+				{user.image && !isSolidColorAvatar(user.image) ? (
+					<Dialog>
+						<DialogTrigger asChild>
+							<button
+								type="button"
+								aria-label="View avatar"
+								className="shrink-0 cursor-zoom-in rounded-full ring-1 ring-border outline-none transition hover:ring-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+							>
+								{avatar}
+							</button>
+						</DialogTrigger>
+						<DialogContent
+							aria-describedby={undefined}
+							className="w-auto justify-items-center p-10"
 						>
+							<DialogTitle className="sr-only">Avatar</DialogTitle>
 							<UserAvatar
 								image={user.image}
 								name={name || user.email}
-								className="size-12 text-base"
+								className="size-64 text-6xl"
 							/>
-							<span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition group-hover:opacity-100">
-								<Pencil className="size-3.5" />
-							</span>
-						</button>
+						</DialogContent>
+					</Dialog>
+				) : (
+					avatar
+				)}
+				<Popover>
+					<PopoverTrigger asChild>
+						<Button
+							variant="secondary"
+							className="h-10 flex-1"
+							disabled={isPending}
+						>
+							Change avatar
+						</Button>
 					</PopoverTrigger>
-					<PopoverContent align="start" className="w-[352px] p-4">
+					<PopoverContent align="end" className="w-[352px] p-4">
 						<p className="mb-3 text-[14px] text-muted-foreground">
 							Pick an avatar, upload an image or choose a color.
 						</p>
