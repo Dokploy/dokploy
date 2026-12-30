@@ -238,11 +238,9 @@ const SettingsPage = ({
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const [query, setQuery] = useState("");
 	const [hidden, setHidden] = useState<Set<string>>(new Set());
-	const firstId = sections[0]?.id;
-	const [active, setActive] = useState(firstId);
 
 	// scrollIntoView would also scroll the panel's overflow-hidden ancestors.
-	const scrollTo = (id: string, behavior: ScrollBehavior = "auto") => {
+	const scrollTo = (id: string) => {
 		const root = scrollRef.current;
 		const el = document.getElementById(`settings-${id}`);
 		if (!root || !el) return;
@@ -252,7 +250,6 @@ const SettingsPage = ({
 				root.getBoundingClientRect().top +
 				root.scrollTop -
 				16,
-			behavior,
 		});
 	};
 
@@ -276,25 +273,6 @@ const SettingsPage = ({
 		setHidden(next);
 	}, [query]);
 
-	useEffect(() => {
-		const root = scrollRef.current;
-		if (!root) return;
-		const onScroll = () => {
-			const top = root.getBoundingClientRect().top + 24;
-			let current = firstId;
-			for (const el of root.querySelectorAll<HTMLElement>(
-				"[data-settings-section]:not([hidden])",
-			)) {
-				if (el.getBoundingClientRect().top <= top)
-					current = el.dataset.settingsSection;
-			}
-			setActive(current);
-		};
-		onScroll();
-		root.addEventListener("scroll", onScroll, { passive: true });
-		return () => root.removeEventListener("scroll", onScroll);
-	}, [firstId]);
-
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
 			<div className="px-[22px] pt-4 pb-2">
@@ -311,9 +289,9 @@ const SettingsPage = ({
 			</div>
 			<div
 				ref={scrollRef}
-				className="@container flex min-h-0 flex-1 items-start gap-8 overflow-y-auto px-[22px] pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]"
+				className="@container min-h-0 flex-1 overflow-y-auto px-[22px] pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]"
 			>
-				<div className="flex min-w-0 flex-1 flex-col gap-10 pb-12">
+				<div className="flex flex-col gap-10 pb-12">
 					{sections.map((s) => (
 						<SettingsSection key={s.id} section={s} />
 					))}
@@ -323,24 +301,6 @@ const SettingsPage = ({
 						</p>
 					)}
 				</div>
-				<nav
-					aria-label="Settings sections"
-					className="sticky top-0 hidden w-32 flex-none flex-col gap-0.5 self-start @3xl:flex"
-				>
-					{sections
-						.filter((s) => !hidden.has(s.id))
-						.map((s) => (
-							<button
-								key={s.id}
-								type="button"
-								aria-current={s.id === active ? "true" : undefined}
-								onClick={() => scrollTo(s.id, "smooth")}
-								className="py-1 text-left text-[13px] leading-tight text-muted-foreground transition-colors hover:text-foreground aria-current:text-foreground"
-							>
-								{s.label}
-							</button>
-						))}
-				</nav>
 			</div>
 		</div>
 	);

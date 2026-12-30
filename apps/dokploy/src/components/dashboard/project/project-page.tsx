@@ -1,6 +1,7 @@
+import type { ServiceType } from "@dokploy/server/db/schema";
 import { getRouteApi } from "@tanstack/react-router";
 import { LayoutGrid, Workflow } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BreadcrumbSeparator } from "~/components/layouts/breadcrumbs";
 import { HeaderSlot } from "~/components/layouts/header";
 import { cn } from "~/lib/utils";
@@ -9,7 +10,11 @@ import { Canvas } from "./canvas";
 import { EnvironmentSwitcher } from "./environment-switcher";
 import { ProjectMenu } from "./project-menu";
 import { ProjectSwitcher } from "./project-switcher";
-import { ServiceDetails, ServicePage } from "./service-details";
+import {
+	preloadServicePanel,
+	ServiceDetails,
+	ServicePage,
+} from "./service-details";
 import { ServicesGrid } from "./services-grid";
 import { useLiveServices } from "./use-live-services";
 
@@ -48,6 +53,18 @@ export const ProjectPage = () => {
 		"";
 	const { environment, services } = useLiveServices(environmentId);
 	const selected = services.find((s) => s.id === search.service);
+
+	const types = [...new Set(services.map((s) => s.type))].sort().join();
+	useEffect(() => {
+		if (!types) return;
+		// Hover alone is too late for a quick click, and never happens on touch screens.
+		const timer = setTimeout(() => {
+			for (const type of types.split(",") as ServiceType[]) {
+				preloadServicePanel({ type });
+			}
+		}, 500);
+		return () => clearTimeout(timer);
+	}, [types]);
 
 	const openService = (service?: string, tab?: string) =>
 		navigate({

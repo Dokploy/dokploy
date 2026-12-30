@@ -50,11 +50,11 @@ const LAZY_PANELS: Record<PanelKind, Panel> = {
 	database: lazy(() => load("database")),
 };
 
-const kindOf = ({ type }: CanvasService): PanelKind =>
+const kindOf = ({ type }: Pick<CanvasService, "type">): PanelKind =>
 	type === "application" || type === "compose" ? type : "database";
 
-/** Called on hover, so the panel is usually there by the time it is clicked. */
-export const preloadServicePanel = (service: CanvasService) => {
+/** Called ahead of the click, so the panel is usually there by then. */
+export const preloadServicePanel = (service: Pick<CanvasService, "type">) => {
 	// A failed load surfaces when the panel is opened.
 	load(kindOf(service)).catch(() => {});
 };
