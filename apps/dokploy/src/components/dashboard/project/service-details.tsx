@@ -161,7 +161,7 @@ const ServiceDrawer = ({ service }: { service: CanvasService }) => {
 					: undefined
 			}
 			className={cn(
-				"absolute top-3 right-0 bottom-0 z-20 w-[clamp(max(40%,min(480px,70%)),var(--panel-w,60%),70%)] max-lg:w-full",
+				"absolute top-3 right-0 bottom-0 z-20 w-[clamp(max(40%,min(480px,70%)),var(--panel-w,60%),70%)] max-lg:top-0 max-lg:w-full",
 				!isPresent && "pointer-events-none",
 			)}
 		>
@@ -173,7 +173,7 @@ const ServiceDrawer = ({ service }: { service: CanvasService }) => {
 					if (!e.currentTarget.contains(e.target as Node)) return;
 					close();
 				}}
-				className="flex h-full flex-col rounded-tl-xl border-t border-l border-border bg-background"
+				className="flex h-full flex-col rounded-tl-xl border-t border-l border-border bg-background max-lg:rounded-none max-lg:border-0"
 			>
 				<div
 					aria-hidden
