@@ -9,6 +9,7 @@ import {
 import type { ReactNode } from "react";
 import { CONNECTION_CHECK } from "~/components/dashboard/infrastructure/connection-check";
 import { StackedCard } from "~/components/shared/stacked-card";
+import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import type { ProjectRow } from "./project-services";
@@ -36,8 +37,9 @@ interface Props {
 
 export const ProjectsStats = ({ rows }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: servers } = api.server.all.useQuery(undefined, {
-		enabled: !!permissions?.server.read,
+	const canReadServers = !!permissions?.server.read;
+	const { data: servers, isError } = api.server.all.useQuery(undefined, {
+		enabled: canReadServers,
 	});
 
 	const services = rows.flatMap(({ project, services }) =>
@@ -122,20 +124,24 @@ export const ProjectsStats = ({ rows }: Props) => {
 					)
 				}
 			/>
-			{servers && (
+			{canReadServers && (servers || !isError) && (
 				<StatCard
 					label="Remote servers"
 					icon={Server}
 					status={serverSummary.failing ? "error" : undefined}
 					value={
-						<>
-							{serverSummary.reachable}
-							<span className="text-sm text-muted-foreground/70">
-								/{servers.length}
-							</span>
-						</>
+						servers ? (
+							<>
+								{serverSummary.reachable}
+								<span className="text-sm text-muted-foreground/70">
+									/{servers.length}
+								</span>
+							</>
+						) : (
+							<Skeleton className="h-7 w-10" />
+						)
 					}
-					hint={serverSummary.hint}
+					hint={servers ? serverSummary.hint : "Loading servers"}
 					link={
 						<Link
 							to="/infrastructure"
