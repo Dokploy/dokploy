@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { motion, useAnimate, useReducedMotion } from "motion/react";
 import { type ReactNode, useId } from "react";
+import { ScrambleText } from "~/components/ui/scramble-text";
 import { cn } from "~/lib/utils";
 
 export const signActionClass =
@@ -105,8 +106,12 @@ export const HangingTitle = ({ children }: { children: ReactNode }) => {
 					<Chain className="left-0" />
 					<Chain className="right-0" />
 				</div>
-				<h1 className="text-xl font-semibold tracking-[-0.01em] text-balance break-words">
-					{children}
+				<h1 className="font-title text-xl font-medium tracking-[-0.02em] text-balance break-words">
+					{typeof children === "string" ? (
+						<ScrambleText text={children} />
+					) : (
+						children
+					)}
 				</h1>
 			</div>
 		</motion.div>
