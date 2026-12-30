@@ -855,15 +855,10 @@ html [data-slot="table-cell"] {
 		);
 	gap: 1rem;
 	overflow: hidden;
+	/* The blocks are only a few shades lighter than the panel, so a plain gradient fade shows stripes. This one has noise mixed in. */
 	mask:
-		linear-gradient(
-			to right,
-			transparent,
-			#000 3.5rem calc(100% - 3.5rem),
-			transparent
-		)
-		intersect,
-		linear-gradient(to bottom, transparent, #000 20% 80%, transparent);
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3ClinearGradient id='x'%3E%3Cstop stop-opacity='0'/%3E%3Cstop offset='.12'/%3E%3Cstop offset='.88'/%3E%3Cstop offset='1' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='y' x2='0' y2='1'%3E%3Cstop stop-opacity='0'/%3E%3Cstop offset='.2'/%3E%3Cstop offset='.8'/%3E%3Cstop offset='1' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cmask id='m' style='mask-type:alpha'%3E%3Crect width='100%25' height='100%25' fill='url(%23y)'/%3E%3C/mask%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' result='t'/%3E%3CfeComposite in='SourceGraphic' in2='t' operator='arithmetic' k2='1.2' k3='.4' k4='-.3'/%3E%3C/filter%3E%3Cg filter='url(%23n)'%3E%3Crect width='100%25' height='100%25' fill='url(%23x)' mask='url(%23m)'/%3E%3C/g%3E%3C/svg%3E")
+		0 0 / 100% 100% no-repeat;
 }
 
 /* Fades the dots at the sides and bottom, and thins them out behind the form so its text stays readable. */
