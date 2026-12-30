@@ -4,6 +4,7 @@ import {
 	findPreviewDeploymentsByApplicationId,
 	getDomainHost,
 	removePreviewDeployment,
+	sanitizeDomainForOutput,
 	upsertPreviewDeployment,
 } from "@dokploy/server";
 import {
@@ -62,7 +63,13 @@ export const previewDeploymentRouter = createTRPCRouter({
 			await checkServicePermissionAndAccess(ctx, input.applicationId, {
 				deployment: ["read"],
 			});
-			return await findPreviewDeploymentsByApplicationId(input.applicationId);
+			const previews = await findPreviewDeploymentsByApplicationId(
+				input.applicationId,
+			);
+			return previews.map((preview) => ({
+				...preview,
+				domain: preview.domain && sanitizeDomainForOutput(preview.domain),
+			}));
 		}),
 
 	one: protectedProcedure
@@ -76,7 +83,12 @@ export const previewDeploymentRouter = createTRPCRouter({
 				previewDeployment.applicationId,
 				{ deployment: ["read"] },
 			);
-			return previewDeployment;
+			return {
+				...previewDeployment,
+				domain:
+					previewDeployment.domain &&
+					sanitizeDomainForOutput(previewDeployment.domain),
+			};
 		}),
 
 	delete: protectedProcedure
