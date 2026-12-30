@@ -40,6 +40,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -1384,12 +1385,14 @@ export const ShowCloudServers = () => {
 
 	if (!servers?.length) {
 		return (
-			<EmptyState
-				icon={Server}
-				title="No cloud servers yet"
-				description="Order one and we'll provision and set it up for you. Billed separately from your plan."
-				action={<OrderServerDialog />}
-			/>
+			<StackedCard title="Cloud servers" className="p-0">
+				<EmptyState
+					icon={Server}
+					title="No cloud servers yet"
+					description="Order one and we'll provision and set it up for you. Billed separately from your plan."
+					action={<OrderServerDialog />}
+				/>
+			</StackedCard>
 		);
 	}
 

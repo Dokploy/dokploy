@@ -20,6 +20,7 @@ import {
 	Row,
 	RowList,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
@@ -1082,12 +1083,14 @@ const CustomRolesContent = () => {
 				customRoles={customRoles?.map((role) => role.role) ?? []}
 			/>
 			{customRoles?.length === 0 ? (
-				<EmptyState
-					icon={ShieldCheck}
-					title="No custom roles yet"
-					description="Create a role to define fine-grained access for your team."
-					action={<HandleCustomRole onSuccess={() => refetch()} />}
-				/>
+				<StackedCard title="Custom roles" className="p-0">
+					<EmptyState
+						icon={ShieldCheck}
+						title="No custom roles yet"
+						description="Create a role to define fine-grained access for your team."
+						action={<HandleCustomRole onSuccess={() => refetch()} />}
+					/>
+				</StackedCard>
 			) : (
 				<>
 					<ListToolbar count={customRoles?.length ?? 0} noun="custom role">

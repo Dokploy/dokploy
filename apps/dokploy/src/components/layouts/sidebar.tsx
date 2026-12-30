@@ -2,11 +2,11 @@ import { Link, useLocation } from "@tanstack/react-router";
 import {
 	BookOpen,
 	Boxes,
+	Building2,
 	ChevronRight,
 	CircleHelp,
 	CreditCard,
 	FolderKanban,
-	Gem,
 	HardDrive,
 	House,
 	type LucideIcon,
@@ -161,7 +161,7 @@ const GROUP_ICONS: Record<SidebarGroup, LucideIcon> = {
 	Security: ShieldCheck,
 	Instance: HardDrive,
 	Billing: CreditCard,
-	Enterprise: Gem,
+	Enterprise: Building2,
 };
 
 interface SettingsGroupsProps {

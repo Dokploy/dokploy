@@ -12,6 +12,7 @@ import {
 	Row,
 	RowList,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 import { HandleDnsProvider } from "./handle-dns-provider";
@@ -36,12 +37,14 @@ export const ShowDnsProviders = () => {
 
 	if (!data?.length) {
 		return (
-			<EmptyState
-				icon={Globe}
-				title="No DNS providers yet"
-				description="Connect Cloudflare, Route53 and others so Dokploy creates domain records for you."
-				action={addButton}
-			/>
+			<StackedCard title="Providers" className="p-0">
+				<EmptyState
+					icon={Globe}
+					title="No DNS providers yet"
+					description="Connect Cloudflare, Route53 and others so Dokploy creates domain records for you."
+					action={addButton}
+				/>
+			</StackedCard>
 		);
 	}
 

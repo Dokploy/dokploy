@@ -9,6 +9,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 import { HandleVaultProvider, providerLabels } from "./handle-vault-provider";
@@ -29,17 +30,19 @@ export const ShowVaultProviders = () => {
 
 	if (!data?.length) {
 		return (
-			<EmptyState
-				icon={Vault}
-				title="No secrets providers yet"
-				description={
-					<>
-						Connect a secrets manager and reference it from env vars with{" "}
-						{syntax}.
-					</>
-				}
-				action={permissions?.vaultProvider.create && <HandleVaultProvider />}
-			/>
+			<StackedCard title="Providers" className="p-0">
+				<EmptyState
+					icon={Vault}
+					title="No secrets providers yet"
+					description={
+						<>
+							Connect a secrets manager and reference it from env vars with{" "}
+							{syntax}.
+						</>
+					}
+					action={permissions?.vaultProvider.create && <HandleVaultProvider />}
+				/>
+			</StackedCard>
 		);
 	}
 

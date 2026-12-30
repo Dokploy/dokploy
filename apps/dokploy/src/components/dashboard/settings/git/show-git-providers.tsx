@@ -24,6 +24,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button, buttonVariants } from "~/components/ui/button";
 import {
 	Dialog,
@@ -157,12 +158,14 @@ export const ShowGitProviders = () => {
 
 	if (!data?.length) {
 		return (
-			<EmptyState
-				icon={GitBranch}
-				title="No Git providers yet"
-				description="Connect GitHub, GitLab, Bitbucket, Gitea or Azure DevOps to deploy from a repository."
-				action={canCreate && <AddGitProvider />}
-			/>
+			<StackedCard title="Providers" className="p-0">
+				<EmptyState
+					icon={GitBranch}
+					title="No Git providers yet"
+					description="Connect GitHub, GitLab, Bitbucket, Gitea or Azure DevOps to deploy from a repository."
+					action={canCreate && <AddGitProvider />}
+				/>
+			</StackedCard>
 		);
 	}
 

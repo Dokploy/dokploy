@@ -17,6 +17,7 @@ import {
 import React from "react";
 import type { DateRange } from "react-day-picker";
 import { EmptyState, ListLoader } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { Calendar } from "~/components/ui/calendar";
 import {
@@ -362,11 +363,13 @@ export function AuditLogList({
 					The audit logs could not be loaded. Reload the page to try again.
 				</p>
 			) : total === 0 && !hasFilters ? (
-				<EmptyState
-					icon={ClipboardList}
-					title="No activity yet"
-					description="Actions by members of this organization will show up here."
-				/>
+				<StackedCard title="Activity" className="p-0">
+					<EmptyState
+						icon={ClipboardList}
+						title="No activity yet"
+						description="Actions by members of this organization will show up here."
+					/>
+				</StackedCard>
 			) : logs.length === 0 ? (
 				<p className="app-sheet px-4 py-10 text-center text-[14px] text-muted-foreground">
 					No entries match these filters.

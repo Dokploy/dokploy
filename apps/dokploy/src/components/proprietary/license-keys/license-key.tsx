@@ -7,6 +7,7 @@ import {
 	ListLoader,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Switch } from "~/components/ui/switch";
@@ -52,34 +53,36 @@ export function LicenseKeySettings() {
 
 	if (!enabled) {
 		return (
-			<EmptyState
-				icon={ShieldCheck}
-				title="Enterprise features are off"
-				description="SSO, audit logs, custom roles, whitelabeling and more. Turn them on, then add your license key."
-				action={
-					<>
-						<Button
-							size="sm"
-							onClick={() => setEnterpriseFeatures(true)}
-							isLoading={isSaving}
-							disabled={isPending || isDeactivating}
-						>
-							<Power />
-							Turn on
-						</Button>
-						<Button asChild variant="ghost" size="sm">
-							<a
-								href="https://dokploy.com/contact"
-								target="_blank"
-								rel="noreferrer"
+			<StackedCard title="Enterprise" className="p-0">
+				<EmptyState
+					icon={ShieldCheck}
+					title="Enterprise features are off"
+					description="SSO, audit logs, custom roles, whitelabeling and more. Turn them on, then add your license key."
+					action={
+						<>
+							<Button
+								size="sm"
+								onClick={() => setEnterpriseFeatures(true)}
+								isLoading={isSaving}
+								disabled={isPending || isDeactivating}
 							>
-								<Mail />
-								Contact us
-							</a>
-						</Button>
-					</>
-				}
-			/>
+								<Power />
+								Turn on
+							</Button>
+							<Button asChild variant="ghost" size="sm">
+								<a
+									href="https://dokploy.com/contact"
+									target="_blank"
+									rel="noreferrer"
+								>
+									<Mail />
+									Contact us
+								</a>
+							</Button>
+						</>
+					}
+				/>
+			</StackedCard>
 		);
 	}
 
