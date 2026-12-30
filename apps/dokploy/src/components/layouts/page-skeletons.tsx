@@ -128,12 +128,12 @@ export const ProjectSkeleton = () => (
 			<div
 				key={i}
 				className={cn(
-					"app-sheet flex h-[116px] w-60 flex-none flex-col gap-4 p-4",
+					"app-sheet flex h-[86px] w-60 flex-none flex-col justify-between p-3.5",
 					i > 2 && "max-md:hidden",
 				)}
 			>
 				<div className="flex items-center gap-3">
-					<Skeleton className="size-9" />
+					<Skeleton className="size-6" />
 					<Skeleton className="h-4 w-28" />
 				</div>
 				<Skeleton className="h-3 w-36" />

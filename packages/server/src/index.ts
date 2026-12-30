@@ -76,6 +76,7 @@ export * from "./services/server-health";
 export * from "./services/server-security";
 export * from "./services/service-connections";
 export * from "./services/service-credentials";
+export * from "./services/service-usage";
 export * from "./services/settings";
 export * from "./services/sign-in-requirement";
 export * from "./services/ssh-key";

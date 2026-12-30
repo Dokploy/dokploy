@@ -8,7 +8,7 @@ import {
 	NODE_WIDTH,
 	type Point,
 	placeServices,
-	SHELF_HEIGHT,
+	VOLUME_HEIGHT,
 } from "../../src/components/dashboard/project/canvas-layout";
 
 const hasOverlap = (points: Point[]) =>
@@ -18,7 +18,7 @@ const hasOverlap = (points: Point[]) =>
 			.some(
 				(b) =>
 					Math.abs(a.x - b.x) < NODE_WIDTH &&
-					Math.abs(a.y - b.y) < NODE_HEIGHT + SHELF_HEIGHT,
+					Math.abs(a.y - b.y) < NODE_HEIGHT + VOLUME_HEIGHT,
 			),
 	);
 
@@ -94,8 +94,8 @@ describe("connection lines", () => {
 		expect(connectionSides(origin, to)).toEqual(sides);
 	});
 
-	it("leaves from under the volumes strip", () => {
-		const height = NODE_HEIGHT + SHELF_HEIGHT;
+	it("leaves from under the volumes row", () => {
+		const height = NODE_HEIGHT + VOLUME_HEIGHT;
 		expect(connectionLine(card(0, 0, height), card(0, 400)).path).toMatch(
 			new RegExp(`^M ${NODE_WIDTH / 2} ${height} C`),
 		);

@@ -409,7 +409,7 @@ const matchesApp = (container: AgentContainerMetrics, appName: string) =>
 	container.service === appName ||
 	(!!container.service && appName.startsWith(`${container.service}.`));
 
-const belongsToService = (
+export const belongsToService = (
 	container: AgentContainerMetrics,
 	serviceAppName: string,
 ) =>

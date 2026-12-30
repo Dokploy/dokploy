@@ -4,13 +4,16 @@ export type Side = "left" | "right" | "top" | "bottom";
 export type Connection = { source: string; target: string };
 
 export const NODE_WIDTH = 240;
-export const NODE_HEIGHT = 116;
-/** The strip with volumes that sticks out under a card. Its room is always kept, so adding one moves nothing. */
-export const SHELF_HEIGHT = 36;
+export const HEADER_HEIGHT = 48;
+export const USAGE_HEIGHT = 36;
+/** The row with volumes at the bottom of a card. Its room is always kept, so adding one moves nothing. */
+export const VOLUME_HEIGHT = 36;
+/** A card without volumes, with its top and bottom border. */
+export const NODE_HEIGHT = HEADER_HEIGHT + USAGE_HEIGHT + 2;
 const COLUMN_GAP = 96;
 const ROW_GAP = 32;
 const STEP_X = NODE_WIDTH + COLUMN_GAP;
-const STEP_Y = NODE_HEIGHT + SHELF_HEIGHT + ROW_GAP;
+const STEP_Y = NODE_HEIGHT + VOLUME_HEIGHT + ROW_GAP;
 
 /** Puts what uses a service to the left of it, and services with no connections in a grid underneath. */
 export const layoutServices = (
@@ -86,7 +89,7 @@ export const layoutServices = (
 
 const overlaps = (a: Point, b: Point) =>
 	Math.abs(a.x - b.x) < NODE_WIDTH &&
-	Math.abs(a.y - b.y) < NODE_HEIGHT + SHELF_HEIGHT;
+	Math.abs(a.y - b.y) < NODE_HEIGHT + VOLUME_HEIGHT;
 
 /** Keeps the cards someone moved where they are, and moves the rest out of their way. */
 export const placeServices = (
@@ -113,7 +116,7 @@ export const placeServices = (
 const MIN_BEND = 48;
 
 export const cardHeight = (hasVolumes: boolean) =>
-	NODE_HEIGHT + (hasVolumes ? SHELF_HEIGHT : 0);
+	NODE_HEIGHT + (hasVolumes ? VOLUME_HEIGHT : 0);
 
 /** The sides of two cards that face each other, so a line never loops around a card. */
 export const connectionSides = (from: Card, to: Card): [Side, Side] => {

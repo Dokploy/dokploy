@@ -18,7 +18,7 @@ import {
 	type Point,
 	type Port,
 	placeServices,
-	SHELF_HEIGHT,
+	VOLUME_HEIGHT,
 } from "./canvas-layout";
 import { CreateServiceDialog } from "./create-service-dialog";
 import { EmptyCanvas } from "./empty-canvas";
@@ -26,6 +26,7 @@ import { preloadServicePanel } from "./service-details";
 import { ServiceNode } from "./service-node";
 import type { CanvasService } from "./services";
 import { type NodeAction, useNodeActions } from "./use-node-actions";
+import { type ServiceUsage, useServiceUsage } from "./use-service-usage";
 
 interface Props {
 	services: CanvasService[];
@@ -74,6 +75,9 @@ const CanvasNode = memo(
 		y,
 		selected,
 		canDeploy,
+		usage,
+		canSeeUsage,
+		loadingUsage,
 		uses,
 		ports,
 		handlers,
@@ -83,6 +87,9 @@ const CanvasNode = memo(
 		y: number;
 		selected: boolean;
 		canDeploy: boolean;
+		usage?: ServiceUsage;
+		canSeeUsage: boolean;
+		loadingUsage: boolean;
 		uses: string[];
 		ports: string;
 		handlers: { current: CanvasNodeHandlers };
@@ -105,6 +112,9 @@ const CanvasNode = memo(
 				service={service}
 				selected={selected}
 				canDeploy={canDeploy}
+				usage={usage}
+				canSeeUsage={canSeeUsage}
+				loadingUsage={loadingUsage}
 				uses={uses}
 				ports={ports}
 				onOpen={(tab) => handlers.current.open(service, tab)}
@@ -126,6 +136,7 @@ export const Canvas = ({
 	const utils = api.useUtils();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { canDeploy, act, dialog } = useNodeActions(environmentId);
+	const { usage, canSeeUsage, loadingUsage } = useServiceUsage(environmentId);
 	const canCreate = !!permissions?.service.create;
 	const [creating, setCreating] = useState(false);
 
@@ -224,7 +235,7 @@ export const Canvas = ({
 		const minY = Math.min(...points.map((p) => p.y));
 		const width = Math.max(...points.map((p) => p.x)) + NODE_WIDTH - minX;
 		const height =
-			Math.max(...points.map((p) => p.y)) + NODE_HEIGHT + SHELF_HEIGHT - minY;
+			Math.max(...points.map((p) => p.y)) + NODE_HEIGHT + VOLUME_HEIGHT - minY;
 		const zoom = clampZoom(
 			Math.min(
 				1,
@@ -617,6 +628,9 @@ export const Canvas = ({
 											y={position.y}
 											selected={service.id === selectedId}
 											canDeploy={canDeploy}
+											usage={usage.get(service.id)}
+											canSeeUsage={canSeeUsage}
+											loadingUsage={loadingUsage}
 											uses={uses.get(service.id) ?? NO_NAMES}
 											ports={ports.get(service.id) ?? ""}
 											handlers={handlers}

@@ -470,26 +470,15 @@ html.light {
 	background: color-mix(in srgb, var(--state) 8%, var(--card));
 	transition:
 		border-color 500ms,
-		background-color 500ms,
-		color 150ms;
+		background-color 500ms;
 
 	&:hover {
 		border-color: color-mix(in srgb, var(--state) 50%, var(--border));
 	}
 
-	&[aria-pressed="true"] {
+	&[data-selected="true"] {
 		border-color: color-mix(in srgb, var(--state) 65%, var(--border));
 		background: color-mix(in srgb, var(--state) 18%, var(--card));
-	}
-
-	/* The volume shelf under a card is a quieter shade of it. */
-	&:not([aria-pressed]) {
-		background: color-mix(in srgb, var(--state) 5%, var(--background));
-	}
-
-	&[aria-pressed="true"] ~ & {
-		border-color: color-mix(in srgb, var(--state) 40%, var(--border));
-		background: color-mix(in srgb, var(--state) 10%, var(--background));
 	}
 
 	/* A light that runs around the border while an action is in progress. */
