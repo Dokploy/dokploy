@@ -58,10 +58,10 @@ export const ServicePanel = ({
 	const visible = sections.filter((s) => !s.hidden);
 	const settings = visible.filter((s) => s.settings);
 	const tabs = [
-		...visible.filter((s) => !s.settings),
 		...(settings.length
-			? [{ id: "settings", label: "Settings", content: null }]
+			? [{ id: "settings", label: "General", content: null }]
 			: []),
+		...visible.filter((s) => !s.settings),
 	];
 	const settingsTarget = settings.find((s) => s.id === tab)?.id;
 	const current = settingsTarget
