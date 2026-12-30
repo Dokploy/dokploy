@@ -1,5 +1,6 @@
 import { ArrowUpDown, Boxes, Loader2, PlusIcon, Search } from "lucide-react";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { EmptyState } from "~/components/shared/list-states";
 import { SectionFrame } from "~/components/shared/section-card";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
@@ -43,6 +44,8 @@ interface Props {
 	environmentId: string;
 	projectName?: string;
 	loading?: boolean;
+	/** The bar above the grid on phones, which has room for the actions. */
+	phoneBar?: HTMLElement | null;
 	onOpen: (serviceId: string, tab?: string) => void;
 }
 
@@ -51,6 +54,7 @@ export const ServicesGrid = ({
 	environmentId,
 	projectName,
 	loading,
+	phoneBar,
 	onOpen,
 }: Props) => {
 	const { canDeploy, canSelect, act, dialog } = useNodeActions(environmentId);
@@ -120,6 +124,24 @@ export const ServicesGrid = ({
 		? visible.filter((s) => selectedIds.includes(s.id))
 		: [];
 
+	const actions = (
+		<div className="ml-auto flex items-center gap-4">
+			{canSelect && visible.length > 0 && (
+				<SelectAll
+					services={visible}
+					selectedCount={selected.length}
+					onChange={setSelectedIds}
+				/>
+			)}
+			{permissions?.service.create && (
+				<Button size="sm" onClick={() => setCreating(true)}>
+					<PlusIcon />
+					Create
+				</Button>
+			)}
+		</div>
+	);
+
 	return (
 		<div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
 			<SectionFrame>
@@ -139,9 +161,11 @@ export const ServicesGrid = ({
 						<Select value={type} onValueChange={setType}>
 							<SelectTrigger
 								aria-label="Service type"
-								className="w-40 data-[size=default]:h-9"
+								className="w-40 max-sm:w-auto max-sm:min-w-[calc(50%-5px)] max-sm:flex-1 data-[size=default]:h-9"
 							>
-								<SelectValue />
+								<span className="truncate">
+									<SelectValue />
+								</span>
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value="all">All types</SelectItem>
@@ -154,8 +178,14 @@ export const ServicesGrid = ({
 						</Select>
 						{(servers.size > 0 || serverId !== "all") && (
 							<Select value={serverId} onValueChange={setServerId}>
-								<SelectTrigger size="sm" aria-label="Server" className="w-44">
-									<SelectValue />
+								<SelectTrigger
+									size="sm"
+									aria-label="Server"
+									className="w-44 max-sm:w-auto max-sm:min-w-[calc(50%-5px)] max-sm:flex-1"
+								>
+									<span className="truncate">
+										<SelectValue />
+									</span>
 								</SelectTrigger>
 								<SelectContent>
 									<SelectItem value="all">All servers</SelectItem>
@@ -180,17 +210,15 @@ export const ServicesGrid = ({
 							<SelectTrigger
 								size="sm"
 								aria-label="Sort services"
-								className="w-48"
+								className="w-48 max-sm:w-auto max-sm:min-w-[calc(50%-5px)] max-sm:flex-1"
 							>
 								<ArrowUpDown className="size-3.5 text-muted-foreground" />
-								<span className="flex-1 text-left">
+								<span className="flex-1 truncate text-left">
 									<SelectValue />
 								</span>
 							</SelectTrigger>
 							<SelectContent>
-								<SelectItem value="lastDeploy-desc">
-									Recently deployed
-								</SelectItem>
+								<SelectItem value="lastDeploy-desc">Recent</SelectItem>
 								<SelectItem value="createdAt-desc">Newest first</SelectItem>
 								<SelectItem value="createdAt-asc">Oldest first</SelectItem>
 								<SelectItem value="name-asc">Name (A-Z)</SelectItem>
@@ -206,29 +234,7 @@ export const ServicesGrid = ({
 								onDone={setSelectedIds}
 							/>
 						)}
-						<div className="ml-auto flex items-center gap-4">
-							{canSelect && visible.length > 0 && (
-								<SelectAll
-									services={visible}
-									selectedCount={selected.length}
-									onChange={setSelectedIds}
-								/>
-							)}
-							{permissions?.service.create && (
-								<>
-									<Button size="sm" onClick={() => setCreating(true)}>
-										<PlusIcon />
-										Create
-									</Button>
-									<CreateServiceDialog
-										environmentId={environmentId}
-										projectName={projectName}
-										open={creating}
-										onOpenChange={setCreating}
-									/>
-								</>
-							)}
-						</div>
+						<div className="contents max-sm:hidden">{actions}</div>
 					</div>
 					{services.length === 0 ? (
 						<EmptyState
@@ -280,6 +286,15 @@ export const ServicesGrid = ({
 					)}
 				</div>
 			</SectionFrame>
+			{phoneBar && createPortal(actions, phoneBar)}
+			{permissions?.service.create && (
+				<CreateServiceDialog
+					environmentId={environmentId}
+					projectName={projectName}
+					open={creating}
+					onOpenChange={setCreating}
+				/>
+			)}
 			{dialog}
 		</div>
 	);

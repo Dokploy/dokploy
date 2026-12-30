@@ -36,6 +36,7 @@ export const ProjectPage = () => {
 	const [view, setView] = useState<View>(() =>
 		localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "canvas",
 	);
+	const [phoneBar, setPhoneBar] = useState<HTMLElement | null>(null);
 	const { data: environments } = api.environment.byProjectId.useQuery({
 		projectId,
 	});
@@ -133,7 +134,10 @@ export const ProjectPage = () => {
 				</div>
 			</HeaderSlot>
 			{/* On a phone they would push the project and environment names out of the header. */}
-			<div className="flex flex-none items-center gap-2 border-b border-border px-4 py-2 sm:hidden">
+			<div
+				ref={setPhoneBar}
+				className="flex flex-none items-center gap-2 border-b border-border px-4 py-2 sm:hidden"
+			>
 				{controls}
 			</div>
 			{environmentId && (
@@ -158,6 +162,7 @@ export const ProjectPage = () => {
 									environmentId={environmentId}
 									projectName={environment?.project.name}
 									loading={!environment}
+									phoneBar={selected ? null : phoneBar}
 									onOpen={openService}
 								/>
 							</div>
