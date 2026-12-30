@@ -5,6 +5,7 @@ import { useWhitelabelingPublic } from "~/utils/hooks/use-whitelabeling";
 import { GithubIcon } from "../icons/data-tools-icons";
 import { Logo } from "../shared/logo";
 import { FlickeringDots } from "./flickering-dots";
+import { HangingTitle } from "./hanging-sign";
 
 interface Props {
 	title: React.ReactNode;
@@ -230,11 +231,9 @@ export const OnboardingLayout = ({
 			<main className="relative flex flex-1 flex-col items-center justify-center px-6 py-10">
 				<div className="auth-card normal-nums flex w-full max-w-sm flex-col gap-6">
 					<Brand stacked className="mx-auto mb-2 md:hidden" />
-					<div className="flex flex-col gap-6 max-md:app-sheet max-md:px-5 max-md:py-6">
-						<div className="flex flex-col gap-1.5 text-center">
-							<h1 className="text-xl font-semibold tracking-[-0.01em]">
-								{title}
-							</h1>
+					<div className="flex flex-col gap-6 max-md:app-sheet max-md:px-5 max-md:pt-7 max-md:pb-6">
+						<div className="flex flex-col gap-3 text-center">
+							<HangingTitle>{title}</HangingTitle>
 							{description && (
 								<p className="text-sm text-balance text-muted-foreground">
 									{description}
@@ -250,7 +249,14 @@ export const OnboardingLayout = ({
 					)}
 				</div>
 			</main>
-			<footer className="relative flex items-center justify-center gap-1 pb-5 text-muted-foreground/70">
+			<footer className="relative mx-auto flex h-14 w-62 flex-none items-center justify-center gap-3 text-muted-foreground/70">
+				<svg
+					aria-hidden
+					viewBox="0 0 248 56"
+					className="absolute inset-0 size-full fill-card stroke-border"
+				>
+					<path d="M0 56 Q14 56 14 42 V14.5 Q14 .5 28 .5 H220 Q234 .5 234 14.5 V42 Q234 56 248 56" />
+				</svg>
 				{SOCIAL_LINKS.map((link) => (
 					<a
 						key={link.label}
@@ -258,7 +264,7 @@ export const OnboardingLayout = ({
 						aria-label={link.label}
 						target="_blank"
 						rel="noreferrer"
-						className="flex size-8 items-center justify-center rounded-md transition-colors hover:bg-foreground/[0.06] hover:text-muted-foreground"
+						className="relative flex h-8 w-14 items-center justify-center rounded-md border border-border transition-colors hover:bg-foreground/[0.06] hover:text-muted-foreground"
 					>
 						{link.icon}
 					</a>

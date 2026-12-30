@@ -73,3 +73,42 @@ export const HangingSign = ({ icon: Icon, children }: Props) => {
 		</motion.div>
 	);
 };
+
+/** A page title on two chains, from the top of the window or of the card around the form on small screens. */
+export const HangingTitle = ({ children }: { children: ReactNode }) => {
+	const reducedMotion = useReducedMotion();
+	const [scope, animate] = useAnimate<HTMLDivElement>();
+
+	const nudge = () => {
+		if (reducedMotion) return;
+		animate(
+			scope.current,
+			{ rotate: [0, 0.7, -0.5, 0.25, 0] },
+			{ duration: 1.8, ease: "easeInOut" },
+		);
+	};
+
+	return (
+		<motion.div
+			initial={reducedMotion ? false : { rotate: -2 }}
+			animate={{ rotate: 0 }}
+			transition={{ type: "spring", stiffness: 40, damping: 3 }}
+			className="mx-auto max-w-full origin-[50%_-28px] md:origin-[50%_-35svh]"
+		>
+			<div
+				ref={scope}
+				onPointerEnter={nudge}
+				className="relative min-w-40 origin-[50%_-28px] rounded-lg border border-border bg-card px-6 py-2 text-center shadow-md md:origin-[50%_-35svh]"
+			>
+				{/* Heights are multiples of the 14px chain link, so a whole link meets the sign. */}
+				<div className="pointer-events-none absolute inset-x-5 bottom-full h-7 text-muted-foreground/60 md:h-[1400px]">
+					<Chain className="left-0" />
+					<Chain className="right-0" />
+				</div>
+				<h1 className="text-xl font-semibold tracking-[-0.01em] text-balance break-words">
+					{children}
+				</h1>
+			</div>
+		</motion.div>
+	);
+};
