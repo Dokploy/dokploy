@@ -566,6 +566,7 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 												/>
 											</FormControl>
 											<Button
+												aria-label="Add watch path"
 												type="button"
 												variant="outline"
 												size="icon"

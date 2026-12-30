@@ -107,6 +107,7 @@ export function AnalyzeLogs({ logs, context }: Props) {
 						<span className="text-sm font-medium">Log Analysis</span>
 					</div>
 					<Button
+						aria-label="Close log analysis"
 						variant="ghost"
 						size="icon"
 						className="h-6 w-6"

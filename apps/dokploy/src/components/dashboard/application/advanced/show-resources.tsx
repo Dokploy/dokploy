@@ -451,6 +451,7 @@ export const ShowResources = ({ id, type }: Props) => {
 														)}
 													/>
 													<Button
+														aria-label="Remove ulimit"
 														type="button"
 														variant="ghost"
 														size="icon"

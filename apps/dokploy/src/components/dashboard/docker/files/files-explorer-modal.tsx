@@ -251,6 +251,7 @@ export const FilesExplorerModal = ({
 						</span>
 					))}
 					<Button
+						aria-label="Refresh files"
 						variant="ghost"
 						size="icon"
 						className="ml-auto size-7"
@@ -324,6 +325,7 @@ export const FilesExplorerModal = ({
 												onClick={() => deleteEntry(entryPath)}
 											>
 												<Button
+													aria-label={`Delete ${entry.name}`}
 													variant="ghost"
 													size="icon"
 													className="size-7 opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 shrink-0"
