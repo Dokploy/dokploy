@@ -19,13 +19,7 @@ import {
 	X,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import {
-	type PointerEvent,
-	type ReactNode,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
 	SETTINGS_GROUPS,
 	SETTINGS_SECTION_META,
@@ -34,7 +28,6 @@ import { AccountMenu } from "~/components/layouts/account-menu";
 import { SlidingPill } from "~/components/shared/sliding-pill";
 import {
 	Popover,
-	PopoverAnchor,
 	PopoverContent,
 	PopoverTrigger,
 } from "~/components/ui/popover";
@@ -169,8 +162,6 @@ interface SettingsGroupsProps {
 	sections: ReturnType<typeof useSettingsSections>;
 	pathname: string;
 	collapsed: boolean;
-	/** Off in the phone menu, which is a dialog that blocks anything floating outside it. */
-	canHover: boolean;
 	onNavigate?: () => void;
 }
 
@@ -193,121 +184,6 @@ const SectionLink = ({ section, current, onClick }: SectionLinkProps) => (
 );
 
 const CLOSE_DELAY_MS = 150;
-/** Keeps menus from flashing while the mouse only passes over the open sidebar. */
-const OPEN_DELAY_MS = 120;
-
-/** The settings group whose pages float next to the sidebar. */
-const useFlyout = (openDelay = 0) => {
-	const [openGroup, setOpenGroup] = useState<SidebarGroup>();
-	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-	const openedByKeyboard = useRef(false);
-
-	useEffect(() => () => clearTimeout(timer.current), []);
-
-	const keep = () => clearTimeout(timer.current);
-	const show = (group: SidebarGroup, byKeyboard = false) => {
-		keep();
-		openedByKeyboard.current = byKeyboard;
-		setOpenGroup(group);
-	};
-	const close = () => {
-		keep();
-		setOpenGroup(undefined);
-	};
-	// Leaves time to cross the gap between the sidebar and the menu.
-	const closeSoon = () => {
-		keep();
-		timer.current = setTimeout(close, CLOSE_DELAY_MS);
-	};
-	const showSoon = (group: SidebarGroup) => {
-		keep();
-		timer.current = setTimeout(() => show(group), openDelay);
-	};
-	const hoverProps = (group: SidebarGroup) => ({
-		onPointerEnter: (event: PointerEvent) => {
-			if (event.pointerType !== "mouse") return;
-			if (openDelay && openGroup !== group) showSoon(group);
-			else show(group);
-		},
-		// On its way to the open menu the mouse crosses other rows, which must not replace it.
-		onPointerMove: (event: PointerEvent) => {
-			if (event.pointerType !== "mouse" || !openDelay) return;
-			if (openGroup && openGroup !== group && event.movementX > 0) {
-				showSoon(group);
-			}
-		},
-		onPointerLeave: (event: PointerEvent) => {
-			if (event.pointerType === "mouse") closeSoon();
-		},
-	});
-
-	return {
-		openGroup,
-		openedByKeyboard,
-		show,
-		close,
-		closeSoon,
-		keep,
-		hoverProps,
-	};
-};
-
-interface GroupFlyoutProps {
-	group: SidebarGroup;
-	items: SettingsGroupsProps["sections"];
-	activeKey?: string;
-	flyout: ReturnType<typeof useFlyout>;
-	/** The trigger or anchor the menu is placed next to. */
-	children: ReactNode;
-}
-
-const GroupFlyout = ({
-	group,
-	items,
-	activeKey,
-	flyout,
-	children,
-}: GroupFlyoutProps) => (
-	<Popover
-		open={flyout.openGroup === group}
-		onOpenChange={(open) => !open && flyout.close()}
-	>
-		{children}
-		<PopoverContent
-			side="right"
-			align="start"
-			sideOffset={8}
-			collisionPadding={8}
-			aria-label={group}
-			// Hovering must not take the focus away from what the user is typing in.
-			onOpenAutoFocus={(event) => {
-				event.preventDefault();
-				if (!flyout.openedByKeyboard.current) return;
-				(event.currentTarget as HTMLElement).querySelector("a")?.focus();
-			}}
-			onCloseAutoFocus={(event) => {
-				if (!flyout.openedByKeyboard.current) event.preventDefault();
-			}}
-			onPointerEnter={flyout.keep}
-			onPointerLeave={(event) =>
-				event.pointerType === "mouse" && flyout.closeSoon()
-			}
-			className="w-48 gap-0.5 p-1.5"
-		>
-			<span className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
-				{group}
-			</span>
-			{items.map((section) => (
-				<SectionLink
-					key={section.key}
-					section={section}
-					current={section.key === activeKey}
-					onClick={flyout.close}
-				/>
-			))}
-		</PopoverContent>
-	</Popover>
-);
 
 const CollapsedSettingsGroups = ({
 	sections,
@@ -316,8 +192,33 @@ const CollapsedSettingsGroups = ({
 	sections: SettingsGroupsProps["sections"];
 	activeKey?: string;
 }) => {
-	const flyout = useFlyout();
+	const [openGroup, setOpenGroup] = useState<SidebarGroup>();
+	const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+		undefined,
+	);
+	const openedByKeyboard = useRef(false);
 	const activeGroup = sections.find((s) => s.key === activeKey)?.group;
+
+	useEffect(() => () => clearTimeout(closeTimer.current), []);
+
+	const show = (group: SidebarGroup, byKeyboard = false) => {
+		clearTimeout(closeTimer.current);
+		openedByKeyboard.current = byKeyboard;
+		setOpenGroup(group);
+	};
+	const close = () => {
+		clearTimeout(closeTimer.current);
+		setOpenGroup(undefined);
+	};
+	// Leaves time to cross the gap between the icon and the menu.
+	const closeSoon = () => {
+		clearTimeout(closeTimer.current);
+		closeTimer.current = setTimeout(close, CLOSE_DELAY_MS);
+	};
+	// Hovering must not take the focus away from what the user is typing in.
+	const keepFocus = (event: Event) => {
+		if (!openedByKeyboard.current) event.preventDefault();
+	};
 
 	return SIDEBAR_GROUPS.map((group) => {
 		const items = sections.filter((section) => section.group === group);
@@ -325,31 +226,64 @@ const CollapsedSettingsGroups = ({
 		const Icon = GROUP_ICONS[group];
 		const active = activeGroup === group;
 		return (
-			<GroupFlyout
+			<Popover
 				key={group}
-				group={group}
-				items={items}
-				activeKey={activeKey}
-				flyout={flyout}
+				open={openGroup === group}
+				onOpenChange={(open) => !open && close()}
 			>
 				<PopoverTrigger
 					aria-label={group}
 					data-pill={active}
-					{...flyout.hoverProps(group)}
+					onPointerEnter={(event) =>
+						event.pointerType === "mouse" && show(group)
+					}
+					onPointerLeave={(event) =>
+						event.pointerType === "mouse" && closeSoon()
+					}
 					onClick={(event) => {
 						// The default would close the menu that hovering just opened.
 						event.preventDefault();
-						flyout.show(group, event.detail === 0);
+						show(group, event.detail === 0);
 					}}
 					className={cn(
 						itemClass(active, true),
 						"h-10 text-sm",
-						flyout.openGroup === group && !active && "bg-sidebar-accent",
+						openGroup === group && !active && "bg-sidebar-accent",
 					)}
 				>
 					<Icon className="size-4 flex-none text-sidebar-foreground" />
 				</PopoverTrigger>
-			</GroupFlyout>
+				<PopoverContent
+					side="right"
+					align="start"
+					sideOffset={8}
+					collisionPadding={8}
+					aria-label={group}
+					onOpenAutoFocus={(event) => {
+						event.preventDefault();
+						if (!openedByKeyboard.current) return;
+						(event.currentTarget as HTMLElement).querySelector("a")?.focus();
+					}}
+					onCloseAutoFocus={keepFocus}
+					onPointerEnter={() => clearTimeout(closeTimer.current)}
+					onPointerLeave={(event) =>
+						event.pointerType === "mouse" && closeSoon()
+					}
+					className="w-48 gap-0.5 p-1.5"
+				>
+					<span className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
+						{group}
+					</span>
+					{items.map((section) => (
+						<SectionLink
+							key={section.key}
+							section={section}
+							current={section.key === activeKey}
+							onClick={close}
+						/>
+					))}
+				</PopoverContent>
+			</Popover>
 		);
 	});
 };
@@ -358,7 +292,6 @@ const SettingsGroups = ({
 	sections,
 	pathname,
 	collapsed,
-	canHover,
 	onNavigate,
 }: SettingsGroupsProps) => {
 	const activeKey = pathname.startsWith("/settings/")
@@ -372,7 +305,6 @@ const SettingsGroups = ({
 	}, [activeGroup]);
 
 	const reducedMotion = useReducedMotion();
-	const flyout = useFlyout(OPEN_DELAY_MS);
 
 	if (collapsed) {
 		return (
@@ -388,44 +320,28 @@ const SettingsGroups = ({
 		const active = activeGroup === group;
 		return (
 			<div key={group} className="flex flex-none flex-col">
-				<GroupFlyout
-					group={group}
-					items={items}
-					activeKey={activeKey}
-					flyout={flyout}
+				<button
+					type="button"
+					aria-label={group}
+					aria-expanded={open}
+					data-pill={active && !open}
+					onClick={() => setOpenGroup(open ? undefined : group)}
+					className={cn(
+						itemClass(active && !open, false),
+						"h-10 gap-2 px-2 text-left text-sm",
+						active && "text-sidebar-accent-foreground",
+					)}
 				>
-					<PopoverAnchor asChild>
-						<button
-							type="button"
-							aria-label={group}
-							aria-expanded={open}
-							data-pill={active && !open}
-							{...(canHover && !open && flyout.hoverProps(group))}
-							onClick={() => {
-								flyout.close();
-								setOpenGroup(open ? undefined : group);
-							}}
-							className={cn(
-								itemClass(active && !open, false),
-								"h-10 gap-2 px-2 text-left text-sm",
-								active && "text-sidebar-accent-foreground",
-								flyout.openGroup === group &&
-									!active &&
-									"bg-sidebar-accent text-sidebar-accent-foreground",
-							)}
-						>
-							<Icon className="size-4 flex-none text-sidebar-foreground" />
-							<span className="flex-1 truncate">{group}</span>
-							<ChevronRight
-								aria-hidden
-								className={cn(
-									"size-3.5 flex-none transition-transform",
-									open && "rotate-90",
-								)}
-							/>
-						</button>
-					</PopoverAnchor>
-				</GroupFlyout>
+					<Icon className="size-4 flex-none text-sidebar-foreground" />
+					<span className="flex-1 truncate">{group}</span>
+					<ChevronRight
+						aria-hidden
+						className={cn(
+							"size-3.5 flex-none transition-transform",
+							open && "rotate-90",
+						)}
+					/>
+				</button>
 				<AnimatePresence initial={false}>
 					{open && (
 						<motion.div
@@ -576,7 +492,6 @@ export const SidebarContent = ({
 					sections={settingsSections}
 					pathname={pathname}
 					collapsed={collapsed}
-					canHover={!!onToggle}
 					onNavigate={onNavigate}
 				/>
 			</nav>
