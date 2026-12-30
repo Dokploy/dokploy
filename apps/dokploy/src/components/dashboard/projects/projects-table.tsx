@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { ProjectActions, useProjectContextMenu } from "./project-actions";
 import type { ProjectRow } from "./project-services";
-import { STATUS_LABEL, StatusDot } from "./status-dot";
 
 interface Props {
 	rows: ProjectRow[];
@@ -19,7 +18,6 @@ export const ProjectsTable = ({ rows }: Props) => (
 					<th className={TH}>Project</th>
 					<th className={`${TH} max-md:hidden`}>Services</th>
 					<th className={`${TH} max-lg:hidden`}>Environments</th>
-					<th className={TH}>Status</th>
 					<th className={`${TH} text-right max-lg:hidden`}>Created</th>
 					<th className={TH}>
 						<span className="sr-only">Actions</span>
@@ -35,7 +33,7 @@ export const ProjectsTable = ({ rows }: Props) => (
 	</div>
 );
 
-const ProjectTableRow = ({ project, services, health }: ProjectRow) => {
+const ProjectTableRow = ({ project, services }: ProjectRow) => {
 	const { onContextMenu, contextMenu } = useProjectContextMenu();
 
 	return (
@@ -64,12 +62,6 @@ const ProjectTableRow = ({ project, services, health }: ProjectRow) => {
 				className={`${TD} font-sans text-xs text-muted-foreground max-lg:hidden`}
 			>
 				{project.environments.map((env) => env.name).join(", ")}
-			</td>
-			<td className={TD}>
-				<span className="inline-flex items-center gap-1.5 text-[13px]">
-					<StatusDot status={health} className="size-2" />
-					{STATUS_LABEL[health]}
-				</span>
 			</td>
 			<td
 				className={`${TD} text-right font-sans text-xs text-muted-foreground max-lg:hidden`}
