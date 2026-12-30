@@ -95,8 +95,8 @@ const PanelContent = ({ service }: { service: CanvasService }) => {
 const isDrawerStacked = () => "drawerStacked" in document.body.dataset;
 
 const RATIO_KEY = "service-panel-ratio";
-// The canvas keeps between 30% and 60% of the space.
-const MIN_RATIO = 0.4;
+// The canvas keeps between 30% and 55% of the space.
+const MIN_RATIO = 0.45;
 const MAX_RATIO = 0.7;
 
 const ServiceDrawer = ({ service }: { service: CanvasService }) => {
@@ -161,7 +161,7 @@ const ServiceDrawer = ({ service }: { service: CanvasService }) => {
 					: undefined
 			}
 			className={cn(
-				"absolute top-3 right-0 bottom-0 z-20 w-[clamp(max(40%,min(480px,70%)),var(--panel-w,60%),70%)] max-lg:top-0 max-lg:w-full",
+				"absolute top-3 right-0 bottom-0 z-20 w-[clamp(max(45%,min(480px,70%)),var(--panel-w,60%),70%)] max-lg:top-0 max-lg:w-full",
 				!isPresent && "pointer-events-none",
 			)}
 		>

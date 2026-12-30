@@ -33,9 +33,11 @@ export const getServiceState = (status?: string | null) =>
 export const ServiceStatus = ({
 	status,
 	className,
+	labelClassName,
 }: {
 	status?: string | null;
 	className?: string;
+	labelClassName?: string;
 }) => {
 	const { label, color, dot } = getServiceState(status);
 	return (
@@ -44,7 +46,7 @@ export const ServiceStatus = ({
 				aria-hidden
 				className={cn("size-[7px] rounded-full bg-(--state)", color, dot)}
 			/>
-			{label}
+			<span className={labelClassName}>{label}</span>
 		</span>
 	);
 };

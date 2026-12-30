@@ -1,5 +1,5 @@
 import { MoreHorizontal, SquareTerminal } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { DockerTerminalModal } from "~/components/dashboard/settings/web-server/docker-terminal-modal";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -27,6 +27,17 @@ import { DatabaseDeploy, isDatabaseType } from "./database-deploy";
 import { DeleteServiceDialog } from "./delete-service";
 import { RelocateServiceDialog } from "./relocate-service";
 import { type CanvasService, describeResult } from "./services";
+
+/** Buttons that move into the "More actions" menu when the header is narrow. */
+export const HEADER_TOOLS = "contents @max-2xl/header:hidden";
+
+// Every tool owns its dialog and trigger, so the menu presses the hidden button instead of opening the dialog itself.
+const findHiddenTools = (trigger: HTMLElement | null) =>
+	[
+		...(trigger
+			?.closest("[data-service-header]")
+			?.querySelectorAll<HTMLButtonElement>("button[aria-label]") ?? []),
+	].filter((button) => button.offsetParent === null);
 
 interface Props {
 	service: CanvasService;
@@ -101,6 +112,8 @@ export const ServiceActions = ({
 		action: () => Promise<unknown> | undefined;
 	} | null>(null);
 
+	const moreRef = useRef<HTMLButtonElement>(null);
+	const [hiddenTools, setHiddenTools] = useState<HTMLButtonElement[]>([]);
 	const [deleting, setDeleting] = useState(false);
 	const [relocating, setRelocating] = useState<"move" | "duplicate">();
 	const canDeploy = !!permissions?.deployment.create;
@@ -115,25 +128,33 @@ export const ServiceActions = ({
 	return (
 		<>
 			{canDeploy && appName && (
-				<DockerTerminalModal
-					appName={appName}
-					serverId={serverId ?? ""}
-					serviceId={service.id}
-					appType={service.type === "compose" ? composeType : undefined}
-				>
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						className="size-8 text-muted-foreground"
-						aria-label="Open terminal"
+				<div className={HEADER_TOOLS}>
+					<DockerTerminalModal
+						appName={appName}
+						serverId={serverId ?? ""}
+						serviceId={service.id}
+						appType={service.type === "compose" ? composeType : undefined}
 					>
-						<SquareTerminal className="size-4" />
-					</Button>
-				</DockerTerminalModal>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="size-8 text-muted-foreground"
+							aria-label="Open terminal"
+						>
+							<SquareTerminal className="size-4" />
+						</Button>
+					</DockerTerminalModal>
+				</div>
 			)}
-			<DropdownMenu>
+			<DropdownMenu
+				onOpenChange={(open) =>
+					open && setHiddenTools(findHiddenTools(moreRef.current))
+				}
+			>
 				<DropdownMenuTrigger asChild>
 					<Button
+						ref={moreRef}
+						data-more-actions
 						variant="ghost"
 						size="icon-sm"
 						className="size-8 text-muted-foreground"
@@ -142,7 +163,19 @@ export const ServiceActions = ({
 						<MoreHorizontal className="size-4" />
 					</Button>
 				</DropdownMenuTrigger>
-				<DropdownMenuContent align="end" className="w-44">
+				<DropdownMenuContent
+					align="end"
+					className="w-auto min-w-44 whitespace-nowrap"
+				>
+					{hiddenTools.map((button) => (
+						<DropdownMenuItem
+							key={button.ariaLabel}
+							onSelect={() => button.click()}
+						>
+							{button.ariaLabel}
+						</DropdownMenuItem>
+					))}
+					{hiddenTools.length > 0 && <DropdownMenuSeparator />}
 					{canDeploy && redeploy && (
 						<DropdownMenuItem
 							onSelect={() =>

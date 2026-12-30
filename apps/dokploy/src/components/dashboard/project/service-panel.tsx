@@ -11,7 +11,7 @@ import { Button } from "~/components/ui/button";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { useSlideIn } from "~/lib/motion";
 import { cn } from "~/lib/utils";
-import { ServiceActions } from "./service-actions";
+import { HEADER_TOOLS, ServiceActions } from "./service-actions";
 import { ServiceBadge } from "./service-badge";
 import { useServiceLayout } from "./service-layout";
 import { ServiceStatus } from "./service-status";
@@ -88,8 +88,11 @@ export const ServicePanel = ({
 
 	return (
 		<div className="flex min-h-0 flex-1 animate-in flex-col fade-in-0 duration-200 motion-reduce:animate-none">
-			<div className="flex flex-col gap-3 px-[22px] pt-5">
-				<div className="flex flex-wrap items-center gap-3">
+			<div className="@container/header flex flex-col gap-3 px-[22px] pt-5">
+				<div
+					data-service-header
+					className="group/header flex items-center gap-3"
+				>
 					{isPage && (
 						<Button
 							variant="ghost"
@@ -102,14 +105,18 @@ export const ServicePanel = ({
 						</Button>
 					)}
 					<ServiceBadge service={service} className="size-9" />
-					<div className="flex min-w-0 flex-1 basis-40 flex-col">
+					<div className="flex min-w-0 flex-1 flex-col">
 						<span className="flex items-center gap-2">
-							<span className="truncate text-base font-semibold tracking-[-0.01em]">
+							<span
+								title={service.name}
+								className="truncate text-base font-semibold tracking-[-0.01em]"
+							>
 								{service.name}
 							</span>
 							<ServiceStatus
 								status={service.status}
-								className="text-xs text-muted-foreground"
+								className="flex-none text-xs text-muted-foreground"
+								labelClassName="@max-md/header:sr-only"
 							/>
 						</span>
 						<span className="truncate text-xs text-muted-foreground">
@@ -124,26 +131,29 @@ export const ServicePanel = ({
 						</span>
 					</div>
 					<div className="flex shrink-0 items-center gap-1">
-						{menu}
+						<div className={HEADER_TOOLS}>{menu}</div>
 						<ServiceActions
 							service={service}
 							appName={appName}
 							serverId={serverId}
 							composeType={composeType}
 						/>
-						<span aria-hidden className="mx-1 h-5 w-px bg-border" />
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							className="size-8 text-muted-foreground"
-							aria-label="Copy link to this service"
-							onClick={() => {
-								copy(window.location.href);
-								toast.success("Link copied");
-							}}
-						>
-							<Link2 className="size-3.5" />
-						</Button>
+						{/* Without the "More actions" menu there is nowhere to move this to. */}
+						<div className="contents @max-2xl/header:group-has-[[data-more-actions]]/header:hidden">
+							<span aria-hidden className="mx-1 h-5 w-px bg-border" />
+							<Button
+								variant="ghost"
+								size="icon-sm"
+								className="size-8 text-muted-foreground"
+								aria-label="Copy link"
+								onClick={() => {
+									copy(window.location.href);
+									toast.success("Link copied");
+								}}
+							>
+								<Link2 className="size-3.5" />
+							</Button>
+						</div>
 						{!isPage && (
 							<Button
 								variant="ghost"
