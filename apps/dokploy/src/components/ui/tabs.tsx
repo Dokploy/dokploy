@@ -85,10 +85,7 @@ function TabsContent({
 	return (
 		<TabsPrimitive.Content
 			data-slot="tabs-content"
-			className={cn(
-				"mt-2 flex-1 text-sm outline-none motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-250",
-				className,
-			)}
+			className={cn("mt-2 flex-1 text-sm outline-none", className)}
 			{...props}
 		/>
 	);

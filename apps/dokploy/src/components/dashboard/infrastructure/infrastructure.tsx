@@ -14,7 +14,7 @@ import {
 	PlusIcon,
 	ServerIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
 	closeTopStackedPanel,
 	StackedPanelHost,
@@ -25,7 +25,7 @@ import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { useSoloCard } from "~/hooks/use-solo-card";
-import { useRenderedPathname, useSlideIn } from "~/lib/motion";
+import { useRenderedPathname } from "~/lib/motion";
 import { api } from "~/utils/api";
 import {
 	INFRA_SECTIONS,
@@ -113,7 +113,7 @@ export const InfrastructurePage = () => {
 			</div>
 			<section
 				aria-label="Servers"
-				className="app-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4"
+				className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4"
 			>
 				{!isCloud && <ServerCard />}
 				{servers.map((server) => (
@@ -138,11 +138,6 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 		if (isMissing) navigate({ to: "/infrastructure", replace: true });
 	}, [isMissing, navigate]);
 	const shown = sectionOf(useRenderedPathname());
-	const slideRef = useRef<HTMLDivElement>(null);
-	useSlideIn(slideRef, {
-		id: shown,
-		index: shown ? sections.indexOf(shown) : 0,
-	});
 
 	return (
 		<Dialog
@@ -190,7 +185,6 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 					)}
 				</div>
 				<div
-					ref={slideRef}
 					key={`${serverParam}-${shown}`}
 					className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 sm:px-6"
 				>

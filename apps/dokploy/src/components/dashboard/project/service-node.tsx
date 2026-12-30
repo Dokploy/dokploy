@@ -1,6 +1,4 @@
-import { motion } from "motion/react";
 import { ContextMenu, ContextMenuTrigger } from "~/components/ui/context-menu";
-import { EASE_OUT } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import { NODE_WIDTH, type Side } from "./canvas-layout";
 import {
@@ -28,13 +26,7 @@ export const ServiceNode = ({
 }: Props) => (
 	<ContextMenu>
 		<ContextMenuTrigger asChild>
-			<motion.div
-				initial={{ opacity: 0, scale: 0.94 }}
-				animate={{ opacity: 1, scale: 1 }}
-				transition={{ duration: 0.4, ease: EASE_OUT }}
-				style={{ width: NODE_WIDTH }}
-				className="relative"
-			>
+			<div style={{ width: NODE_WIDTH }} className="relative">
 				<ServiceCardBody
 					{...card}
 					note={uses.length > 0 ? `, uses ${uses.join(", ")}` : undefined}
@@ -45,7 +37,7 @@ export const ServiceNode = ({
 					.map((port) => (
 						<Handle key={port} port={port} />
 					))}
-			</motion.div>
+			</div>
 		</ContextMenuTrigger>
 		<ServiceContextMenu
 			name={card.service.name}

@@ -526,34 +526,6 @@ html.light {
 	}
 }
 
-/* Cards of a grid come up one after another when they first appear. */
-@utility app-stagger {
-	@media (prefers-reduced-motion: no-preference) {
-		> * {
-			animation: app-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-		}
-
-		> :nth-child(2) {
-			animation-delay: 45ms;
-		}
-
-		> :nth-child(3) {
-			animation-delay: 90ms;
-		}
-
-		> :nth-child(n + 4) {
-			animation-delay: 135ms;
-		}
-	}
-}
-
-@keyframes app-rise {
-	from {
-		opacity: 0;
-		transform: translateY(12px);
-	}
-}
-
 /* app-sheet is a card. app-stack around it adds a heading, and then draws the border for both. */
 @utility app-stack {
 	border: 1px solid var(--border);

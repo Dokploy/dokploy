@@ -1,8 +1,6 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useRef } from "react";
 import { SlidingPill } from "~/components/shared/sliding-pill";
 import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
-import { useSlideIn } from "~/lib/motion";
 import { api } from "~/utils/api";
 import { BackupsList } from "./backups-list";
 import { DeploymentsList } from "./deployments-list";
@@ -58,11 +56,6 @@ export const ServicesPage = () => {
 		},
 	].filter((tab) => tab.allowed);
 	const active = tabs.find((tab) => tab.view === search.view) ?? tabs[0];
-	const contentRef = useRef<HTMLDivElement>(null);
-	useSlideIn(contentRef, {
-		id: active?.label,
-		index: active ? tabs.indexOf(active) : 0,
-	});
 
 	return (
 		<div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-4 pt-6 pb-20 sm:px-6">
@@ -100,7 +93,7 @@ export const ServicesPage = () => {
 				</div>
 			)}
 			{active && (
-				<div ref={contentRef} className="flex min-w-0 flex-col gap-5">
+				<div className="flex min-w-0 flex-col gap-5">
 					<active.List
 						search={search}
 						onSearchChange={(changes) =>

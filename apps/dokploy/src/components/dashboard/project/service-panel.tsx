@@ -9,7 +9,6 @@ import { SlidingPill } from "~/components/shared/sliding-pill";
 import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
 import { Button } from "~/components/ui/button";
 import { useSoloCard } from "~/hooks/use-solo-card";
-import { useSlideIn } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import { HEADER_TOOLS, ServiceActions } from "./service-actions";
 import { ServiceBadge } from "./service-badge";
@@ -69,12 +68,6 @@ export const ServicePanel = ({
 		? "settings"
 		: (tabs.find((s) => s.id === tab) ?? tabs[0])?.id;
 
-	const contentRef = useRef<HTMLDivElement>(null);
-	useSlideIn(contentRef, {
-		id: current,
-		index: tabs.findIndex((s) => s.id === current),
-	});
-
 	const setTab = (id?: string) =>
 		navigate({
 			search: (prev) => ({
@@ -87,7 +80,7 @@ export const ServicePanel = ({
 		});
 
 	return (
-		<div className="flex min-h-0 flex-1 animate-in flex-col fade-in-0 duration-200 motion-reduce:animate-none">
+		<div className="flex min-h-0 flex-1 flex-col">
 			<div className="@container/header flex flex-col gap-3 px-[22px] pt-5">
 				<div
 					data-service-header
@@ -172,7 +165,7 @@ export const ServicePanel = ({
 					))}
 				</div>
 			</div>
-			<div ref={contentRef} className="flex min-h-0 flex-1 flex-col">
+			<div className="flex min-h-0 flex-1 flex-col">
 				{current === "settings" ? (
 					<SettingsPage
 						key="settings"

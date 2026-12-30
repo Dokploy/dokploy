@@ -1,5 +1,5 @@
 import { PlusIcon } from "lucide-react";
-import { animate, MotionConfig } from "motion/react";
+import { animate } from "motion/react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ProjectSkeleton } from "~/components/layouts/page-skeletons";
@@ -571,120 +571,114 @@ export const Canvas = ({
 	};
 
 	return (
-		<MotionConfig reducedMotion="user">
-			<div className="relative min-w-0 flex-1 overflow-hidden bg-background">
-				{loading || (findingConnections && services.length > 0) ? (
-					<div className="absolute inset-0 flex">
-						<ProjectSkeleton />
-					</div>
-				) : services.length === 0 ? (
-					<EmptyCanvas
-						environmentId={environmentId}
-						environmentName={environmentName}
-						projectName={projectName}
-						onContextMenu={openCreate}
-					/>
-				) : (
-					<>
-						<div
-							ref={viewportRef}
-							role="application"
-							aria-label="Services canvas"
-							// biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys pan the canvas, so it has to take focus
-							tabIndex={0}
-							className="absolute inset-0 cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset bg-[radial-gradient(color-mix(in_srgb,var(--foreground)_12%,transparent)_1px,transparent_1px)] select-none active:cursor-grabbing"
-							style={{
-								backgroundSize: `${22 * view.zoom}px ${22 * view.zoom}px`,
-								backgroundPosition: `${view.x}px ${view.y}px`,
-								transition: panning
-									? "background-position 300ms ease, background-size 300ms ease"
-									: undefined,
-							}}
-							onPointerDown={(e) =>
-								e.target === e.currentTarget && startDrag(e)
-							}
-							onContextMenu={(e) =>
-								e.target === e.currentTarget && openCreate(e)
-							}
-							onKeyDown={onCanvasKeyDown}
-						>
-							<div
-								className="pointer-events-none absolute top-0 left-0 origin-top-left"
-								style={{
-									transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
-									transition: panning ? "transform 300ms ease" : undefined,
-								}}
-							>
-								<CanvasConnections
-									lines={lines}
-									services={services}
-									activeId={hoveredId ?? selectedId}
-								/>
-								{services.map((service) => {
-									const position = positions[service.id];
-									if (!position) return null;
-									return (
-										<CanvasNode
-											key={service.id}
-											service={service}
-											x={position.x}
-											y={position.y}
-											selected={service.id === selectedId}
-											canDeploy={canDeploy}
-											usage={usage.get(service.id)}
-											canSeeUsage={canSeeUsage}
-											loadingUsage={loadingUsage}
-											uses={uses.get(service.id) ?? NO_NAMES}
-											ports={ports.get(service.id) ?? ""}
-											handlers={handlers}
-										/>
-									);
-								})}
-							</div>
-						</div>
-						{!selectedId && (
-							<span className="app-label pointer-events-none absolute right-6 bottom-5 max-sm:hidden">
-								Drag to move · ⌘ scroll to zoom · right-click for actions
-							</span>
-						)}
-						{canCreate && (
-							<Button
-								className="absolute top-5 right-6 h-9 gap-2 px-4 font-semibold"
-								onClick={() => setCreating(true)}
-							>
-								<PlusIcon className="size-4" />
-								Create
-							</Button>
-						)}
-					</>
-				)}
-				<div className="absolute bottom-5 left-6 flex flex-col gap-2">
-					{ready && (
-						<CanvasControls
-							zoom={view.zoom}
-							locked={locked}
-							onZoomIn={() => zoomBy(1.2)}
-							onZoomOut={() => zoomBy(1 / 1.2)}
-							onFit={() => {
-								glide();
-								fitView();
-							}}
-							onTidy={tidyUp}
-							onToggleLock={toggleLock}
-						/>
-					)}
+		<div className="relative min-w-0 flex-1 overflow-hidden bg-background">
+			{loading || (findingConnections && services.length > 0) ? (
+				<div className="absolute inset-0 flex">
+					<ProjectSkeleton />
 				</div>
-				{canCreate && (
-					<CreateServiceDialog
-						key={environmentId}
-						environmentId={environmentId}
-						projectName={projectName}
-						open={creating}
-						onOpenChange={setCreating}
+			) : services.length === 0 ? (
+				<EmptyCanvas
+					environmentId={environmentId}
+					environmentName={environmentName}
+					projectName={projectName}
+					onContextMenu={openCreate}
+				/>
+			) : (
+				<>
+					<div
+						ref={viewportRef}
+						role="application"
+						aria-label="Services canvas"
+						// biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys pan the canvas, so it has to take focus
+						tabIndex={0}
+						className="absolute inset-0 cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset bg-[radial-gradient(color-mix(in_srgb,var(--foreground)_12%,transparent)_1px,transparent_1px)] select-none active:cursor-grabbing"
+						style={{
+							backgroundSize: `${22 * view.zoom}px ${22 * view.zoom}px`,
+							backgroundPosition: `${view.x}px ${view.y}px`,
+							transition: panning
+								? "background-position 300ms ease, background-size 300ms ease"
+								: undefined,
+						}}
+						onPointerDown={(e) => e.target === e.currentTarget && startDrag(e)}
+						onContextMenu={(e) => e.target === e.currentTarget && openCreate(e)}
+						onKeyDown={onCanvasKeyDown}
+					>
+						<div
+							className="pointer-events-none absolute top-0 left-0 origin-top-left"
+							style={{
+								transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
+								transition: panning ? "transform 300ms ease" : undefined,
+							}}
+						>
+							<CanvasConnections
+								lines={lines}
+								services={services}
+								activeId={hoveredId ?? selectedId}
+							/>
+							{services.map((service) => {
+								const position = positions[service.id];
+								if (!position) return null;
+								return (
+									<CanvasNode
+										key={service.id}
+										service={service}
+										x={position.x}
+										y={position.y}
+										selected={service.id === selectedId}
+										canDeploy={canDeploy}
+										usage={usage.get(service.id)}
+										canSeeUsage={canSeeUsage}
+										loadingUsage={loadingUsage}
+										uses={uses.get(service.id) ?? NO_NAMES}
+										ports={ports.get(service.id) ?? ""}
+										handlers={handlers}
+									/>
+								);
+							})}
+						</div>
+					</div>
+					{!selectedId && (
+						<span className="app-label pointer-events-none absolute right-6 bottom-5 max-sm:hidden">
+							Drag to move · ⌘ scroll to zoom · right-click for actions
+						</span>
+					)}
+					{canCreate && (
+						<Button
+							className="absolute top-5 right-6 h-9 gap-2 px-4 font-semibold"
+							onClick={() => setCreating(true)}
+						>
+							<PlusIcon className="size-4" />
+							Create
+						</Button>
+					)}
+				</>
+			)}
+			<div className="absolute bottom-5 left-6 flex flex-col gap-2">
+				{ready && (
+					<CanvasControls
+						zoom={view.zoom}
+						locked={locked}
+						onZoomIn={() => zoomBy(1.2)}
+						onZoomOut={() => zoomBy(1 / 1.2)}
+						onFit={() => {
+							glide();
+							fitView();
+						}}
+						onTidy={tidyUp}
+						onToggleLock={toggleLock}
 					/>
 				)}
-				{dialog}
 			</div>
-		</MotionConfig>
+			{canCreate && (
+				<CreateServiceDialog
+					key={environmentId}
+					environmentId={environmentId}
+					projectName={projectName}
+					open={creating}
+					onOpenChange={setCreating}
+				/>
+			)}
+			{dialog}
+		</div>
 	);
 };

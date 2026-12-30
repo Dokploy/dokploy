@@ -10,7 +10,7 @@ import {
 	Trash2,
 	UserMinus,
 } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { AddInvitation } from "~/components/dashboard/settings/users/add-invitation";
 import { AddUserPermissions } from "~/components/dashboard/settings/users/add-permissions";
@@ -35,7 +35,6 @@ import {
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { authClient } from "~/lib/auth-client";
-import { useSlideIn } from "~/lib/motion";
 import { withSensitiveVerification } from "~/lib/sensitive-action";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -82,12 +81,6 @@ export function UsersSection() {
 	];
 	const visible = tabs.filter((t) => t.visible);
 	const active = visible.find((t) => t.id === tab)?.id ?? "members";
-	const contentRef = useRef<HTMLDivElement>(null);
-	useSlideIn(contentRef, {
-		id: visible.length ? active : undefined,
-		index: visible.findIndex((t) => t.id === active),
-		handoverKey: "members-content",
-	});
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -117,7 +110,7 @@ export function UsersSection() {
 					))}
 				</nav>
 			)}
-			<div key={active} ref={contentRef}>
+			<div key={active}>
 				{active === "members" && <MembersTable />}
 				{active === "invitations" && <InvitationsTable />}
 				{active === "access" && <ShowProjectAssignments />}

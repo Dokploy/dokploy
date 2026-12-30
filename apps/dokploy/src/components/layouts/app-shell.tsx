@@ -1,13 +1,6 @@
-import {
-	type CSSProperties,
-	type ReactNode,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { Header } from "~/components/layouts/header";
 import { SidebarContent } from "~/components/layouts/sidebar";
-import { usePageSlide } from "~/components/layouts/use-page-slide";
 import { Sheet, SheetContent, SheetTitle } from "~/components/ui/sheet";
 
 const STORAGE_KEY = "sidebar-collapsed";
@@ -22,9 +15,6 @@ export const AppShell = ({ banner, children }: Props) => {
 		() => localStorage.getItem(STORAGE_KEY) === "true",
 	);
 	const [menuOpen, setMenuOpen] = useState(false);
-
-	const mainRef = useRef<HTMLElement>(null);
-	usePageSlide(mainRef);
 
 	const toggle = () => {
 		localStorage.setItem(STORAGE_KEY, String(!collapsed));
@@ -70,7 +60,6 @@ export const AppShell = ({ banner, children }: Props) => {
 						{banner}
 					</div>
 					<main
-						ref={mainRef}
 						data-scroll-restoration-id="app-main"
 						className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:rounded-tl-xl"
 					>

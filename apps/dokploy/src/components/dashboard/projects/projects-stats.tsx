@@ -75,7 +75,7 @@ export const ProjectsStats = ({ rows }: Props) => {
 
 	return (
 		<div className="@container">
-			<div className="app-stagger grid grid-cols-2 gap-4 @min-[848px]:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+			<div className="grid grid-cols-2 gap-4 @min-[848px]:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
 				<StatCard
 					label="Services"
 					icon={Boxes}
