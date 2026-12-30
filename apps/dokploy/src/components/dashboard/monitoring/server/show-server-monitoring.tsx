@@ -315,9 +315,7 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 							<span
 								className={cn(
 									"size-2 rounded-full",
-									isUp
-										? "bg-green-600 dark:bg-green-500"
-										: "animate-pulse bg-destructive",
+									isUp ? "bg-green-600 dark:bg-green-500" : "bg-destructive",
 								)}
 							/>
 							<span className={cn(!isUp && "font-medium text-destructive")}>
