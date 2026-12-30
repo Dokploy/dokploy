@@ -73,7 +73,7 @@ export const findOrganizationProjectTree = (organizationId: string) =>
 	db.query.projects.findMany({
 		where: eq(projects.organizationId, organizationId),
 		orderBy: desc(projects.createdAt),
-		columns: { projectId: true, name: true, assignedTo: true },
+		columns: { projectId: true, name: true, icon: true, assignedTo: true },
 		with: {
 			environments: {
 				columns: {
@@ -87,6 +87,7 @@ export const findOrganizationProjectTree = (organizationId: string) =>
 						columns: {
 							...projectTreeServiceColumns,
 							applicationId: true,
+							icon: true,
 							applicationStatus: true,
 						},
 					},
@@ -129,6 +130,7 @@ export const findOrganizationProjectTree = (organizationId: string) =>
 						columns: {
 							...projectTreeServiceColumns,
 							composeId: true,
+							icon: true,
 							composeStatus: true,
 						},
 					},

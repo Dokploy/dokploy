@@ -55,6 +55,7 @@ export type Services = {
 	createdAt: string;
 	status?: "idle" | "running" | "done" | "error";
 	assignedTo?: string | null;
+	icon?: string | null;
 };
 
 export const extractServices = (data: Environment | undefined) => {
@@ -63,6 +64,7 @@ export const extractServices = (data: Environment | undefined) => {
 		name: item.name,
 		type: "application",
 		id: item.applicationId,
+		icon: item.icon,
 		createdAt: item.createdAt,
 		status: item.applicationStatus,
 		description: item.description,
@@ -140,6 +142,7 @@ export const extractServices = (data: Environment | undefined) => {
 		name: item.name,
 		type: "compose",
 		id: item.composeId,
+		icon: item.icon,
 		createdAt: item.createdAt,
 		status: item.composeStatus,
 		description: item.description,
