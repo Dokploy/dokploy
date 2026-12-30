@@ -815,18 +815,25 @@ html [data-slot="table-cell"] {
 	padding-block: 0.625rem;
 }
 
-.auth-grid {
-	--line: color-mix(in srgb, var(--foreground) 14%, transparent);
-	background-image:
-		linear-gradient(to right, var(--line) 1px, transparent 1px),
-		linear-gradient(to bottom, var(--line) 1px, transparent 1px);
-	background-size: 80px 80px;
-	background-position: -1px -1px;
-	/* The repeating layers cut the lines into dashes, the first one fades the grid out. */
+.auth-wall {
+	display: grid;
+	/* A fixed row lets the columns overflow evenly, which keeps the middle card centered. */
+	grid-template-rows: minmax(0, 1fr);
+	grid-template-columns: minmax(3.5rem, 1fr) minmax(0, 22rem) minmax(
+			3.5rem,
+			1fr
+		);
+	gap: 1rem;
+	overflow: hidden;
 	mask:
-		linear-gradient(to bottom, #000, transparent 85%) intersect,
-		repeating-linear-gradient(to right, #000 0 4px, transparent 4px 8px) add,
-		repeating-linear-gradient(to bottom, #000 0 4px, transparent 4px 8px);
+		linear-gradient(
+			to right,
+			transparent,
+			#000 3.5rem calc(100% - 3.5rem),
+			transparent
+		)
+		intersect,
+		linear-gradient(to bottom, transparent, #000 20% 80%, transparent);
 }
 
 /* Fades the dots at the sides and bottom, and thins them out behind the form so its text stays readable. */
@@ -835,6 +842,51 @@ html [data-slot="table-cell"] {
 		linear-gradient(to right, transparent, #000 25% 75%, transparent) intersect,
 		linear-gradient(to bottom, #000, transparent 96%) intersect,
 		radial-gradient(320px 340px at 50% 50%, rgb(0 0 0 / 0.12) 60%, #000 115%);
+}
+
+/* Two identical lists move left by one list width, so the loop has no visible jump. */
+.auth-marquee {
+	display: flex;
+	overflow: hidden;
+	mask: linear-gradient(to right, transparent, #000 12% 88%, transparent);
+
+	> ul {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: space-around;
+		gap: 2.5rem;
+		min-width: 100%;
+		padding-right: 2.5rem;
+		animation: auth-marquee linear infinite;
+	}
+
+	&:hover > ul {
+		animation-play-state: paused;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		mask: none;
+
+		> ul {
+			flex: 1;
+			flex-wrap: wrap;
+			justify-content: center;
+			gap: 1.25rem 2rem;
+			padding-right: 0;
+			animation: none;
+		}
+
+		> ul[aria-hidden] {
+			display: none;
+		}
+	}
+}
+
+@keyframes auth-marquee {
+	to {
+		transform: translateX(-100%);
+	}
 }
 
 /* Auth pages: a short fade for the card and a slow drift for the service graph behind it. */

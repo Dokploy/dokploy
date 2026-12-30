@@ -11,6 +11,7 @@ import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
+	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -25,6 +26,21 @@ const safeUrlField = z
 	.string()
 	.refine((val) => val === "" || /^https?:\/\//i.test(val), {
 		message: "Only http:// and https:// URLs are allowed",
+	});
+
+const toUrlList = (value: string) =>
+	value
+		.split("\n")
+		.map((line) => line.trim())
+		.filter(Boolean);
+
+const logoListField = z
+	.string()
+	.refine((val) => toUrlList(val).every((url) => /^https?:\/\//i.test(url)), {
+		message: "Every line has to be an http:// or https:// URL",
+	})
+	.refine((val) => toUrlList(val).length <= 20, {
+		message: "Up to 20 logos",
 	});
 
 const safeEmailField = z
@@ -54,6 +70,10 @@ const formSchema = z
 		loginLogoLightUrl: z.string(),
 		faviconLightUrl: z.string(),
 		dualModeBranding: z.boolean(),
+		loginHeading: z.string(),
+		loginDescription: z.string(),
+		loginTagline: z.string(),
+		loginLogos: logoListField,
 	})
 	.superRefine((data, ctx) => {
 		if (!data.dualModeBranding) return;
@@ -223,6 +243,10 @@ export function WhitelabelingSettings() {
 			loginLogoLightUrl: "",
 			faviconLightUrl: "",
 			dualModeBranding: false,
+			loginHeading: "",
+			loginDescription: "",
+			loginTagline: "",
+			loginLogos: "",
 		},
 		resolver: zodResolver(formSchema),
 	});
@@ -248,6 +272,10 @@ export function WhitelabelingSettings() {
 				loginLogoLightUrl: data.loginLogoLightUrl ?? "",
 				faviconLightUrl: data.faviconLightUrl ?? "",
 				dualModeBranding: data.dualModeBranding ?? false,
+				loginHeading: data.loginHeading ?? "",
+				loginDescription: data.loginDescription ?? "",
+				loginTagline: data.loginTagline ?? "",
+				loginLogos: data.loginLogos?.join("\n") ?? "",
 			});
 		}
 	}, [data, form]);
@@ -281,6 +309,10 @@ export function WhitelabelingSettings() {
 				loginLogoLightUrl: values.loginLogoLightUrl || null,
 				faviconLightUrl: values.faviconLightUrl || null,
 				dualModeBranding: values.dualModeBranding,
+				loginHeading: values.loginHeading.trim() || null,
+				loginDescription: values.loginDescription.trim() || null,
+				loginTagline: values.loginTagline.trim() || null,
+				loginLogos: toUrlList(values.loginLogos),
 			},
 		})
 			.then(async () => {
@@ -366,6 +398,49 @@ export function WhitelabelingSettings() {
 							"OG image URL",
 							"https://example.com/og.png",
 						)}
+					</div>
+				</Block>
+
+				<Block
+					title="Login page"
+					description="The panel next to the login form."
+				>
+					<div className={`${panel} grid gap-4 p-5 sm:grid-cols-2`}>
+						{textField("loginHeading", "Heading", "Deploy on servers you own.")}
+						{textField(
+							"loginDescription",
+							"Description",
+							"Uses the tagline when empty",
+						)}
+						{textField(
+							"loginTagline",
+							"Footer tagline",
+							"Trusted by teams at",
+							"sm:col-span-2",
+						)}
+						<FormField
+							control={form.control}
+							name="loginLogos"
+							render={({ field }) => (
+								<FormItem className="sm:col-span-2">
+									<FormLabel>Logos</FormLabel>
+									<FormControl>
+										<Textarea
+											placeholder={
+												"https://example.com/customer-one.svg\nhttps://example.com/customer-two.svg"
+											}
+											className="min-h-[96px]"
+											{...field}
+										/>
+									</FormControl>
+									<FormDescription>
+										One image URL per line, scrolling below the footer tagline.
+										Use logos that read well in both dark and light mode.
+									</FormDescription>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
 					</div>
 				</Block>
 

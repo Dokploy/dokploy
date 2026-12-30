@@ -2,14 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type React from "react";
 import { cn } from "~/lib/utils";
 import { useWhitelabelingPublic } from "~/utils/hooks/use-whitelabeling";
-import {
-	GithubIcon,
-	MariadbIcon,
-	MongodbIcon,
-	MysqlIcon,
-	PostgresqlIcon,
-	RedisIcon,
-} from "../icons/data-tools-icons";
+import { GithubIcon } from "../icons/data-tools-icons";
 import { Logo } from "../shared/logo";
 import { FlickeringDots } from "./flickering-dots";
 
@@ -46,12 +39,17 @@ const SOCIAL_LINKS = [
 	},
 ];
 
-const DATABASES = [
-	{ name: "PostgreSQL", icon: PostgresqlIcon },
-	{ name: "MySQL", icon: MysqlIcon },
-	{ name: "MariaDB", icon: MariadbIcon },
-	{ name: "MongoDB", icon: MongodbIcon },
-	{ name: "Redis", icon: RedisIcon },
+const CUSTOMER_LOGOS = [
+	{ name: "VNG Corporation", src: "/customers/vng.webp" },
+	{ name: "Kameda Medical Center", src: "/customers/kameda.webp" },
+	{ name: "iFood", src: "/customers/ifood.webp" },
+	{ name: "American Credit Acceptance", src: "/customers/american.webp" },
+	{ name: "Opella Health", src: "/customers/opella.webp" },
+	{ name: "Goodwill Industries", src: "/customers/goodwill.webp" },
+	{ name: "Bandwidth", src: "/customers/bandwidth.webp" },
+	{ name: "Group-IB", src: "/customers/groupib.webp" },
+	{ name: "CreatorIQ", src: "/customers/creatoriq.webp" },
+	{ name: "Nihon Kohden", src: "/customers/nihon.webp" },
 ];
 
 const Brand = ({
@@ -68,12 +66,15 @@ const Brand = ({
 			to="/"
 			className={cn(
 				"flex w-max max-w-full items-center text-foreground",
-				stacked ? "flex-col gap-3" : "gap-2.5",
+				stacked ? "flex-col gap-3" : "gap-3",
 				className,
 			)}
 		>
 			<Logo
-				className={cn("flex-none", stacked ? "size-12" : "size-8")}
+				className={cn(
+					"flex-none",
+					stacked ? "size-18 sm:size-21.5" : "size-14.5 lg:size-16",
+				)}
 				logoUrl={
 					whitelabeling?.loginLogoUrl || whitelabeling?.logoUrl || undefined
 				}
@@ -83,51 +84,130 @@ const Brand = ({
 					undefined
 				}
 			/>
-			<span className="max-w-full truncate text-lg font-semibold tracking-[-0.02em]">
+			<span
+				className={cn(
+					"max-w-full truncate font-semibold tracking-[-0.02em]",
+					stacked ? "text-xl" : "text-2xl",
+				)}
+			>
 				{whitelabeling?.appName || "Dokploy"}
 			</span>
 		</Link>
 	);
 };
 
+const LogoMarquee = ({
+	logos,
+	logoClassName,
+}: {
+	logos: { name: string; src: string }[];
+	logoClassName?: string;
+}) => (
+	<div className="auth-marquee">
+		{[false, true].map((isCopy) => (
+			<ul
+				key={String(isCopy)}
+				aria-hidden={isCopy || undefined}
+				style={{ animationDuration: `${Math.max(logos.length, 5) * 4}s` }}
+			>
+				{logos.map(({ name, src }) => (
+					<li key={src} className="flex-none">
+						<img
+							src={src}
+							alt={name}
+							className={cn(
+								"h-7 w-auto max-w-36 object-contain",
+								logoClassName,
+							)}
+						/>
+					</li>
+				))}
+			</ul>
+		))}
+	</div>
+);
+
+const WallBlock = ({ className }: { className: string }) => (
+	<div
+		aria-hidden
+		className={cn("flex-none rounded-xl bg-foreground/[0.04]", className)}
+	/>
+);
+
+const WallColumn = ({ blocks }: { blocks: string[] }) => (
+	<div className="flex flex-col justify-center gap-4">
+		{blocks.map((height, index) => (
+			<WallBlock key={index} className={height} />
+		))}
+	</div>
+);
+
 const BrandPanel = () => {
-	const { config: whitelabeling } = useWhitelabelingPublic();
+	const { config, isPending } = useWhitelabelingPublic();
+	const customLogos = [...new Set(config?.loginLogos)];
+	// Dokploy's customers must not show up on a company's own login page.
+	const isDokploy =
+		!isPending &&
+		!config?.appName &&
+		!config?.logoUrl &&
+		!config?.loginLogoUrl &&
+		!config?.loginTagline &&
+		customLogos.length === 0;
+	const tagline = isDokploy ? (
+		<span className="whitespace-nowrap text-xs @min-[27rem]:text-[13px]">
+			Trusted by 1,500+ teams
+			<span className="hidden @min-[24.5rem]:inline">
+				, from solo devs to global enterprises.
+			</span>
+		</span>
+	) : (
+		config?.loginTagline
+	);
+	const logos = isDokploy
+		? CUSTOMER_LOGOS
+		: customLogos.map((src) => ({ name: "", src }));
 
 	return (
 		<aside className="sticky top-0 hidden h-svh p-8 pr-0 md:block">
-			<div className="app-sheet flex size-full flex-col justify-between gap-8 overflow-hidden p-8">
-				<div
-					aria-hidden
-					className="auth-grid pointer-events-none absolute inset-0"
-				/>
-				<Brand className="relative" />
-				<div className="relative flex flex-col gap-5">
-					<p className="text-4xl leading-[1.15] font-bold tracking-[-0.02em] text-balance">
-						Deploy on servers you own.
-					</p>
-					<p className="text-lg text-balance text-muted-foreground">
-						{whitelabeling?.appDescription ||
-							"Apps, databases and Docker Compose, managed from one place."}
-					</p>
+			<div className="app-sheet @container flex size-full flex-col overflow-hidden">
+				<Brand className="mx-auto max-w-[calc(100%-4rem)] flex-none pt-8" />
+				<div className="auth-wall min-h-0 flex-1">
+					<WallColumn blocks={["h-60", "h-44", "h-52", "h-60"]} />
+					<div className="flex min-w-0 flex-col justify-center gap-4">
+						<WallBlock className="h-44" />
+						<WallBlock className="h-44" />
+						<div className="app-sheet flex flex-none flex-col gap-3 p-6">
+							<p className="text-[17px] leading-tight font-semibold @min-[24.5rem]:text-[20.5px] tracking-[-0.02em] text-balance break-words">
+								{config?.loginHeading || "Deploy on servers you own."}
+							</p>
+							<p className="text-sm leading-relaxed break-words text-muted-foreground">
+								{config?.loginDescription ||
+									config?.appDescription ||
+									"Apps, databases and Docker Compose, managed from one place."}
+							</p>
+						</div>
+						<WallBlock className="h-44" />
+						<WallBlock className="h-44" />
+					</div>
+					<WallColumn blocks={["h-52", "h-60", "h-44", "h-60"]} />
 				</div>
-				<div className="relative flex flex-col gap-4">
-					<p className="text-sm text-muted-foreground">
-						Databases ready to deploy
-					</p>
-					<ul className="flex flex-wrap items-center gap-5">
-						{DATABASES.map(({ name, icon: Icon }) => (
-							<li key={name} title={name}>
-								<Icon
-									className={cn(
-										"size-6",
-										name === "MySQL" && "dark:brightness-250",
-									)}
-								/>
-								<span className="sr-only">{name}</span>
-							</li>
-						))}
-					</ul>
-				</div>
+				{(tagline || logos.length > 0) && (
+					<div className="flex min-w-0 flex-none flex-col gap-5 px-4 pt-2 pb-8">
+						{tagline && (
+							<p className="text-center text-sm text-balance break-words text-muted-foreground">
+								{tagline}
+							</p>
+						)}
+						{logos.length > 0 && (
+							<LogoMarquee
+								logos={logos}
+								logoClassName={
+									isDokploy ? "opacity-70 not-dark:brightness-0" : undefined
+								}
+							/>
+						)}
+					</div>
+				)}
 			</div>
 		</aside>
 	);
