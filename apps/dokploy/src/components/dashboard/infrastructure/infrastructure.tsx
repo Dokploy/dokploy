@@ -150,6 +150,7 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 		>
 			<DialogContent
 				ref={setContent}
+				showCloseButton={false}
 				aria-describedby={undefined}
 				className="h-[90dvh] gap-0 overflow-hidden bg-background p-0 sm:max-w-[min(1200px,calc(100%-3rem))]"
 				// Focusing the popup itself keeps the first action button from looking selected.

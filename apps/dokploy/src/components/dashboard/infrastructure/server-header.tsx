@@ -1,7 +1,9 @@
+import { X } from "lucide-react";
 import { ShowDokployActions } from "~/components/dashboard/settings/servers/actions/show-dokploy-actions";
 import { ShowStorageActions } from "~/components/dashboard/settings/servers/actions/show-storage-actions";
 import { ShowTraefikActions } from "~/components/dashboard/settings/servers/actions/show-traefik-actions";
-import { DialogTitle } from "~/components/ui/dialog";
+import { Button } from "~/components/ui/button";
+import { DialogClose, DialogTitle } from "~/components/ui/dialog";
 import { api } from "~/utils/api";
 import { RemoteServerActions } from "./remote-server-actions";
 
@@ -38,8 +40,8 @@ export const ServerHeader = ({ serverId, name = "Dokploy Server" }: Props) => {
 				.join(" · ");
 
 	return (
-		<div className="flex flex-wrap items-center gap-x-4 gap-y-3 pr-8">
-			<div className="flex flex-[1_1_320px] flex-col gap-1.5">
+		<div className="flex flex-wrap items-center gap-x-2 gap-y-3 sm:flex-nowrap">
+			<div className="flex min-w-0 flex-1 flex-col gap-1.5">
 				<DialogTitle className="text-xl leading-7 font-semibold tracking-[-0.01em]">
 					{name}
 				</DialogTitle>
@@ -49,7 +51,7 @@ export const ServerHeader = ({ serverId, name = "Dokploy Server" }: Props) => {
 					</span>
 				)}
 			</div>
-			<div className="flex flex-wrap gap-2">
+			<div className="flex flex-none flex-wrap gap-2 empty:hidden max-sm:order-1 max-sm:w-full max-sm:*:data-[size=default]:flex-1">
 				{server && <RemoteServerActions server={server} />}
 				{!serverId && !isCloud && permissions?.organization.update && (
 					<>
@@ -59,6 +61,11 @@ export const ServerHeader = ({ serverId, name = "Dokploy Server" }: Props) => {
 					</>
 				)}
 			</div>
+			<DialogClose asChild>
+				<Button variant="outline" size="icon" aria-label="Close">
+					<X className="size-4" />
+				</Button>
+			</DialogClose>
 		</div>
 	);
 };
