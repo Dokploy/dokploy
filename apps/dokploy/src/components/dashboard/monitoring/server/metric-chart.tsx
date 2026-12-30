@@ -110,7 +110,7 @@ export function MetricChart({
 						tickFormatter={(value) => formatChartTick(value, domain)}
 					/>
 					<YAxis
-						width={68}
+						width="auto"
 						tickLine={false}
 						axisLine={false}
 						fontSize={10}
