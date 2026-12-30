@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { GithubIcon } from "~/components/icons/data-tools-icons";
+import { CancelSourceButton } from "~/components/shared/source-picker";
 import { TagPatternsInput } from "~/components/shared/tag-patterns-input";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -600,7 +601,8 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 							)}
 						/>
 					</div>
-					<div className="flex w-full justify-end">
+					<div className="flex w-full justify-end gap-2">
+						<CancelSourceButton />
 						<Button
 							isLoading={isSavingGithubProvider}
 							type="submit"

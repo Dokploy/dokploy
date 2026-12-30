@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Pencil } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import {
 	AzureDevopsIcon,
 	BitbucketIcon,
@@ -229,3 +229,18 @@ export const RepoProviderSelect = ({
 		</Link>
 	</div>
 );
+
+/** Set while an already configured source is being changed, so its form can offer to go back. */
+export const CancelSourceContext = createContext<(() => void) | undefined>(
+	undefined,
+);
+
+export const CancelSourceButton = () => {
+	const cancel = useContext(CancelSourceContext);
+	if (!cancel) return null;
+	return (
+		<Button type="button" variant="secondary" onClick={cancel}>
+			Cancel
+		</Button>
+	);
+};

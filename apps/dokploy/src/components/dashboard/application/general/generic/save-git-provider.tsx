@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { GitIcon } from "~/components/icons/data-tools-icons";
+import { CancelSourceButton } from "~/components/shared/source-picker";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -320,7 +321,8 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 					/>
 				</div>
 
-				<div className="flex flex-row justify-end">
+				<div className="flex flex-row justify-end gap-2">
+					<CancelSourceButton />
 					<Button type="submit" className="w-fit" isLoading={isPending}>
 						Save
 					</Button>
