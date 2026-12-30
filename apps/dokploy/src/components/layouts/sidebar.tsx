@@ -289,6 +289,7 @@ export const SidebarContent = ({
 		SIDEBAR_GROUPS.some((group) => group === section.group),
 	);
 	const { config: whitelabeling } = useWhitelabeling();
+	const { data: version } = api.settings.getDokployVersion.useQuery();
 	const pathname = useLocation({ select: (location) => location.pathname });
 
 	const footerLinks = [
@@ -400,6 +401,25 @@ export const SidebarContent = ({
 						</button>
 					)}
 				</div>
+				{!collapsed && (
+					<div
+						className={cn(
+							"mt-3 flex h-4 items-center gap-3 px-1 text-[11px] text-muted-foreground/80",
+							whitelabeling?.footerText ? "justify-between" : "justify-center",
+						)}
+					>
+						{whitelabeling?.footerText && (
+							<p title={whitelabeling.footerText} className="min-w-0 truncate">
+								{whitelabeling.footerText}
+							</p>
+						)}
+						{version && (
+							<p className="flex-none tabular-nums">
+								{whitelabeling?.footerText ? version : `Version ${version}`}
+							</p>
+						)}
+					</div>
+				)}
 			</div>
 		</div>
 	);
