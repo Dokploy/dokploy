@@ -155,7 +155,7 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 				>
 					<DropdownMenuTrigger
 						aria-label="Switch organization"
-						className="flex h-10 min-w-0 items-center gap-2.5 rounded-lg border border-input px-2 text-left text-sm font-medium outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent md:w-56 md:flex-none"
+						className="flex h-10 min-w-0 items-center gap-2.5 rounded-lg border border-input bg-sidebar px-2 text-left text-sm font-medium outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent md:w-56 md:flex-none"
 					>
 						<OrgAvatar
 							name={activeOrganization?.name}
@@ -333,7 +333,7 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 
 				<div
 					id={HEADER_SLOT_ID}
-					className="flex min-w-0 items-center gap-2 self-stretch empty:hidden"
+					className="flex min-w-0 items-center gap-2 self-stretch bg-sidebar empty:hidden"
 				/>
 				<span className="flex-1" />
 

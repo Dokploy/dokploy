@@ -65,12 +65,14 @@ export const AppShell = ({ banner, children }: Props) => {
 				>
 					<SidebarContent collapsed={collapsed} onToggle={toggle} />
 				</aside>
-				<div className="flex min-w-0 flex-1 flex-col overflow-hidden border-t border-border bg-background md:rounded-tl-xl md:border-l">
-					{banner}
+				<div className="relative flex min-w-0 flex-1 flex-col border-t border-border bg-background md:rounded-tl-xl md:border-l">
+					<div className="pointer-events-none absolute inset-x-0 top-0 z-20">
+						{banner}
+					</div>
 					<main
 						ref={mainRef}
 						data-scroll-restoration-id="app-main"
-						className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
+						className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:rounded-tl-xl"
 					>
 						{children}
 					</main>
