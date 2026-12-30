@@ -71,7 +71,12 @@ const ContainerTerminal = ({
 
 	return (
 		<>
-			<Select onValueChange={setContainerId} value={containerId}>
+			<Select
+				onValueChange={setContainerId}
+				value={containerId}
+				// Until the first fetch ends, the list is cached and may have removed containers.
+				disabled={!isFetchedAfterMount}
+			>
 				<SelectTrigger>
 					{isPending ? (
 						<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground">

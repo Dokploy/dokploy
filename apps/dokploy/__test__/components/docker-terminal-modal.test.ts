@@ -78,10 +78,11 @@ const terminalContainer = () => {
 	return render(isTerminal)?.props.containerId;
 };
 
+const picker = () =>
+	render((element) => "onValueChange" in element.props)?.props;
+
 const pickContainer = (containerId: string) =>
-	render((element) => "onValueChange" in element.props)?.props.onValueChange(
-		containerId,
-	);
+	picker()?.onValueChange(containerId);
 
 const web = { containerId: "web", name: "web", state: "running" };
 const queue = { containerId: "queue", name: "queue", state: "running" };
@@ -139,5 +140,18 @@ describe("container selection of the service terminal", () => {
 		expect(terminalContainer()).not.toBe("removed");
 		hooks.query = loaded(web);
 		expect(terminalContainer()).toBe("web");
+	});
+
+	it("only lets you pick a container once the list is fresh", () => {
+		hooks.query = {
+			...loaded(web, queue),
+			isFetching: true,
+			isFetchedAfterMount: false,
+		};
+		expect(picker()?.disabled).toBe(true);
+		hooks.query = loaded(web, queue);
+		expect(picker()?.disabled).toBe(false);
+		hooks.query = { ...hooks.query, isFetching: true };
+		expect(picker()?.disabled).toBe(false);
 	});
 });
