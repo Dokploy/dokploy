@@ -87,9 +87,16 @@ const findEnvironmentServices = async (
 			id,
 			appName,
 			serverId,
-			volumeNames: mounts.flatMap((mount) =>
-				mount.type === "volume" && mount.volumeName ? [mount.volumeName] : [],
-			),
+			// One volume can be mounted at several paths.
+			volumeNames: [
+				...new Set(
+					mounts.flatMap((mount) =>
+						mount.type === "volume" && mount.volumeName
+							? [mount.volumeName]
+							: [],
+					),
+				),
+			],
 		}));
 };
 

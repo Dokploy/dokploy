@@ -197,7 +197,9 @@ const VolumeRow = ({
 	const [first] = service.volumes;
 	if (!first) return null;
 	const kind = VOLUME_KINDS[first.type];
-	const count = service.volumes.filter((v) => v.type === first.type).length;
+	const count = new Set(
+		service.volumes.filter((v) => v.type === first.type).map((v) => v.name),
+	).size;
 
 	return (
 		<button
