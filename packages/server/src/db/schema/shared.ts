@@ -146,7 +146,7 @@ export const PlacementSwarmSchema = z
 
 export const UpdateConfigSwarmSchema = z
 	.object({
-		Parallelism: z.number(),
+		Parallelism: z.number().default(1),
 		Delay: z.number().optional(),
 		FailureAction: z.string().optional(),
 		Monitor: z.number().optional(),
