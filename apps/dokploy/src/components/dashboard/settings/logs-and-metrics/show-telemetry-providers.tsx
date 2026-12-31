@@ -9,6 +9,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 import { HandleTelemetryProvider } from "./handle-telemetry-provider";
@@ -117,11 +118,11 @@ export const ShowTelemetryProviders = () => {
 	const canCreate = !!permissions?.telemetryProvider.create;
 
 	return (
-		<section className="flex flex-col gap-3">
-			<div className="flex items-center justify-between gap-3">
-				<h3 className="m-0 font-medium text-[16px]">Providers</h3>
-				{canCreate && !!data?.length && <HandleTelemetryProvider />}
-			</div>
+		<StackedCard
+			title="Providers"
+			action={canCreate && !!data?.length && <HandleTelemetryProvider />}
+			className="p-0"
+		>
 			{isPending ? (
 				<ListLoader rows={2} />
 			) : !data?.length ? (
@@ -151,6 +152,6 @@ export const ShowTelemetryProviders = () => {
 					))}
 				</RowList>
 			)}
-		</section>
+		</StackedCard>
 	);
 };

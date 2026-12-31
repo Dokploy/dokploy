@@ -4,7 +4,10 @@ import {
 	duplicateEnvironment,
 	filterEnvironmentServices,
 	findEnvironmentById,
+	findEnvironmentConnections,
 	findEnvironmentsByProjectId,
+	findEnvironmentUsage,
+	findEnvironmentVolumeSizes,
 	IS_CLOUD,
 	updateEnvironmentById,
 } from "@dokploy/server";
@@ -25,6 +28,7 @@ import {
 	createTRPCRouter,
 	protectedProcedure,
 	requireSensitiveVerification,
+	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import { assertEnvironmentLimit } from "@/server/api/utils/plan-limits";
@@ -37,6 +41,35 @@ import {
 	environments,
 	projects,
 } from "@/server/db/schema";
+
+/** Which services of an environment the user may see. Throws when that is none of them. */
+const getServiceFilter = async (
+	ctx: {
+		user: { id: string; role: string };
+		session: { activeOrganizationId: string };
+	},
+	environmentId: string,
+) => {
+	const environment = await findEnvironmentById(environmentId);
+	const forbidden = new TRPCError({
+		code: "FORBIDDEN",
+		message: "You are not allowed to access this environment",
+	});
+	if (environment.project.organizationId !== ctx.session.activeOrganizationId) {
+		throw forbidden;
+	}
+	if (ctx.user.role === "owner" || ctx.user.role === "admin") {
+		return () => true;
+	}
+	const { accessedEnvironments, accessedServices } = await findMemberByUserId(
+		ctx.user.id,
+		ctx.session.activeOrganizationId,
+	);
+	if (!accessedEnvironments.includes(environment.environmentId)) {
+		throw forbidden;
+	}
+	return (serviceId: string) => accessedServices.includes(serviceId);
+};
 
 export const environmentRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -125,6 +158,33 @@ export const environmentRouter = createTRPCRouter({
 			}
 
 			return environment;
+		}),
+
+	connections: protectedProcedure
+		.input(apiFindOneEnvironment)
+		.query(async ({ input, ctx }) => {
+			return findEnvironmentConnections(
+				input.environmentId,
+				await getServiceFilter(ctx, input.environmentId),
+			);
+		}),
+
+	usage: withPermission("monitoring", "read")
+		.input(apiFindOneEnvironment)
+		.query(async ({ input, ctx }) => {
+			return findEnvironmentUsage(
+				input.environmentId,
+				await getServiceFilter(ctx, input.environmentId),
+			);
+		}),
+
+	volumeSizes: withPermission("monitoring", "read")
+		.input(apiFindOneEnvironment)
+		.query(async ({ input, ctx }) => {
+			return findEnvironmentVolumeSizes(
+				input.environmentId,
+				await getServiceFilter(ctx, input.environmentId),
+			);
 		}),
 
 	byProjectId: protectedProcedure

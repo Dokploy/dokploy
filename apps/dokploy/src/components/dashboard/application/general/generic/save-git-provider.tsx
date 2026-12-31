@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { GitIcon } from "~/components/icons/data-tools-icons";
+import { CancelSourceButton } from "~/components/shared/source-picker";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -87,7 +88,7 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 				enableSubmodules: data.enableSubmodules ?? false,
 			});
 		}
-	}, [form.reset, data, form]);
+	}, [form.reset, data?.applicationId, form]);
 
 	const onSubmit = async (values: GitProvider) => {
 		await mutateAsync({
@@ -111,12 +112,12 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 	return (
 		<Form {...form}>
 			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-				<div className="grid grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+				<div className="grid grid-cols-2 @2xl:grid-cols-4 gap-4 items-start">
 					<FormField
 						control={form.control}
 						name="repositoryURL"
 						render={({ field }) => (
-							<FormItem className="col-span-2 lg:col-span-3">
+							<FormItem className="col-span-2 @2xl:col-span-3">
 								<div className="flex items-center justify-between h-5">
 									<FormLabel>Repository URL</FormLabel>
 									{field.value?.startsWith("https://") && (
@@ -143,7 +144,7 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 							control={form.control}
 							name="sshKey"
 							render={({ field }) => (
-								<FormItem className="col-span-2 lg:col-span-1">
+								<FormItem className="col-span-2 @2xl:col-span-1">
 									<FormLabel className="w-full inline-flex justify-between">
 										SSH Key
 										<LockIcon className="size-4 text-muted-foreground" />
@@ -187,7 +188,7 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 								})
 							}
 							type="button"
-							className="col-span-2 lg:col-span-1 lg:mt-7"
+							className="col-span-2 @2xl:col-span-1 @2xl:mt-7"
 						>
 							<KeyRoundIcon className="size-4" /> Add SSH Key
 						</Button>
@@ -224,7 +225,7 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 						control={form.control}
 						name="watchPaths"
 						render={({ field }) => (
-							<FormItem className="col-span-2 lg:col-span-4">
+							<FormItem className="col-span-2 @2xl:col-span-4">
 								<div className="flex items-center gap-2">
 									<FormLabel>Watch Paths</FormLabel>
 									<TooltipProvider>
@@ -320,7 +321,8 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 					/>
 				</div>
 
-				<div className="flex flex-row justify-end">
+				<div className="flex flex-row justify-end gap-2">
+					<CancelSourceButton />
 					<Button type="submit" className="w-fit" isLoading={isPending}>
 						Save
 					</Button>

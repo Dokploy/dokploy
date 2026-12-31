@@ -1,7 +1,12 @@
 import { formatDistanceToNow } from "date-fns";
-import type { ReactNode } from "react";
+import {
+	CalendarClock,
+	CircleCheck,
+	History,
+	TriangleAlert,
+} from "lucide-react";
 import type { RouterOutputs } from "~/utils/api";
-import { StatusDot } from "../projects/status-dot";
+import { StatCard } from "../projects/projects-stats";
 import type { BackupSchedule } from "./backup-service";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -26,14 +31,16 @@ export const BackupsStats = ({ schedules, runs }: Props) => {
 		.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 
 	return (
-		<div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-px overflow-hidden rounded-lg border border-border bg-border">
-			<Stat
+		<div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+			<StatCard
 				label="Active"
+				icon={CalendarClock}
 				value={active.length}
 				hint={paused > 0 ? `${paused} paused` : "None paused"}
 			/>
-			<Stat
+			<StatCard
 				label="Failing"
+				icon={TriangleAlert}
 				status={failing.length ? "error" : undefined}
 				value={failing.length}
 				hint={
@@ -41,13 +48,15 @@ export const BackupsStats = ({ schedules, runs }: Props) => {
 					"No failing backups"
 				}
 			/>
-			<Stat
+			<StatCard
 				label="Runs in 24 h"
+				icon={History}
 				value={today.length}
 				hint={failedToday > 0 ? `${failedToday} failed` : "None failed"}
 			/>
-			<Stat
+			<StatCard
 				label="Last successful"
+				icon={CircleCheck}
 				value={
 					lastSuccess
 						? formatDistanceToNow(new Date(lastSuccess.createdAt), {
@@ -60,23 +69,3 @@ export const BackupsStats = ({ schedules, runs }: Props) => {
 		</div>
 	);
 };
-
-interface StatProps {
-	label: string;
-	value: ReactNode;
-	hint: string;
-	status?: string;
-}
-
-const Stat = ({ label, value, hint, status }: StatProps) => (
-	<div className="flex min-w-0 flex-col gap-1 bg-card px-4 py-3">
-		<span className="app-label">{label}</span>
-		<div className="flex min-w-0 items-baseline gap-2">
-			<span className="flex items-center gap-1.5 text-lg leading-none font-medium tabular-nums">
-				{status && <StatusDot status={status} />}
-				{value}
-			</span>
-			<span className="truncate text-xs text-muted-foreground/70">{hint}</span>
-		</div>
-	</div>
-);

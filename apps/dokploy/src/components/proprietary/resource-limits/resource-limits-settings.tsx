@@ -1,14 +1,13 @@
-import { Gauge, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { Gauge, Server, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import {
 	EmptyState,
 	ListLoader,
-	ListToolbar,
 	Row,
 	RowList,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import {
 	Select,
@@ -25,24 +24,6 @@ import {
 } from "./handle-resource-profile";
 
 const NO_PROFILE = "none";
-
-const Subsection = ({
-	title,
-	description,
-	children,
-}: {
-	title: string;
-	description: string;
-	children: ReactNode;
-}) => (
-	<div className="flex flex-col gap-3">
-		<div>
-			<p className="text-sm font-medium">{title}</p>
-			<p className="text-xs text-muted-foreground">{description}</p>
-		</div>
-		{children}
-	</div>
-);
 
 const ResourceProfiles = () => {
 	const utils = api.useUtils();
@@ -63,80 +44,85 @@ const ResourceProfiles = () => {
 			.map((s) => s.name),
 	];
 
-	if (isPending) return <ListLoader rows={2} />;
-
-	if (!profiles || profiles.length === 0) {
-		return (
-			<EmptyState
-				icon={Gauge}
-				title="No resource profiles yet"
-				description="Create a profile with CPU and memory limits per service type, then assign it to your servers."
-				action={<HandleResourceProfile />}
-			/>
-		);
-	}
-
 	return (
-		<div className="flex flex-col gap-3">
-			<ListToolbar count={profiles.length} noun="profile">
-				<HandleResourceProfile />
-			</ListToolbar>
-			<RowList>
-				{profiles.map((profile) => {
-					const types = SERVICE_TYPES.filter(({ type }) =>
-						Object.values(profile.limits[type] ?? {}).some(Boolean),
-					).map(({ label }) => label);
-					const assigned = serverNames(profile.resourceLimitProfileId);
-					return (
-						<Row
-							key={profile.resourceLimitProfileId}
-							title={<span className="truncate">{profile.name}</span>}
-							meta={[
-								types.length > 0 ? types.join(", ") : "No limits",
-								`${profile.serverCount} ${profile.serverCount === 1 ? "server" : "servers"}`,
-							].join(" · ")}
-							actions={
-								<>
-									<HandleResourceProfile profile={profile} />
-									<DialogAction
-										title="Delete resource profile"
-										description={`Delete "${profile.name}"? ${assigned.length > 0 ? `These servers will be left without a profile: ${assigned.join(", ")}. ` : ""}Running services keep their limits until their next deploy.`}
-										type="destructive"
-										onClick={async () => {
-											await remove({
-												resourceLimitProfileId: profile.resourceLimitProfileId,
-											})
-												.then(async () => {
-													toast.success("Profile deleted");
-													await Promise.all([
-														utils.resourceLimitProfile.all.invalidate(),
-														utils.resourceLimitProfile.servers.invalidate(),
-													]);
+		<StackedCard
+			title="Profiles"
+			description="Each profile sets the default and maximum CPU and memory for every service type."
+			action={!!profiles?.length && <HandleResourceProfile />}
+			className="p-0"
+		>
+			{isPending ? (
+				<ListLoader rows={2} />
+			) : !profiles?.length ? (
+				<EmptyState
+					icon={Gauge}
+					title="No resource profiles yet"
+					description="Create a profile with CPU and memory limits per service type, then assign it to your servers."
+					action={<HandleResourceProfile />}
+				/>
+			) : (
+				<RowList>
+					{profiles.map((profile) => {
+						const types = SERVICE_TYPES.filter(({ type }) =>
+							Object.values(profile.limits[type] ?? {}).some(Boolean),
+						).map(({ label }) => label);
+						const assigned = serverNames(profile.resourceLimitProfileId);
+						return (
+							<Row
+								key={profile.resourceLimitProfileId}
+								title={
+									<span className="truncate" title={profile.name}>
+										{profile.name}
+									</span>
+								}
+								meta={[
+									types.length > 0 ? types.join(", ") : "No limits",
+									`${profile.serverCount} ${profile.serverCount === 1 ? "server" : "servers"}`,
+								].join(" · ")}
+								actions={
+									<>
+										<HandleResourceProfile profile={profile} />
+										<DialogAction
+											title="Delete resource profile"
+											description={`Delete "${profile.name}"? ${assigned.length > 0 ? `These servers will be left without a profile: ${assigned.join(", ")}. ` : ""}Running services keep their limits until their next deploy.`}
+											type="destructive"
+											onClick={async () => {
+												await remove({
+													resourceLimitProfileId:
+														profile.resourceLimitProfileId,
 												})
-												.catch((error) => toast.error(error.message));
-										}}
-									>
-										<Button
-											variant="ghost"
-											size="icon"
-											aria-label="Delete profile"
-											className="group hover:bg-red-500/10"
-											isLoading={
-												isRemoving &&
-												removing?.resourceLimitProfileId ===
-													profile.resourceLimitProfileId
-											}
+													.then(async () => {
+														toast.success("Profile deleted");
+														await Promise.all([
+															utils.resourceLimitProfile.all.invalidate(),
+															utils.resourceLimitProfile.servers.invalidate(),
+														]);
+													})
+													.catch((error) => toast.error(error.message));
+											}}
 										>
-											<Trash2 className="size-4 text-primary group-hover:text-red-500" />
-										</Button>
-									</DialogAction>
-								</>
-							}
-						/>
-					);
-				})}
-			</RowList>
-		</div>
+											<Button
+												variant="ghost"
+												size="icon"
+												aria-label="Delete profile"
+												className="group hover:bg-red-500/10"
+												isLoading={
+													isRemoving &&
+													removing?.resourceLimitProfileId ===
+														profile.resourceLimitProfileId
+												}
+											>
+												<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+											</Button>
+										</DialogAction>
+									</>
+								}
+							/>
+						);
+					})}
+				</RowList>
+			)}
+		</StackedCard>
 	);
 };
 
@@ -176,46 +162,66 @@ const ResourceProfileServers = () => {
 			.catch((error) => toast.error(error.message));
 	};
 
-	if (isPending) return <ListLoader rows={2} />;
-
-	if (rows.length === 0) {
-		return <p className="text-sm text-muted-foreground">No servers yet.</p>;
-	}
-
 	return (
-		<RowList>
-			{rows.map((row) => (
-				<Row
-					key={row.serverId ?? "local"}
-					title={<span className="truncate">{row.name}</span>}
-					meta={row.ipAddress}
-					status={
-						<Select
-							value={row.resourceLimitProfileId ?? NO_PROFILE}
-							onValueChange={(value) => onAssign(row.serverId, value)}
-						>
-							<SelectTrigger
-								className="w-56"
-								aria-label={`Resource profile of ${row.name}`}
-							>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value={NO_PROFILE}>No profile</SelectItem>
-								{profiles?.map((profile) => (
-									<SelectItem
-										key={profile.resourceLimitProfileId}
-										value={profile.resourceLimitProfileId}
-									>
-										{profile.name}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					}
+		<StackedCard
+			title="Servers"
+			description="The profile each server uses. Changes apply on the next deploy of each service."
+			className="p-0"
+		>
+			{isPending ? (
+				<ListLoader rows={2} />
+			) : rows.length === 0 ? (
+				<EmptyState
+					icon={Server}
+					title="No servers yet"
+					description="Add a server to assign it a profile."
 				/>
-			))}
-		</RowList>
+			) : (
+				<RowList>
+					{rows.map((row) => (
+						<Row
+							key={row.serverId ?? "local"}
+							title={
+								<span className="truncate" title={row.name}>
+									{row.name}
+								</span>
+							}
+							meta={row.ipAddress}
+							nowrap
+							status={
+								<Select
+									value={row.resourceLimitProfileId ?? NO_PROFILE}
+									onValueChange={(value) => onAssign(row.serverId, value)}
+								>
+									<SelectTrigger
+										className="w-40 sm:w-56"
+										aria-label={`Resource profile of ${row.name}`}
+									>
+										<span className="truncate">
+											<SelectValue />
+										</span>
+									</SelectTrigger>
+									<SelectContent align="end" className="max-w-72">
+										<SelectItem value={NO_PROFILE}>No profile</SelectItem>
+										{profiles?.map((profile) => (
+											<SelectItem
+												key={profile.resourceLimitProfileId}
+												value={profile.resourceLimitProfileId}
+												className="*:[span]:last:min-w-0"
+											>
+												<span className="truncate" title={profile.name}>
+													{profile.name}
+												</span>
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							}
+						/>
+					))}
+				</RowList>
+			)}
+		</StackedCard>
 	);
 };
 
@@ -228,19 +234,9 @@ export function ResourceLimitsSection() {
 					"Enforcing CPU and memory limits per server is part of Dokploy Enterprise.",
 			}}
 		>
-			<div className="flex flex-col gap-10">
-				<Subsection
-					title="Profiles"
-					description="Each profile sets the default and maximum CPU and memory for every service type."
-				>
-					<ResourceProfiles />
-				</Subsection>
-				<Subsection
-					title="Servers"
-					description="The profile each server uses. Changes apply on the next deploy of each service."
-				>
-					<ResourceProfileServers />
-				</Subsection>
+			<div className="flex flex-col gap-4">
+				<ResourceProfiles />
+				<ResourceProfileServers />
 			</div>
 		</EnterpriseFeatureGate>
 	);

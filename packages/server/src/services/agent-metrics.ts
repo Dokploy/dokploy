@@ -409,7 +409,7 @@ const matchesApp = (container: AgentContainerMetrics, appName: string) =>
 	container.service === appName ||
 	(!!container.service && appName.startsWith(`${container.service}.`));
 
-const belongsToService = (
+export const belongsToService = (
 	container: AgentContainerMetrics,
 	serviceAppName: string,
 ) =>
@@ -419,19 +419,20 @@ const belongsToService = (
 
 export const getAgentContainerMetrics = async (
 	serverId: string | null,
-	appName: string,
+	/** Every container of the service when left out. */
+	appName: string | undefined,
 	range: AgentMetricRange,
 	serviceAppName?: string,
 ) => {
 	const rows = await db.query.agentMetrics.findMany({
-		columns: { createdAt: true, containers: true },
+		columns: { createdAt: true, host: true, containers: true },
 		where: inRange(serverId, range),
 		orderBy: asc(agentMetrics.createdAt),
 	});
 	const points = rows.flatMap((row) => {
 		const matching = row.containers.filter(
 			(c) =>
-				matchesApp(c, appName) &&
+				(!appName || matchesApp(c, appName)) &&
 				(!serviceAppName || belongsToService(c, serviceAppName)),
 		);
 		if (matching.length === 0) return [];
@@ -443,7 +444,11 @@ export const getAgentContainerMetrics = async (
 				replicas: matching.length,
 				cpu: total("cpu"),
 				memUsed: total("memUsed"),
-				memLimit: total("memLimit"),
+				// A container without a limit reports all the memory of the server.
+				memLimit: Math.min(
+					total("memLimit"),
+					row.host.memTotal || Number.POSITIVE_INFINITY,
+				),
 				netRx: total("netRx"),
 				netTx: total("netTx"),
 				diskRead: total("diskRead"),

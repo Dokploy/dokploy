@@ -88,7 +88,7 @@ export const SignInRequirementSettings = () => {
 	const affectedKeys = affected.reduce((sum, m) => sum + m.apiKeysCount, 0);
 
 	return (
-		<div className="flex items-center justify-between gap-6 px-4 py-3">
+		<div className="flex items-center justify-between gap-x-6 gap-y-3 px-4 py-3 max-sm:flex-col max-sm:items-stretch">
 			<div className="flex min-w-0 flex-col gap-0.5">
 				<Label htmlFor="sign-in-requirement">Sign-in requirement</Label>
 				<p className="text-xs text-muted-foreground">{SUMMARIES[current]}</p>
@@ -101,7 +101,7 @@ export const SignInRequirementSettings = () => {
 				<SelectTrigger
 					id="sign-in-requirement"
 					size="sm"
-					className="w-52 shrink-0"
+					className="w-full shrink-0 sm:w-52"
 				>
 					<SelectValue />
 				</SelectTrigger>

@@ -21,12 +21,12 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
-import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { Input } from "~/components/ui/input";
@@ -34,6 +34,8 @@ import { authClient } from "~/lib/auth-client";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { useWhitelabeling } from "~/utils/hooks/use-whitelabeling";
+
+const SEARCH_FROM = 5;
 
 const DefaultOrgStar = ({
 	isDefault,
@@ -95,15 +97,19 @@ const OrgRowAction = ({
 	</button>
 );
 
-export const OrgSwitcher = ({ collapsed }: { collapsed: boolean }) => {
+export const OrganizationSwitcher = ({
+	collapsed = false,
+	className,
+}: {
+	collapsed?: boolean;
+	className?: string;
+}) => {
 	const { data: user } = api.user.get.useQuery();
-	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: organizations, refetch: refetchOrganizations } =
 		api.organization.all.useQuery();
-	const { data: activeOrganization } = api.organization.active.useQuery();
-	const { data: haveValidLicense } =
-		api.licenseKey.haveValidLicenseKey.useQuery();
 	const setDefaultOrganization = api.organization.setDefault.useMutation();
+	const { data: activeOrganization } = api.organization.active.useQuery();
+	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const deleteOrganization = api.organization.delete.useMutation();
 	const [orgMenuOpen, setOrgMenuOpen] = useState(false);
 	const [orgSearch, setOrgSearch] = useState("");
@@ -133,43 +139,33 @@ export const OrgSwitcher = ({ collapsed }: { collapsed: boolean }) => {
 			>
 				<DropdownMenuTrigger
 					aria-label="Switch organization"
+					title={collapsed ? activeOrganization?.name : undefined}
 					className={cn(
-						"flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md px-1.5 text-[14px] font-medium transition-colors hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent",
-						collapsed && "justify-center",
+						"flex min-w-0 items-center gap-2.5 rounded-lg border border-input bg-sidebar text-left text-sm font-medium outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent overflow-hidden transition-[width,height,padding,background-color] duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+						collapsed ? "h-8 px-[3px]" : "h-10 px-2",
+						className,
 					)}
 				>
-					<OrgLogo logo={activeOrganization?.logo} />
+					<OrgAvatar
+						name={activeOrganization?.name}
+						logo={activeOrganization?.logo}
+					/>
 					{!collapsed && (
 						<>
-							<span className="flex min-w-0 flex-1 items-center gap-1.5">
-								<span className="truncate">{activeOrganization?.name}</span>
-								{haveValidLicense && (
-									<Badge variant="blue" className="flex-none text-[11px]">
-										Enterprise
-									</Badge>
-								)}
+							<span className="min-w-0 flex-1 truncate">
+								{activeOrganization?.name}
 							</span>
-							<ChevronsUpDown className="size-3.5 flex-none text-muted-foreground" />
+							<ChevronsUpDown className="size-4 flex-none text-muted-foreground" />
 						</>
 					)}
 				</DropdownMenuTrigger>
-				<DropdownMenuContent align="start" className="w-80 p-0">
-					<div className="flex flex-col gap-2 border-b border-border p-2">
-						<div className="flex items-center justify-between pl-1.5">
-							<span className="app-label">Organizations</span>
-							{canCreateOrganization && (
-								<Button
-									variant="ghost"
-									size="sm"
-									onClick={() => openOrgDialog({ mode: "create" })}
-								>
-									<Plus />
-									Create new
-								</Button>
-							)}
-						</div>
-						<div className="relative">
-							<Search className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+				<DropdownMenuContent align="start" className="w-80">
+					<DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+						Organizations
+					</DropdownMenuLabel>
+					{(organizations?.length ?? 0) > SEARCH_FROM && (
+						<div className="relative px-1 pb-1">
+							<Search className="pointer-events-none absolute top-4 left-3.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
 							<Input
 								value={orgSearch}
 								onChange={(e) => setOrgSearch(e.target.value)}
@@ -181,8 +177,8 @@ export const OrgSwitcher = ({ collapsed }: { collapsed: boolean }) => {
 								className="h-8 pl-8"
 							/>
 						</div>
-					</div>
-					<div className="max-h-80 overflow-y-auto p-1">
+					)}
+					<div className="max-h-80 overflow-y-auto">
 						{filteredOrganizations?.length === 0 && (
 							<p className="px-2 py-6 text-center text-sm text-muted-foreground">
 								No organizations found
@@ -195,7 +191,7 @@ export const OrgSwitcher = ({ collapsed }: { collapsed: boolean }) => {
 							return (
 								<DropdownMenuItem
 									key={org.id}
-									className="group/org h-9 gap-2.5"
+									className="h-10 gap-2.5"
 									onSelect={async () => {
 										await authClient.organization.setActive({
 											organizationId: org.id,
@@ -203,12 +199,12 @@ export const OrgSwitcher = ({ collapsed }: { collapsed: boolean }) => {
 										window.location.reload();
 									}}
 								>
-									<OrgLogo logo={org.logo} />
+									<OrgAvatar name={org.name} logo={org.logo} />
 									<span className="flex-1 truncate font-medium">
 										{org.name}
 									</span>
 									{org.id === activeOrganization?.id && (
-										<Check className="size-3.5" />
+										<Check className="size-4" />
 									)}
 									<DefaultOrgStar
 										isDefault={org.members?.[0]?.isDefault ?? false}
@@ -253,6 +249,18 @@ export const OrgSwitcher = ({ collapsed }: { collapsed: boolean }) => {
 							);
 						})}
 					</div>
+					{canCreateOrganization && (
+						<>
+							<DropdownMenuSeparator />
+							<DropdownMenuItem
+								className="h-8"
+								onSelect={() => openOrgDialog({ mode: "create" })}
+							>
+								<Plus className="text-muted-foreground" />
+								New organization
+							</DropdownMenuItem>
+						</>
+					)}
 				</DropdownMenuContent>
 			</DropdownMenu>
 			{orgDialog?.mode === "edit" && (
@@ -319,17 +327,24 @@ export const OrgSwitcher = ({ collapsed }: { collapsed: boolean }) => {
 	);
 };
 
-const OrgLogo = ({ logo }: { logo?: string | null }) => {
-	const { config: whitelabeling } = useWhitelabeling();
+const OrgAvatar = ({ name, logo }: { name?: string; logo?: string | null }) => {
+	const { config } = useWhitelabeling();
 	return (
-		<span className="flex size-6 flex-none items-center justify-center rounded-sm border">
-			<Logo
-				className="size-5"
-				logoUrl={logo || whitelabeling?.logoUrl || undefined}
-				logoLightUrl={
-					logo ? undefined : whitelabeling?.logoLightUrl || undefined
-				}
-			/>
+		<span
+			aria-hidden
+			className="flex size-6 flex-none items-center justify-center overflow-hidden rounded-full"
+		>
+			{logo ? (
+				<img src={logo} alt="" className="size-full object-cover" />
+			) : (
+				name && (
+					<Logo
+						className="size-5"
+						logoUrl={config?.logoUrl || undefined}
+						logoLightUrl={config?.logoLightUrl || undefined}
+					/>
+				)
+			)}
 		</span>
 	);
 };

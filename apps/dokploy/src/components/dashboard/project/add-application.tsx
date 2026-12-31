@@ -1,11 +1,10 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { useNavigate } from "@tanstack/react-router";
-import { AppWindow, Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { CreateMenuItemContent } from "~/components/dashboard/project/create-menu-item";
 import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
@@ -16,7 +15,6 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
-import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
 import {
 	Form,
 	FormControl,
@@ -57,14 +55,14 @@ type AddTemplate = z.infer<typeof AddTemplateSchema>;
 
 interface Props {
 	trigger?: React.ReactNode;
-	onClose?: () => void;
+	defaultOpen?: boolean;
 	environmentId: string;
 	projectName?: string;
 }
 
 export const AddApplication = ({
 	trigger,
-	onClose,
+	defaultOpen = false,
 	environmentId,
 	projectName,
 }: Props) => {
@@ -74,12 +72,7 @@ export const AddApplication = ({
 	const { data: webServerSettings } =
 		api.settings.getWebServerSettings.useQuery();
 	const showLocalOption = !isCloud && !webServerSettings?.remoteServersOnly;
-	const [visible, setVisible] = useState(false);
-	const wasOpen = useRef(false);
-	useEffect(() => {
-		if (wasOpen.current && !visible) onClose?.();
-		wasOpen.current = visible;
-	}, [visible, onClose]);
+	const [visible, setVisible] = useState(defaultOpen);
 	const slug = slugify(projectName);
 	const { data: servers } = api.server.withSSHKey.useQuery();
 
@@ -133,18 +126,7 @@ export const AddApplication = ({
 
 	return (
 		<Dialog open={visible} onOpenChange={setVisible}>
-			{trigger ? (
-				<DialogTrigger asChild>{trigger}</DialogTrigger>
-			) : (
-				<DialogTrigger className="w-full">
-					<DropdownMenuItem
-						className="w-full cursor-pointer"
-						onSelect={(e) => e.preventDefault()}
-					>
-						<CreateMenuItemContent icon={AppWindow} label="Application" />
-					</DropdownMenuItem>
-				</DialogTrigger>
-			)}
+			{trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>New application</DialogTitle>

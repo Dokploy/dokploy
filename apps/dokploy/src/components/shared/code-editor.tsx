@@ -23,13 +23,14 @@ import { useTheme } from "next-themes";
 import { cn } from "~/lib/utils";
 
 const appSurface = {
-	background: "var(--background)",
+	background: "var(--editor)",
 	foreground: "var(--foreground)",
 	caret: "var(--foreground)",
-	gutterBackground: "var(--card)",
-	gutterForeground: "var(--muted-foreground)",
-	gutterBorder: "var(--border)",
-	lineHighlight: "color-mix(in oklab, var(--accent) 70%, transparent)",
+	gutterBackground: "transparent",
+	gutterForeground:
+		"color-mix(in oklab, var(--muted-foreground) 60%, transparent)",
+	gutterBorder: "transparent",
+	lineHighlight: "color-mix(in oklab, var(--accent) 50%, transparent)",
 };
 
 const darkTheme = githubDarkInit({ settings: appSurface });

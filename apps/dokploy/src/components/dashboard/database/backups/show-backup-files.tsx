@@ -140,7 +140,7 @@ export const ShowBackupFiles = ({ backupId }: Props) => {
 										</TableCell>
 										<TableCell>
 											<Button
-												variant="ghost"
+												variant="outline"
 												size="icon"
 												className="size-8"
 												disabled={download.isPending}

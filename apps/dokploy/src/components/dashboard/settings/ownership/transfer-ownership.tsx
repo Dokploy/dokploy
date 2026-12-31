@@ -149,7 +149,7 @@ export const TransferOwnership = () => {
 							</span>{" "}
 							to accept. Expires {new Date(pending.expiresAt).toLocaleString()}.
 						</p>
-						<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+						<div className="flex flex-wrap gap-2 max-sm:*:flex-1 sm:justify-end">
 							<Button
 								size="sm"
 								variant="outline"

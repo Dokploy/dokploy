@@ -161,7 +161,7 @@ function Invitation() {
 			if (isCloud) {
 				pushToDataLayer("sign_up", { method: "invitation" });
 			}
-			navigate({ to: "/projects" });
+			navigate({ to: "/home" });
 		} catch {
 			toast.error("An error occurred while creating your account");
 		}

@@ -1,4 +1,5 @@
 @import "./inter.css";
+@import "@fontsource-variable/geist-mono";
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -10,11 +11,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-	--text-xs: 0.8125rem;
-	--text-sm: 0.9375rem;
 	--font-sans:
 		"Inter Variable", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
 		"Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+	--font-title: "Geist Mono Variable", ui-monospace, monospace;
 
 	--breakpoint-3xl: 1920px;
 
@@ -116,15 +116,6 @@
 		line-height: inherit;
 	}
 
-	.cm-editor.cm-focused {
-		@apply outline-hidden;
-	}
-
-	/* CodeMirror paints the active line behind the placeholder. */
-	.cm-editor .cm-activeLine:has(.cm-placeholder) {
-		background-color: transparent;
-	}
-
 	.compose-file-editor .cm-editor {
 		@apply min-h-100;
 	}
@@ -164,6 +155,26 @@
 	@apply font-mono;
 }
 
+/* CodeMirror injects its styles outside any layer, so these can't live in @layer utilities. */
+html .cm-editor {
+	&.cm-focused {
+		outline: none;
+	}
+
+	.cm-content {
+		padding-block: 0.625rem;
+	}
+
+	.cm-gutters {
+		border: 0;
+	}
+
+	/* CodeMirror paints the active line behind the placeholder. */
+	&:has(.cm-placeholder) :is(.cm-activeLine, .cm-activeLineGutter) {
+		background-color: transparent;
+	}
+}
+
 /* HubSpot Widget - Force light color-scheme to prevent white background */
 #hubspot-messages-iframe-container,
 #hubspot-messages-iframe-container * {
@@ -177,6 +188,11 @@
 
 #hubspot-conversations-iframe {
 	color-scheme: light !important;
+}
+
+/* The floating chat button covers page actions, so the chat opens from the sidebar instead. */
+#hubspot-messages-iframe-container:not(:has(> .active)) {
+	visibility: hidden !important;
 }
 
 :root {
@@ -227,31 +243,37 @@
 }
 
 html {
-	--background: #000000;
-	--foreground: #fafafa;
-	--card: #0a0a0a;
-	--card-foreground: #fafafa;
-	--popover: #0a0a0a;
-	--popover-foreground: #fafafa;
-	--primary: #fafafa;
-	--primary-foreground: #000000;
-	--secondary: #141414;
-	--secondary-foreground: #fafafa;
-	--muted: #111111;
-	--muted-foreground: #a1a1a1;
-	--accent: #141414;
-	--accent-foreground: #fafafa;
+	--background: #181818;
+	--foreground: #ededed;
+	--card: #1f1f1f;
+	--card-foreground: #ededed;
+	--card-head: #1c1c1c;
+	--card-hover: #262626;
+	--card-head-hover: #232323;
+	--popover: #222222;
+	--popover-foreground: #ededed;
+	--primary: #ededed;
+	--primary-foreground: #181818;
+	--secondary: #2a2a2a;
+	--secondary-foreground: #ededed;
+	--muted: #262626;
+	--muted-foreground: #a6a6a6;
+	--accent: #2a2a2a;
+	--accent-foreground: #ededed;
 	--destructive: #fb2c36;
-	--border: #1f1f1f;
-	--input: #262626;
-	--ring: #525252;
+	--border: #303030;
+	--input: #3a3a3a;
+	/* See-through, so a field is a touch lighter than whatever it sits on. */
+	--field: rgb(255 255 255 / 0.04);
+	--editor: rgb(0 0 0 / 0.2);
+	--ring: #666666;
 	--radius: 0.5rem;
 	--overlay: rgba(0, 0, 0, 0.7);
-	--sidebar: #0a0a0a;
-	--sidebar-foreground: #fafafa;
-	--sidebar-border: #1f1f1f;
-	--sidebar-accent: #1c1c1c;
-	--sidebar-accent-foreground: #fafafa;
+	--sidebar: #121212;
+	--sidebar-foreground: #ededed;
+	--sidebar-border: #2a2a2a;
+	--sidebar-accent: #242424;
+	--sidebar-accent-foreground: #ededed;
 	--destructive-foreground: #fafafa;
 	--chart-1: hsl(220 70% 50%);
 	--chart-2: hsl(340 75% 55%);
@@ -265,30 +287,35 @@ html {
 }
 
 html.light {
-	--background: #ffffff;
-	--foreground: #0a0a0a;
-	--card: #fafafa;
-	--card-foreground: #0a0a0a;
-	--popover: #ffffff;
-	--popover-foreground: #0a0a0a;
-	--primary: #0a0a0a;
-	--primary-foreground: #ffffff;
-	--secondary: #f4f4f4;
-	--secondary-foreground: #0a0a0a;
-	--muted: #f5f5f5;
-	--muted-foreground: #666666;
-	--accent: #f0f0f0;
-	--accent-foreground: #0a0a0a;
-	--destructive: #e7000b;
-	--border: #e5e5e5;
-	--input: #e0e0e0;
-	--ring: #a3a3a3;
+	--background: #f1f1f0;
+	--foreground: #262626;
+	--card: #f6f6f5;
+	--card-foreground: #262626;
+	--card-head: #f2f2f1;
+	--card-hover: #ebebea;
+	--card-head-hover: #e7e7e6;
+	--popover: #f8f8f7;
+	--popover-foreground: #262626;
+	--primary: #2b2b2b;
+	--primary-foreground: #f8f8f7;
+	--secondary: #e5e5e4;
+	--secondary-foreground: #262626;
+	--muted: #e6e6e5;
+	--muted-foreground: #5c5c5c;
+	--accent: #e1e1e0;
+	--accent-foreground: #262626;
+	--destructive: #c9101a;
+	--border: #d8d8d6;
+	--input: #cdcdcb;
+	--field: rgb(255 255 255 / 0.6);
+	--editor: var(--field);
+	--ring: #8f8f8f;
 	--overlay: rgba(0, 0, 0, 0.35);
-	--sidebar: #fafafa;
-	--sidebar-foreground: #0a0a0a;
-	--sidebar-border: #e5e5e5;
-	--sidebar-accent: #ebebeb;
-	--sidebar-accent-foreground: #0a0a0a;
+	--sidebar: #e8e8e7;
+	--sidebar-foreground: #262626;
+	--sidebar-border: #d8d8d6;
+	--sidebar-accent: #dadad8;
+	--sidebar-accent-foreground: #262626;
 	--chart-1: hsl(173 58% 39%);
 	--chart-2: hsl(12 76% 61%);
 	--chart-3: hsl(197 37% 24%);
@@ -306,6 +333,11 @@ html.light {
 
 	html {
 		scrollbar-gutter: stable;
+	}
+
+	/* The app shell scrolls inside its panel, so the reserved gutter would show as an empty strip. */
+	html:has([data-app-shell]) {
+		scrollbar-gutter: auto;
 	}
 
 	body {
@@ -375,13 +407,12 @@ html.light {
 
 @utility app-label {
 	font-family: var(--font-sans);
-	font-size: 12px;
+	font-size: 11px;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 	color: var(--muted-foreground);
 }
 
-/* Centers page content at a max width while its scrollbar stays at the viewport edge. */
 @utility app-error {
 	display: block;
 	position: relative;
@@ -390,7 +421,7 @@ html.light {
 	border-radius: 8px;
 	background: var(--card);
 	color: color-mix(in srgb, var(--foreground) 85%, transparent);
-	font-size: 14px;
+	font-size: 13px;
 	line-height: 1.45;
 	overflow-wrap: anywhere;
 
@@ -418,121 +449,278 @@ html.light {
 	}
 }
 
-/* Reused dashboard components wrap themselves in Card chrome; inside page shells the outermost card becomes a flat section. */
-html :is(.app-flat, .app-service) [data-slot="card"]:not([data-slot="card"] *) {
+.app-state-idle {
+	--state: var(--muted-foreground);
+}
+
+.app-state-running {
+	--state: var(--color-green-600);
+
+	.dark & {
+		--state: var(--color-green-500);
+	}
+}
+
+.app-state-deploying {
+	--state: var(--color-yellow-600);
+
+	.dark & {
+		--state: var(--color-yellow-400);
+	}
+}
+
+.app-state-failed {
+	--state: var(--destructive);
+}
+
+@property --sweep {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+
+@keyframes app-sweep {
+	to {
+		--sweep: 360deg;
+	}
+}
+
+/* A card on the project canvas, tinted by --state. */
+@utility app-node {
+	border: 1px solid color-mix(in srgb, var(--state) 30%, var(--border));
+	background: color-mix(in srgb, var(--state) 8%, var(--card));
+	transition:
+		border-color 500ms,
+		background-color 500ms;
+
+	&:hover {
+		background: color-mix(in srgb, var(--state) 14%, var(--card-hover));
+	}
+
+	&[data-selected="true"] {
+		border-color: color-mix(in srgb, var(--state) 65%, var(--border));
+		background: color-mix(in srgb, var(--state) 18%, var(--card));
+	}
+
+	/* A light that runs around the border while an action is in progress. */
+	&[data-busy]::after {
+		content: "";
+		position: absolute;
+		inset: -1px;
+		padding: 1.5px;
+		border-radius: inherit;
+		background: conic-gradient(
+			from var(--sweep),
+			transparent 65%,
+			var(--state) 95%,
+			transparent
+		);
+		mask:
+			linear-gradient(#000 0 0) content-box exclude,
+			linear-gradient(#000 0 0);
+		pointer-events: none;
+
+		@media (prefers-reduced-motion: no-preference) {
+			animation: app-sweep 2.4s linear infinite;
+		}
+	}
+}
+
+/* app-sheet is a card. app-stack around it adds a heading, and then draws the border for both. */
+@utility app-stack {
+	border: 1px solid var(--border);
+	border-radius: var(--radius-xl);
+	background: color-mix(in srgb, var(--muted) 70%, var(--background));
+}
+
+@utility app-sheet {
+	position: relative;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-xl);
+	background: var(--card);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+.app-stack:has(> .app-sheet) {
+	background: var(--card);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+
+	&,
+	> :first-child {
+		transition: background-color 150ms;
+	}
+
+	> .app-sheet {
+		border: 0;
+		background: none;
+		box-shadow: none;
+	}
+
+	> :first-child:not(.app-sheet) {
+		border-bottom: 1px solid var(--border);
+		border-radius: calc(var(--radius-xl) - 1px) calc(var(--radius-xl) - 1px) 0 0;
+		background: var(--card-head);
+	}
+}
+
+/* Fills the clickable app-stack it is on, or the one inside it. */
+.app-stack-hover:hover {
+	--card: var(--card-hover);
+	--card-head: var(--card-head-hover);
+}
+
+/* The icon buttons at the end of a list row get a box, so they read as buttons without hovering. */
+.app-row-actions {
+	gap: 0.5rem;
+
+	[data-variant="ghost"][data-size^="icon"] {
+		border-color: var(--border);
+
+		&:not(:hover, [aria-expanded="true"]) {
+			background-color: color-mix(in srgb, var(--input) 30%, transparent);
+		}
+	}
+}
+
+/* A list toolbar becomes the heading of the list right below it: the negative margin eats their 0.75rem gap. */
+.app-toolbar:has(+ .app-sheet) {
+	margin-bottom: -0.75rem;
+	padding: 0.375rem 1rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+	background: var(--card-head);
+
+	> p {
+		font-size: 12px;
+		letter-spacing: 0.025em;
+	}
+
+	+ .app-sheet {
+		border-top: 0;
+		border-top-left-radius: 0;
+		border-top-right-radius: 0;
+	}
+}
+
+/* A list that fills a sheet uses the sheet's own border. */
+.app-sheet > :is(.app-sheet, .app-empty):only-child {
+	border: 0;
+	background: none;
+	box-shadow: none;
+}
+
+/* Reused dashboard components bring their own Card; inside page shells the outermost one gets the same look. */
+:is(.app-flat, [aria-label="Service details"])
+[data-slot="card"]:not([data-slot="card"] *) {
 	max-width: none;
 	margin-inline: 0;
-	padding-inline: 0;
-	background: transparent;
-	box-shadow: none;
-}
+	padding: 0;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-xl);
+	background: var(--card);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
 
-html
-	:is(.app-flat, .app-service)
-	[data-slot="card"]:not([data-slot="card"] *)
-	:is(
-		[data-slot="card-header"],
-		[data-slot="card-content"],
-		[data-slot="card-footer"]
-	):not([data-slot="card"] [data-slot="card"] *) {
-	padding-inline: 0;
-}
+	> div:not([data-slot]) {
+		padding: 0;
+		background: none;
+		box-shadow: none;
+	}
 
-html
-	:is(.app-flat, .app-service)
-	[data-slot="card"]:not([data-slot="card"] *)
-	> div {
-	padding-inline: 0;
-	background: transparent;
-	box-shadow: none;
-}
-
-html
-	:is(.app-flat, .app-service)
-	[data-slot="card"]:not([data-slot="card"] *)
-	[data-slot="card-title"]:not([data-slot="card"] [data-slot="card"] *) {
-	font-size: 16px;
-	font-weight: 600;
-	letter-spacing: -0.01em;
-	line-height: 1.4;
-}
-
-html
-	:is(.app-flat, .app-service)
-	[data-slot="card"]:not([data-slot="card"] *)
-	:is([data-slot="card-title"], [data-slot="card-header"]):not(
-		[data-slot="card"] [data-slot="card"] *
-	)
-	> svg {
-	display: none;
-}
-
-html
-	:is(.app-flat, .app-service)
-	[data-slot="card"]:not([data-slot="card"] *)
-	[data-slot="card-description"]:not([data-slot="card"] [data-slot="card"] *) {
-	font-size: 14px;
-	color: var(--muted-foreground);
-}
-
-html
-	:is(.app-flat, .app-service)
-	[data-slot="card"]:not([data-slot="card"] *)
-	[data-slot="card-content"]:not([data-slot="card"] [data-slot="card"] *) {
-	border-top-width: 0;
-	padding-top: 0.75rem;
-}
-
-html .app-flat [data-slot="card"]:not([data-slot="card"] *) {
-	padding-block: 0;
-}
-
-html
-	.app-flat
-	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-header"]:not([data-slot="card"] [data-slot="card"] *) {
-	padding-top: 0;
-	padding-bottom: 0;
-}
+		min-height: 2rem;
+		padding: 0.375rem 1rem;
+		align-items: center;
+		gap: 0.125rem 0.75rem;
+		border-radius: calc(var(--radius-xl) - 1px) calc(var(--radius-xl) - 1px) 0 0;
+		background: var(--card-head);
 
-html
-	.app-flat
-	[data-slot="card"]:not([data-slot="card"] *)
+		&:not(:last-child) {
+			border-bottom: 1px solid var(--border);
+		}
+
+		> svg {
+			display: none;
+		}
+	}
+
+	[data-slot="card-title"]:not([data-slot="card"] [data-slot="card"] *) {
+		font-size: 12px;
+		font-weight: 400;
+		letter-spacing: 0.025em;
+		line-height: 1.4;
+		color: var(--muted-foreground);
+
+		> svg {
+			display: none;
+		}
+	}
+
+	[data-slot="card-description"]:not([data-slot="card"] [data-slot="card"] *) {
+		font-size: 12px;
+		color: color-mix(in srgb, var(--muted-foreground) 75%, transparent);
+	}
+
 	[data-slot="card-content"]:not([data-slot="card"] [data-slot="card"] *) {
-	padding-bottom: 1rem;
+		position: relative;
+		padding: 1rem;
+		border: 0;
+
+		&:has(> :is(.app-sheet, .app-empty):only-child) {
+			padding: 0;
+
+			> * {
+				border: 0;
+				background: none;
+				box-shadow: none;
+			}
+		}
+	}
+
+	[data-slot="card-footer"]:not([data-slot="card"] [data-slot="card"] *) {
+		padding: 0.625rem 1rem;
+	}
 }
 
-/* A lone reused card repeats the heading of the tab or page it sits in (see useSoloCard). */
-html
-	[data-solo-card]
-	[data-slot="card"]:not([data-slot="card"] *)
+/* A lone reused card repeats the heading of the tab or page it sits in (see useSoloCard), so it drops its own and keeps only the content. */
+html [data-solo-card] [data-slot="card"]:not([data-slot="card"] *) {
+	border: 0;
+	background: none;
+	box-shadow: none;
+
 	:is([data-slot="card-title"], [data-slot="card-description"]):not(
-		[data-slot="card"] [data-slot="card"] *
-	) {
-	display: none;
-}
+			[data-slot="card"] [data-slot="card"] *
+		) {
+		display: none;
+	}
 
-html
-	[data-solo-card]
-	[data-slot="card"]:not([data-slot="card"] *)
-	[data-slot="card-header"]:not([data-slot="card"] [data-slot="card"] *):not(
-		:has(button, a, input, [role="combobox"])
-	) {
-	display: none;
-}
+	[data-slot="card-header"]:not([data-slot="card"] [data-slot="card"] *) {
+		justify-content: flex-end;
+		min-height: 0;
+		padding: 0 0 0.75rem;
+		background: none;
 
-html
-	[data-solo-card]
-	[data-slot="card"]:not([data-slot="card"] *)
-	:is([data-slot="card-header"], header):not(
-		[data-slot="card"] [data-slot="card"] *
-	) {
-	padding-block: 0;
-	justify-content: flex-end;
-}
+		&:not(:last-child) {
+			border-bottom: 0;
+		}
 
-html [data-solo-card] [data-slot="card"]:not([data-slot="card"] *) > div {
-	padding-top: 0;
+		&:not(:has(button, a, input, [role="combobox"])) {
+			display: none;
+		}
+
+		@media (width < 40rem) {
+			> :is(button, a, div:has(button, a)),
+			> div > :is(button, a) {
+				flex: 1;
+			}
+		}
+	}
+
+	[data-slot="card-content"]:not([data-slot="card"] [data-slot="card"] *) {
+		border: 1px solid var(--border);
+		border-radius: var(--radius-xl);
+		background: var(--card);
+		box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+	}
 }
 
 html
@@ -544,9 +732,9 @@ html
 		.app-field
 	) {
 	border-color: var(--input);
-	background-color: var(--background);
+	background-color: var(--field);
 	border-radius: 8px;
-	font-size: 14.5px;
+	font-size: 13.5px;
 	box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground) 3%, transparent);
 	transition:
 		border-color 0.15s,
@@ -596,13 +784,13 @@ html
 }
 
 html [data-slot="label"] {
-	font-size: 14px;
+	font-size: 13px;
 	font-weight: 500;
 	color: color-mix(in srgb, var(--foreground) 85%, transparent);
 }
 
 html p[id$="-form-item-message"] {
-	font-size: 13.5px;
+	font-size: 12.5px;
 	font-weight: 400;
 	color: color-mix(in srgb, var(--destructive) 55%, var(--muted-foreground));
 }
@@ -612,30 +800,6 @@ html
 	[data-settings-section]
 	:is([data-slot="card-description"], [data-slot="form-description"]) {
 	display: none;
-}
-
-/* In settings every reused card becomes its own block, so groups read as separate pieces. */
-html
-	.app-service
-	[data-settings-section]
-	[data-slot="card"]:not([data-slot="card"] *) {
-	gap: 1rem;
-	padding: 1.25rem;
-	border: 1px solid var(--border);
-	border-radius: 0.75rem;
-	background: transparent;
-}
-
-html
-	.app-service
-	[data-settings-section]
-	[data-slot="card"]:not([data-slot="card"] *)
-	> :is(
-		[data-slot="card-header"],
-		[data-slot="card-content"],
-		[data-slot="card-footer"]
-	) {
-	padding: 0;
 }
 
 /* Legacy cards put a decorative icon beside their title; in settings blocks it only adds noise. */
@@ -654,7 +818,7 @@ html [data-settings-section]:has(> div > [data-slot="card"]:only-child) > h3 {
 
 /* Column headers read as quiet labels so the data carries the weight. */
 html [data-slot="table-head"] {
-	font-size: 13px;
+	font-size: 12px;
 	font-weight: 400;
 	color: var(--muted-foreground);
 }
@@ -663,7 +827,7 @@ html [data-slot="table-head"] [data-slot="button"] {
 	height: 1.75rem;
 	padding-inline: 0.5rem;
 	margin-left: -0.5rem;
-	font-size: 13px;
+	font-size: 12px;
 	font-weight: 400;
 	color: var(--muted-foreground);
 }
@@ -676,6 +840,75 @@ html [data-slot="table-head"] [data-slot="button"] svg {
 
 html [data-slot="table-cell"] {
 	padding-block: 0.625rem;
+}
+
+.auth-wall {
+	display: grid;
+	/* A fixed row lets the columns overflow evenly, which keeps the middle card centered. */
+	grid-template-rows: minmax(0, 1fr);
+	grid-template-columns: minmax(3.5rem, 1fr) minmax(0, 22rem) minmax(
+			3.5rem,
+			1fr
+		);
+	gap: 1rem;
+	overflow: hidden;
+	/* The blocks are only a few shades lighter than the panel, so a plain gradient fade shows stripes. This one has noise mixed in. */
+	mask:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3ClinearGradient id='x'%3E%3Cstop stop-opacity='0'/%3E%3Cstop offset='.12'/%3E%3Cstop offset='.88'/%3E%3Cstop offset='1' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='y' x2='0' y2='1'%3E%3Cstop stop-opacity='0'/%3E%3Cstop offset='.2'/%3E%3Cstop offset='.8'/%3E%3Cstop offset='1' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cmask id='m' style='mask-type:alpha'%3E%3Crect width='100%25' height='100%25' fill='url(%23y)'/%3E%3C/mask%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' result='t'/%3E%3CfeComposite in='SourceGraphic' in2='t' operator='arithmetic' k2='1.2' k3='.4' k4='-.3'/%3E%3C/filter%3E%3Cg filter='url(%23n)'%3E%3Crect width='100%25' height='100%25' fill='url(%23x)' mask='url(%23m)'/%3E%3C/g%3E%3C/svg%3E")
+		0 0 / 100% 100% no-repeat;
+}
+
+/* Fades the dots at the sides and bottom, and thins them out behind the form so its text stays readable. */
+.auth-dots {
+	mask:
+		linear-gradient(to right, transparent, #000 25% 75%, transparent) intersect,
+		linear-gradient(to bottom, #000, transparent 96%) intersect,
+		radial-gradient(320px 340px at 50% 50%, rgb(0 0 0 / 0.12) 60%, #000 115%);
+}
+
+/* Two identical lists move left by one list width, so the loop has no visible jump. */
+.auth-marquee {
+	display: flex;
+	overflow: hidden;
+	mask: linear-gradient(to right, transparent, #000 12% 88%, transparent);
+
+	> ul {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: space-around;
+		gap: 2.5rem;
+		min-width: 100%;
+		padding-right: 2.5rem;
+		animation: auth-marquee linear infinite;
+	}
+
+	&:hover > ul {
+		animation-play-state: paused;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		mask: none;
+
+		> ul {
+			flex: 1;
+			flex-wrap: wrap;
+			justify-content: center;
+			gap: 1.25rem 2rem;
+			padding-right: 0;
+			animation: none;
+		}
+
+		> ul[aria-hidden] {
+			display: none;
+		}
+	}
+}
+
+@keyframes auth-marquee {
+	to {
+		transform: translateX(-100%);
+	}
 }
 
 /* Auth pages: a short fade for the card and a slow drift for the service graph behind it. */

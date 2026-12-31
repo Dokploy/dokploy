@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Check, ChevronsUpDown, LayoutGrid } from "lucide-react";
 import { useState } from "react";
+import { ProjectAvatar } from "~/components/shared/project-avatar";
 import {
 	Command,
 	CommandEmpty,
@@ -62,9 +63,11 @@ export const ProjectSwitcher = ({
 										onSelect={() => go(project.projectId)}
 										className="h-9 gap-2.5"
 									>
-										<span className="flex size-5 flex-none items-center justify-center rounded-[5px] bg-input text-[11px] font-semibold uppercase">
-											{project.name.slice(0, 2)}
-										</span>
+										<ProjectAvatar
+											name={project.name}
+											icon={project.icon}
+											className="size-5 rounded-[5px] bg-input text-[10px] font-semibold"
+										/>
 										<span className="flex-1 truncate">{project.name}</span>
 										{project.projectId === projectId && (
 											<Check className="size-3.5" />

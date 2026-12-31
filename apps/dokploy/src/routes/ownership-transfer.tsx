@@ -51,7 +51,7 @@ function OwnershipTransfer() {
 		>
 			{isLoading ? null : !transfer ? (
 				<Button asChild className="w-full">
-					<Link to="/projects">
+					<Link to="/home">
 						Go to Dashboard
 						<ArrowRight />
 					</Link>
@@ -82,7 +82,7 @@ function OwnershipTransfer() {
 							Expires on {new Date(transfer.expiresAt).toLocaleString()}.
 						</p>
 					</div>
-					<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+					<div className="flex flex-wrap gap-2 max-sm:*:flex-1 sm:justify-end">
 						<DialogAction
 							title="Decline Ownership Transfer"
 							description="The current owner will keep ownership of the instance."
@@ -92,7 +92,7 @@ function OwnershipTransfer() {
 									.then(async () => {
 										toast.success("Ownership transfer declined");
 										await utils.ownershipTransfer.invalidate();
-										navigate({ to: "/projects" });
+										navigate({ to: "/home" });
 									})
 									.catch((err) => {
 										toast.error(
@@ -119,7 +119,7 @@ function OwnershipTransfer() {
 									.then(async () => {
 										toast.success("You are now the owner of this instance");
 										await utils.invalidate();
-										navigate({ to: "/projects" });
+										navigate({ to: "/home" });
 									})
 									.catch((err) => {
 										toast.error(

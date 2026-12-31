@@ -3,7 +3,6 @@ import {
 	BookText,
 	CheckIcon,
 	Globe,
-	LayoutTemplate,
 	ListFilter,
 	Loader2,
 	Plus,
@@ -21,7 +20,6 @@ import {
 	useState,
 } from "react";
 import { toast } from "sonner";
-import { CreateMenuItemContent } from "~/components/dashboard/project/create-menu-item";
 import { GithubIcon } from "~/components/icons/data-tools-icons";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { warnSkippedDomains } from "~/components/shared/skipped-domains-toast";
@@ -43,7 +41,6 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
-import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import {
@@ -69,23 +66,18 @@ type Template = RouterOutputs["compose"]["templates"][number];
 
 interface Props {
 	trigger?: React.ReactNode;
-	onClose?: () => void;
+	defaultOpen?: boolean;
 	environmentId: string;
 	baseUrl?: string;
 }
 
 export const AddTemplate = ({
 	trigger,
-	onClose,
+	defaultOpen = false,
 	environmentId,
 	baseUrl,
 }: Props) => {
-	const [open, setOpen] = useState(false);
-	const wasOpen = useRef(false);
-	useEffect(() => {
-		if (wasOpen.current && !open) onClose?.();
-		wasOpen.current = open;
-	}, [open, onClose]);
+	const [open, setOpen] = useState(defaultOpen);
 	const [query, setQuery] = useState("");
 	const deferredQuery = useDeferredValue(query);
 	const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -187,18 +179,7 @@ export const AddTemplate = ({
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			{trigger ? (
-				<DialogTrigger asChild>{trigger}</DialogTrigger>
-			) : (
-				<DialogTrigger className="w-full">
-					<DropdownMenuItem
-						className="w-full cursor-pointer"
-						onSelect={(e) => e.preventDefault()}
-					>
-						<CreateMenuItemContent icon={LayoutTemplate} label="Template" />
-					</DropdownMenuItem>
-				</DialogTrigger>
-			)}
+			{trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
 			<DialogContent className="flex h-[85vh] flex-col gap-0 p-0 sm:max-w-5xl">
 				<DialogHeader className="gap-3 border-b border-border px-5 pt-5 pb-4">
 					<DialogTitle className="flex items-baseline gap-2">
@@ -348,7 +329,7 @@ const TemplateCard = memo(
 			<button
 				type="button"
 				onClick={() => onSelect(template)}
-				className="flex h-full w-full items-start gap-3 rounded-lg border border-border p-3 text-left transition-colors hover:border-muted-foreground/30 hover:bg-accent"
+				className="flex h-full w-full items-start gap-3 rounded-lg border border-border p-3 text-left transition-colors hover:bg-accent"
 			>
 				<span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-card">
 					<img
@@ -364,7 +345,7 @@ const TemplateCard = memo(
 						<span className="truncate text-sm font-medium">
 							{template.name}
 						</span>
-						<span className="shrink-0 font-mono text-[12px] text-muted-foreground">
+						<span className="shrink-0 font-mono text-[11px] text-muted-foreground">
 							{template.version}
 						</span>
 					</span>

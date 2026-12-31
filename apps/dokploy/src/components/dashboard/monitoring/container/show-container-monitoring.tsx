@@ -67,7 +67,8 @@ interface ContainerMetric {
 }
 
 interface Props {
-	appName: string;
+	/** Shows all containers of the service when left out. */
+	appName?: string;
 	serviceId?: string;
 	serverId?: string;
 	toolbar?: ReactNode;
@@ -87,7 +88,7 @@ export const ContainerMonitoring = ({
 		error: queryError,
 	} = api.server.getAgentContainerMetrics.useQuery(
 		{ serverId, serviceId, appName, range },
-		{ refetchInterval: 60_000, enabled: !!appName },
+		{ refetchInterval: 60_000, enabled: !!(appName || serviceId) },
 	);
 
 	const historicalData: ContainerMetric[] =
@@ -143,7 +144,9 @@ export const ContainerMonitoring = ({
 				<div className="max-w-xl text-center">
 					<p className="mb-2 text-base font-medium leading-none text-muted-foreground">
 						Error fetching metrics for{" "}
-						<strong className="text-primary">{appName}</strong>
+						<strong className="text-primary">
+							{appName ?? "this service"}
+						</strong>
 					</p>
 					<p className="whitespace-pre-line text-sm text-destructive">
 						{queryError instanceof Error

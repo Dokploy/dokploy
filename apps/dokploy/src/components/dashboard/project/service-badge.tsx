@@ -1,16 +1,57 @@
+import type { ComponentType } from "react";
+import {
+	AzureDevopsIcon,
+	BitbucketIcon,
+	DockerIcon,
+	GiteaIcon,
+	GithubIcon,
+	GitlabIcon,
+} from "~/components/icons/data-tools-icons";
 import { ServiceTypeIcon } from "~/components/shared/service-type-icon";
+import { cn } from "~/lib/utils";
 import type { CanvasService } from "./services";
 
-export const ServiceBadge = ({
+const SOURCE_ICONS: Record<string, ComponentType<{ className?: string }>> = {
+	github: GithubIcon,
+	gitlab: GitlabIcon,
+	bitbucket: BitbucketIcon,
+	gitea: GiteaIcon,
+	"azure-devops": AzureDevopsIcon,
+	docker: DockerIcon,
+};
+
+export const ServiceIcon = ({
 	service,
+	className,
 }: {
-	service: Pick<CanvasService, "type" | "icon">;
-}) => (
-	<span className="flex-none text-muted-foreground">
+	service: Pick<CanvasService, "type" | "icon" | "source">;
+	className?: string;
+}) => {
+	const SourceIcon = SOURCE_ICONS[service.source ?? ""];
+	return SourceIcon && !service.icon ? (
+		<SourceIcon className={className} />
+	) : (
 		<ServiceTypeIcon
 			type={service.type}
 			icon={service.icon}
-			className="size-5.5 stroke-[1.5]"
+			className={className}
 		/>
+	);
+};
+
+export const ServiceBadge = ({
+	service,
+	className,
+}: {
+	service: Pick<CanvasService, "type" | "icon" | "source">;
+	className?: string;
+}) => (
+	<span
+		className={cn(
+			"flex size-8 flex-none items-center justify-center rounded-md border border-input bg-muted",
+			className,
+		)}
+	>
+		<ServiceIcon service={service} className="size-4" />
 	</span>
 );

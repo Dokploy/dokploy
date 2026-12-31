@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { DatabaseBackup, SearchX } from "lucide-react";
 import { useState } from "react";
-import { formatDuration } from "~/components/dashboard/services/deployments-table";
 import {
 	EmptyState,
 	LIST_ROW,
@@ -12,6 +11,7 @@ import {
 	StatusPill,
 } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
+import { formatDeploymentDuration } from "~/lib/deployment-duration";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 import { BackupSchedules } from "./backup-schedules";
@@ -35,8 +35,8 @@ const COLUMNS = [
 	{ column: "status", label: "Status", first: "asc" },
 ] as const;
 
-const durationMs = ({ startedAt, finishedAt }: Backup) =>
-	startedAt
+const durationMs = ({ startedAt, finishedAt, status }: Backup) =>
+	startedAt && (finishedAt || status === "running")
 		? (finishedAt ? Date.parse(finishedAt) : Date.now()) - Date.parse(startedAt)
 		: 0;
 
@@ -127,7 +127,7 @@ export const BackupsList = ({ search, onSearchChange }: ListProps) => {
 				<BackupSchedules schedules={matchingSchedules} />
 			)}
 			<section className="flex flex-col gap-3.5">
-				<h2 className="text-lg font-medium tracking-[-0.02em]">History</h2>
+				<h2 className="text-sm font-medium">History</h2>
 				{backups.length === 0 ? (
 					<p className="text-sm text-muted-foreground">
 						No runs yet. They show up here once a backup runs.
@@ -189,6 +189,7 @@ export const BackupsList = ({ search, onSearchChange }: ListProps) => {
 							/>
 						) : (
 							<ListTable
+								className="max-lg:[&_:is(th,td):nth-child(3)]:hidden max-lg:[&_:is(th,td):nth-child(4)]:hidden"
 								columns={COLUMNS.map((column) => (
 									<SortHeader
 										key={column.column}
@@ -236,7 +237,11 @@ export const BackupsList = ({ search, onSearchChange }: ListProps) => {
 													"whitespace-nowrap text-muted-foreground tabular-nums",
 												)}
 											>
-												{formatDuration(backup.startedAt, backup.finishedAt)}
+												{formatDeploymentDuration(
+													backup.startedAt,
+													backup.finishedAt,
+													backup.status,
+												)}
 											</td>
 											<td className={LIST_TD}>
 												{status && (

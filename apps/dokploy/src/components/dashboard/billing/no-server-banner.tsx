@@ -1,6 +1,14 @@
 import { useNavigate } from "@tanstack/react-router";
-import { CreditCard, ServerIcon } from "lucide-react";
+import { ArrowRight, CreditCard, ServerIcon } from "lucide-react";
+import {
+	HangingSign,
+	signActionClass,
+} from "~/components/layouts/hanging-sign";
 import { api } from "~/utils/api";
+
+const Arrow = () => (
+	<ArrowRight className="size-3.5 transition-transform group-hover/action:translate-x-0.5 motion-reduce:transition-none" />
+);
 
 export const NoServerBanner = () => {
 	const navigate = useNavigate();
@@ -13,26 +21,26 @@ export const NoServerBanner = () => {
 
 	if (status?.planSkipped) {
 		return (
-			<div
-				data-banner
-				className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 mx-4 rounded-lg border border-border bg-card px-4 py-2 text-[14px] text-muted-foreground"
-			>
-				<span className="flex items-center gap-2">
-					<CreditCard className="size-3.5 shrink-0" />
-					Choose a plan to start deploying.
+			<HangingSign icon={CreditCard}>
+				<span className="truncate">
+					<span className="sm:hidden">No plan yet</span>
+					<span className="max-sm:hidden">
+						Choose a plan to start deploying
+					</span>
 				</span>
 				{status.canManageBilling && (
 					<button
 						type="button"
-						className="font-medium text-foreground hover:underline"
+						className={signActionClass}
 						onClick={() =>
 							navigate({ to: "/onboarding", search: { onboarding: "plan" } })
 						}
 					>
-						Choose a plan →
+						Choose a plan
+						<Arrow />
 					</button>
 				)}
-			</div>
+			</HangingSign>
 		);
 	}
 
@@ -46,23 +54,21 @@ export const NoServerBanner = () => {
 	}
 
 	return (
-		<div
-			data-banner
-			className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 mx-4 rounded-lg border border-border bg-card px-4 py-2 text-[14px] text-muted-foreground"
-		>
-			<span className="flex items-center gap-2">
-				<ServerIcon className="size-3.5 shrink-0" />
-				Connect a server to start deploying.
+		<HangingSign icon={ServerIcon}>
+			<span className="truncate">
+				Connect a server
+				<span className="max-sm:hidden"> to start deploying</span>
 			</span>
 			<button
 				type="button"
-				className="font-medium text-foreground hover:underline"
+				className={signActionClass}
 				onClick={() =>
 					navigate({ to: "/infrastructure", search: { addServer: true } })
 				}
 			>
-				Add a server →
+				Add a server
+				<Arrow />
 			</button>
-		</div>
+		</HangingSign>
 	);
 };

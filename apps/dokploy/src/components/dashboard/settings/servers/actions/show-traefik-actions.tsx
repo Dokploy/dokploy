@@ -1,3 +1,12 @@
+import {
+	ChevronDown,
+	LayoutDashboard,
+	Network,
+	RotateCw,
+	ScrollText,
+	Tag,
+	Variable,
+} from "lucide-react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -76,9 +85,10 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 					variant="outline"
 				>
 					Traefik
+					<ChevronDown className="opacity-60" />
 				</Button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent className="w-56" align="start">
+			<DropdownMenuContent className="w-56" align="start" collisionPadding={32}>
 				<DropdownMenuLabel>Actions</DropdownMenuLabel>
 				<DropdownMenuSeparator />
 				<DropdownMenuGroup>
@@ -98,6 +108,7 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 						className="cursor-pointer"
 						disabled={isReloadHealthCheckExecuting}
 					>
+						<RotateCw />
 						<span>Reload</span>
 					</DropdownMenuItem>
 					<ShowModalLogs
@@ -109,6 +120,7 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 							onSelect={(e) => e.preventDefault()}
 							className="cursor-pointer"
 						>
+							<ScrollText />
 							View Logs
 						</DropdownMenuItem>
 					</ShowModalLogs>
@@ -117,6 +129,7 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 							onSelect={(e) => e.preventDefault()}
 							className="cursor-pointer"
 						>
+							<Variable />
 							<span>Modify Environment</span>
 						</DropdownMenuItem>
 					</EditTraefikEnv>
@@ -163,6 +176,7 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 							onSelect={(e) => e.preventDefault()}
 							className="w-full cursor-pointer"
 						>
+							<LayoutDashboard />
 							<span>
 								{haveTraefikDashboardPortEnabled ? "Disable" : "Enable"}{" "}
 								Dashboard
@@ -174,6 +188,7 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 							onSelect={(e) => e.preventDefault()}
 							className="cursor-pointer"
 						>
+							<Network />
 							<span>Additional Port Mappings</span>
 						</DropdownMenuItem>
 					</ManageTraefikPorts>
@@ -183,6 +198,7 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 							onSelect={(e) => e.preventDefault()}
 							className="cursor-pointer"
 						>
+							<Tag />
 							<span>Check Version</span>
 						</DropdownMenuItem>
 					</UpdateTraefikVersion>

@@ -225,7 +225,7 @@ export const ShowResources = ({ id, type }: Props) => {
 												step={256}
 												placeholder={profilePlaceholder(
 													"memoryLimit",
-													"No limit",
+													"e.g. 512",
 												)}
 												disabled={locked}
 											/>
@@ -248,7 +248,7 @@ export const ShowResources = ({ id, type }: Props) => {
 												step={256}
 												placeholder={profilePlaceholder(
 													"memoryReservation",
-													"None",
+													"e.g. 256",
 												)}
 												disabled={locked}
 											/>
@@ -270,7 +270,7 @@ export const ShowResources = ({ id, type }: Props) => {
 												unit="CPU"
 												factor={NANO_CPU}
 												step={0.25}
-												placeholder={profilePlaceholder("cpuLimit", "No limit")}
+												placeholder={profilePlaceholder("cpuLimit", "e.g. 1")}
 												disabled={locked}
 											/>
 										</FormControl>
@@ -292,7 +292,7 @@ export const ShowResources = ({ id, type }: Props) => {
 												step={0.25}
 												placeholder={profilePlaceholder(
 													"cpuReservation",
-													"None",
+													"e.g. 0.5",
 												)}
 												disabled={locked}
 											/>

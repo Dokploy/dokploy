@@ -21,9 +21,6 @@ interface Props {
 	onViewChange: (view: "grid" | "list") => void;
 }
 
-const ON = "bg-accent text-foreground";
-const OFF = "text-muted-foreground hover:text-foreground";
-
 export const ProjectsToolbar = ({
 	query,
 	onQueryChange,
@@ -38,9 +35,9 @@ export const ProjectsToolbar = ({
 	const { data: permissions } = api.user.getPermissions.useQuery();
 
 	return (
-		<div className="flex flex-wrap items-center gap-2.5">
-			<label className="app-field flex h-9 max-w-xs flex-[1_1_160px] items-center gap-2.5 border px-3">
-				<Search className="size-3.5 flex-none text-muted-foreground" />
+		<div className="flex flex-wrap items-center gap-3">
+			<label className="app-field flex h-10 basis-full items-center sm:max-w-[380px] sm:flex-[1_1_280px] gap-2.5 border px-3">
+				<Search className="size-4 flex-none text-muted-foreground" />
 				<span className="sr-only">Search projects</span>
 				<input
 					type="search"
@@ -60,12 +57,17 @@ export const ProjectsToolbar = ({
 					}))}
 					selectedTags={tagIds}
 					onTagsChange={onTagIdsChange}
+					className="max-sm:order-1"
 				/>
 			)}
 			<Select value={sort} onValueChange={onSortChange}>
-				<SelectTrigger size="sm" aria-label="Sort projects" className="w-44">
+				<SelectTrigger
+					size="sm"
+					aria-label="Sort projects"
+					className="min-w-0 max-sm:flex-1 sm:w-44"
+				>
 					<ArrowUpDown className="size-3.5 text-muted-foreground" />
-					<span className="flex-1 text-left">
+					<span className="min-w-0 flex-1 truncate text-left">
 						<SelectValue />
 					</span>
 				</SelectTrigger>
@@ -78,7 +80,8 @@ export const ProjectsToolbar = ({
 					<SelectItem value="services-asc">Least services</SelectItem>
 				</SelectContent>
 			</Select>
-			<div className="ml-auto flex h-9 gap-0.5 rounded-lg border border-input p-0.5">
+			<span className="flex-1 max-sm:hidden" />
+			<div className="flex border border-input overflow-hidden rounded-lg max-sm:order-2">
 				<ViewButton
 					label="Grid view"
 					active={view === "grid"}
@@ -112,8 +115,10 @@ const ViewButton = ({ label, active, onClick, children }: ViewButtonProps) => (
 		aria-pressed={active}
 		onClick={onClick}
 		className={cn(
-			"flex w-8 items-center justify-center rounded-[5px] transition-colors",
-			active ? ON : OFF,
+			"inline-flex h-[34px] w-10 items-center justify-center outline-none transition-colors first:rounded-l-[7px] last:rounded-r-[7px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+			active
+				? "bg-foreground/10 text-foreground"
+				: "text-muted-foreground hover:text-foreground",
 		)}
 	>
 		{children}

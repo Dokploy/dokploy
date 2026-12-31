@@ -24,6 +24,7 @@ import {
 import { findApplicationById } from "@dokploy/server/services/application";
 import { createFileMount } from "@dokploy/server/services/mount";
 import { isValidMountFilePath } from "@dokploy/server/utils/docker/utils";
+import { escapeRegExp } from "@dokploy/server/utils/escape-reg-exp";
 import { manageDomain } from "@dokploy/server/utils/traefik/domain";
 import { createRedirectMiddleware } from "@dokploy/server/utils/traefik/redirect";
 import { createSecurityMiddleware } from "@dokploy/server/utils/traefik/security";
@@ -102,9 +103,6 @@ const regenerateAppName = (type: string, oldAppName: string): string => {
 		lastHyphen === -1 ? safe : safe.slice(0, lastHyphen),
 	);
 };
-
-const escapeRegExp = (value: string) =>
-	value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const replaceAppNames = (
 	text: string,

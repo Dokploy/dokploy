@@ -1,6 +1,15 @@
 import copy from "copy-to-clipboard";
 import { Check, Copy, Loader2, Search, X } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+	createContext,
+	type ReactNode,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { AnalyzeLogs } from "~/components/dashboard/docker/logs/analyze-logs";
 import { Button } from "~/components/ui/button";
@@ -138,7 +147,7 @@ export const DeploymentStatusPill = ({
 }) => (
 	<span
 		className={cn(
-			"inline-flex h-6 w-[84px] shrink-0 items-center justify-center rounded-md text-[12px] font-medium uppercase tracking-wide",
+			"inline-flex h-6 w-[84px] shrink-0 items-center justify-center rounded-md text-[11px] font-medium uppercase tracking-wide",
 			STATUS_STYLES[status ?? ""] ?? STATUS_STYLES.cancelled,
 		)}
 	>
@@ -220,7 +229,7 @@ export const StackedLogsPanel = ({
 			<LogBody
 				logs={logs}
 				errorMessage={errorMessage}
-				className="min-h-0 flex-1 bg-background"
+				className="min-h-0 flex-1 rounded-xl bg-background"
 			/>
 		</StackedPanel>
 	);
@@ -235,6 +244,39 @@ type StackedPanelProps = {
 	children: ReactNode;
 };
 
+let openStackedPanels = 0;
+
+/** A dialog that shows stacked panels has to hold them itself: outside of it they sit behind it and can't get focus. */
+export const StackedPanelHost = createContext<HTMLElement | null>(null);
+
+const hostedPanels: (() => void)[] = [];
+
+/** For the dialog holding the panels: a press outside closes the top one first. Returns false when there was none. */
+export const closeTopStackedPanel = () => {
+	const close = hostedPanels.at(-1);
+	close?.();
+	return !!close;
+};
+
+const findServicePanel = () =>
+	document.querySelector<HTMLElement>('[aria-label="Service details"]');
+
+const measureFrame = () => {
+	const panel = findServicePanel();
+	if (!panel) return null;
+	const { top, width } = panel.getBoundingClientRect();
+	const { borderTopWidth, borderLeftWidth, borderTopLeftRadius } =
+		getComputedStyle(panel);
+	return {
+		top,
+		// The panel may still be sliding in from the right, so its left can't be trusted.
+		left: window.innerWidth - width,
+		borderTopWidth,
+		borderLeftWidth,
+		borderTopLeftRadius,
+	};
+};
+
 export const StackedPanel = ({
 	title,
 	subtitle,
@@ -245,10 +287,25 @@ export const StackedPanel = ({
 }: StackedPanelProps) => {
 	const [closing, setClosing] = useState(false);
 	const close = () => {
+		if (closing) return;
 		setClosing(true);
-		setTimeout(onClose, 200);
+		if (openStackedPanels === 1) delete document.body.dataset.drawerStacked;
+		setTimeout(onClose, 250);
 	};
+	const host = useContext(StackedPanelHost);
+	const [frame, setFrame] = useState(measureFrame);
 	const ref = useRef<HTMLElement>(null);
+	const closeRef = useRef(close);
+	closeRef.current = close;
+
+	useEffect(() => {
+		if (!host) return;
+		const closePanel = () => closeRef.current();
+		hostedPanels.push(closePanel);
+		return () => {
+			hostedPanels.splice(hostedPanels.indexOf(closePanel), 1);
+		};
+	}, [host]);
 
 	useEffect(() => {
 		const opener = document.activeElement as HTMLElement | null;
@@ -257,70 +314,76 @@ export const StackedPanel = ({
 		return () => opener?.focus({ preventScroll: true });
 	}, []);
 
+	useLayoutEffect(() => {
+		const panel = findServicePanel();
+		if (!panel) return;
+		const measure = () => setFrame(measureFrame());
+		const observer = new ResizeObserver(measure);
+		observer.observe(panel);
+		window.addEventListener("resize", measure);
+		openStackedPanels++;
+		document.body.dataset.drawerStacked = "";
+		return () => {
+			observer.disconnect();
+			window.removeEventListener("resize", measure);
+			openStackedPanels--;
+			if (openStackedPanels === 0) delete document.body.dataset.drawerStacked;
+		};
+	}, []);
+
 	return createPortal(
-		<>
-			<div
-				aria-hidden
-				onClick={close}
-				className={cn(
-					"fixed inset-0 z-40 bg-black/20 dark:bg-black/60 motion-reduce:animate-none",
-					closing
-						? "animate-out fade-out-0 duration-200 fill-mode-forwards"
-						: "animate-in fade-in-0 duration-300",
-				)}
-			/>
-			<aside
-				ref={ref}
-				tabIndex={-1}
-				aria-label={title}
-				onKeyDown={(e) => {
-					if (e.key !== "Escape") return;
-					if (!e.currentTarget.contains(e.target as Node)) return;
-					// The drawer is portaled from inside the service panel, so React would bubble Escape up and close the panel too.
-					e.stopPropagation();
-					close();
-				}}
-				className={cn(
-					"fixed inset-y-0 right-0 z-40 flex w-[min(1080px,calc(100vw-32px))] flex-col outline-none border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
-					closing
-						? "animate-out slide-out-to-right-full duration-200 ease-in fill-mode-forwards"
-						: "animate-in slide-in-from-right-full duration-300 ease-out",
-				)}
-			>
-				<div className="flex items-center gap-3 border-b border-border px-6 pt-5 pb-4">
-					<span className="min-w-0 truncate text-lg font-medium" title={title}>
-						{title}
+		<aside
+			ref={ref}
+			tabIndex={-1}
+			aria-label={title}
+			data-stacked-panel
+			onKeyDown={(e) => {
+				if (e.key !== "Escape") return;
+				if (!e.currentTarget.contains(e.target as Node)) return;
+				// The drawer is portaled from inside the service panel, so React would bubble Escape up and close the panel too.
+				e.stopPropagation();
+				close();
+			}}
+			style={frame ?? undefined}
+			className={cn(
+				"fixed right-0 bottom-0 z-40 flex transition-none flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background motion-reduce:animate-none",
+				closing
+					? "animate-out slide-out-to-right-full duration-250 ease-[cubic-bezier(0.4,0,1,1)] fill-mode-forwards"
+					: "animate-in slide-in-from-right-full duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]",
+				!frame &&
+					(host ? "inset-0" : "top-14 w-[min(1080px,calc(100vw-96px))]"),
+			)}
+		>
+			<div className="flex items-center gap-3 border-b border-border px-4 pt-5 pb-4 sm:px-6">
+				<span className="min-w-0 truncate text-lg font-medium" title={title}>
+					{title}
+				</span>
+				{subtitle && (
+					<span className="shrink-0 text-sm text-muted-foreground">
+						{subtitle}
 					</span>
-					{subtitle && (
-						<span className="shrink-0 text-sm text-muted-foreground">
-							{subtitle}
-						</span>
-					)}
-					{status}
-					{meta && (
-						<span className="ml-auto shrink-0 text-xs text-muted-foreground">
-							{meta}
-						</span>
-					)}
-					<Button
-						variant="ghost"
-						size="icon"
-						className={cn(
-							"size-8 shrink-0 text-muted-foreground",
-							!meta && "ml-auto",
-						)}
-						aria-label="Close"
-						onClick={close}
-					>
-						<X className="size-4" />
-					</Button>
-				</div>
-				<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-					{children}
-				</div>
-			</aside>
-		</>,
-		document.body,
+				)}
+				{status}
+				{meta && (
+					<span className="ml-auto flex h-8 shrink-0 items-center rounded-lg bg-foreground/[0.06] px-3 text-xs text-muted-foreground max-sm:hidden">
+						{meta}
+					</span>
+				)}
+				<Button
+					variant="outline"
+					size="icon"
+					className={meta ? "max-sm:ml-auto" : "ml-auto"}
+					aria-label="Close"
+					onClick={close}
+				>
+					<X className="size-4" />
+				</Button>
+			</div>
+			<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+				{children}
+			</div>
+		</aside>,
+		host ?? document.body,
 	);
 };
 
@@ -343,7 +406,7 @@ export const ShowDeployment = ({
 	return (
 		<Dialog open={open} onOpenChange={(next) => !next && onClose()}>
 			<DialogContent className="sm:max-w-5xl">
-				<DialogHeader className="flex-row items-center justify-between gap-2 pr-8">
+				<DialogHeader className="flex-row items-center justify-between gap-2 pr-10">
 					<DialogTitle>Deployment logs</DialogTitle>
 					<div className="flex items-center gap-1">
 						{serverId && <ExtraLogsToggle {...state} />}
@@ -357,7 +420,7 @@ export const ShowDeployment = ({
 				<LogBody
 					logs={state.logs}
 					errorMessage={errorMessage}
-					className="h-[640px] bg-background"
+					className="h-[640px] bg-(--field)"
 				/>
 			</DialogContent>
 		</Dialog>

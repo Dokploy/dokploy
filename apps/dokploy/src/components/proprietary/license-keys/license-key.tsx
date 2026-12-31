@@ -7,6 +7,7 @@ import {
 	ListLoader,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Switch } from "~/components/ui/switch";
@@ -52,40 +53,42 @@ export function LicenseKeySettings() {
 
 	if (!enabled) {
 		return (
-			<EmptyState
-				icon={ShieldCheck}
-				title="Enterprise features are off"
-				description="SSO, audit logs, custom roles, whitelabeling and more. Turn them on, then add your license key."
-				action={
-					<>
-						<Button
-							size="sm"
-							onClick={() => setEnterpriseFeatures(true)}
-							isLoading={isSaving}
-							disabled={isPending || isDeactivating}
-						>
-							<Power />
-							Turn on
-						</Button>
-						<Button asChild variant="ghost" size="sm">
-							<a
-								href="https://dokploy.com/contact"
-								target="_blank"
-								rel="noreferrer"
+			<StackedCard title="Enterprise" className="p-0">
+				<EmptyState
+					icon={ShieldCheck}
+					title="Enterprise features are off"
+					description="SSO, audit logs, custom roles, whitelabeling and more. Turn them on, then add your license key."
+					action={
+						<>
+							<Button
+								size="sm"
+								onClick={() => setEnterpriseFeatures(true)}
+								isLoading={isSaving}
+								disabled={isPending || isDeactivating}
 							>
-								<Mail />
-								Contact us
-							</a>
-						</Button>
-					</>
-				}
-			/>
+								<Power />
+								Turn on
+							</Button>
+							<Button asChild variant="ghost" size="sm">
+								<a
+									href="https://dokploy.com/contact"
+									target="_blank"
+									rel="noreferrer"
+								>
+									<Mail />
+									Contact us
+								</a>
+							</Button>
+						</>
+					}
+				/>
+			</StackedCard>
 		);
 	}
 
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="divide-y divide-border rounded-lg border border-border">
+			<div className="divide-y divide-border app-sheet">
 				<div className="flex items-center justify-between gap-4 px-4 py-3">
 					<div className="min-w-0">
 						<p className="m-0 text-sm font-medium">Enterprise features</p>
@@ -119,7 +122,7 @@ export function LicenseKeySettings() {
 							onChange={(e) => setLicenseKey(e.target.value)}
 							className="font-mono"
 						/>
-						<div className="flex shrink-0 gap-2">
+						<div className="flex shrink-0 gap-2 max-sm:*:flex-1">
 							{haveValidLicenseKey ? (
 								<>
 									<Button

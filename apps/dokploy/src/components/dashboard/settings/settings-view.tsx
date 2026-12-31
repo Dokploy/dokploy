@@ -1,7 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, Suspense, useEffect } from "react";
-import { HeaderTitle } from "~/components/layouts/header";
-import { SectionCard } from "~/components/shared/section-card";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { api } from "~/utils/api";
 import { SETTINGS_SECTIONS } from "./sections";
@@ -29,6 +27,7 @@ export function SettingsView({
 		(section === "organization"
 			? sections.find((item) => item.group === "Organization")
 			: undefined) ??
+		sections.find((item) => item.group !== "Account") ??
 		sections[0];
 
 	useEffect(() => {
@@ -51,25 +50,26 @@ export function SettingsView({
 
 	return (
 		<div className="flex flex-1 flex-col">
-			<HeaderTitle>{current.label}</HeaderTitle>
-			<div className="flex flex-1 flex-col">
+			<div className="flex flex-1 flex-wrap max-[760px]:content-start">
 				<div
 					key={current.key}
-					className="box-border mx-auto flex w-full min-w-0 max-w-[1200px] flex-col px-4 pt-8 pb-[72px] sm:px-10 sm:pt-10"
+					className="mx-auto box-border flex min-w-0 max-w-[1200px] flex-[1_1_460px] flex-col gap-5 px-4 pt-6 pb-[72px] sm:px-6"
 				>
-					<SectionCard
-						icon={current.icon}
-						title={current.label}
-						description={current.description}
-					>
-						<div ref={contentRef} className="app-flat p-4 sm:p-6">
-							{children ?? (
-								<Suspense fallback={null}>
-									<current.component />
-								</Suspense>
-							)}
-						</div>
-					</SectionCard>
+					<div className="flex flex-col gap-1">
+						<h1 className="m-0 text-xl font-semibold tracking-[-0.01em]">
+							{current.label}
+						</h1>
+						<p className="m-0 max-w-[620px] text-sm text-muted-foreground">
+							{current.description}
+						</p>
+					</div>
+					<div ref={contentRef} className="app-flat">
+						{children ?? (
+							<Suspense fallback={null}>
+								<current.component />
+							</Suspense>
+						)}
+					</div>
 				</div>
 			</div>
 		</div>

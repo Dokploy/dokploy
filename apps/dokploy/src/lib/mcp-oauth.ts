@@ -29,4 +29,4 @@ export const getMcpResumeUrl = () =>
 		? null
 		: buildMcpResumeUrl(new URLSearchParams(window.location.search).get("mcp"));
 
-export const getPostLoginUrl = () => getMcpResumeUrl() ?? "/projects";
+export const getPostLoginUrl = () => getMcpResumeUrl() ?? "/home";

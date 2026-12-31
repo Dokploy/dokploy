@@ -18,6 +18,7 @@ import {
 	Row,
 	RowList,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -174,152 +175,150 @@ export const SSOSettings = () => {
 		: [];
 
 	return (
-		<div className="flex flex-col gap-3">
-			<div className="flex flex-wrap items-end justify-between gap-3">
-				<div className="min-w-0">
-					<p className="text-sm font-medium">Identity providers</p>
-					<p className="text-xs text-muted-foreground">
-						OIDC or SAML providers your members can sign in with.
-					</p>
-				</div>
-				<div className="flex flex-wrap items-center gap-1.5">
-					<Button
-						variant="ghost"
-						size="sm"
-						className="text-muted-foreground"
-						onClick={() => setManageOriginsOpen(true)}
-					>
-						<ShieldCheck />
-						Trusted origins
-					</Button>
-					<ScimDialog>
-						<Button variant="ghost" size="sm" className="text-muted-foreground">
+		<>
+			<StackedCard
+				title="Identity providers"
+				description="OIDC or SAML providers your members can sign in with."
+				className="p-0"
+				action={
+					<div className="flex flex-wrap items-center gap-1.5 max-sm:my-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:gap-2 max-[359px]:[&_svg]:hidden">
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() => setManageOriginsOpen(true)}
+						>
 							<ShieldCheck />
-							SCIM
+							Trusted origins
 						</Button>
-					</ScimDialog>
-					<RegisterSamlDialog>
-						<Button variant="outline" size="sm">
-							<Plus className="size-3.5" />
-							SAML
-						</Button>
-					</RegisterSamlDialog>
-					<RegisterOidcDialog>
-						<Button size="sm">
-							<Plus className="size-3.5" />
-							OIDC
-						</Button>
-					</RegisterOidcDialog>
-				</div>
-			</div>
-
-			{isPending ? (
-				<ListLoader rows={2} />
-			) : !providers?.length ? (
-				<EmptyState
-					icon={KeyRound}
-					title="No identity providers"
-					description="Connect an OIDC or SAML provider to sign in with SSO."
-				/>
-			) : (
-				<RowList>
-					{providers.map((provider) => {
-						const isOidc = !!provider.oidcConfig;
-						const isSaml = !!provider.samlConfig;
-						return (
-							<Row
-								key={provider.id}
-								title={
-									<>
-										<span className="truncate">{provider.providerId}</span>
-										<span className="rounded border border-border px-1.5 text-[11px] font-normal uppercase tracking-wide text-muted-foreground">
-											{isSaml ? "SAML" : "OIDC"}
-										</span>
-									</>
-								}
-								meta={`${provider.domain.split(",").join(", ")} · ${provider.issuer}`}
-								actions={
-									<>
-										<Button
-											variant="ghost"
-											size="icon-sm"
-											className="text-muted-foreground"
-											aria-label="Details"
-											onClick={() =>
-												setDetailsProvider({
-													id: provider.id,
-													providerId: provider.providerId,
-													issuer: provider.issuer,
-													domain: provider.domain,
-													oidcConfig: provider.oidcConfig,
-													samlConfig: provider.samlConfig,
-													organizationId: provider.organizationId,
-												})
-											}
-										>
-											<Eye className="size-3.5" />
-										</Button>
-										{isOidc && (
-											<RegisterOidcDialog providerId={provider.providerId}>
-												<Button
-													variant="ghost"
-													size="icon-sm"
-													className="text-muted-foreground"
-													aria-label="Edit"
-												>
-													<Pencil className="size-3.5" />
-												</Button>
-											</RegisterOidcDialog>
-										)}
-										{isSaml && (
-											<RegisterSamlDialog providerId={provider.providerId}>
-												<Button
-													variant="ghost"
-													size="icon-sm"
-													className="text-muted-foreground"
-													aria-label="Edit"
-												>
-													<Pencil className="size-3.5" />
-												</Button>
-											</RegisterSamlDialog>
-										)}
-										<DialogAction
-											title="Remove SSO provider"
-											description={`Remove "${provider.providerId}"? Members can no longer sign in with this IdP.`}
-											type="destructive"
-											onClick={async () => {
-												try {
-													await deleteProvider({
-														providerId: provider.providerId,
-													});
-													toast.success("Provider removed");
-													await utils.sso.listProviders.invalidate();
-												} catch (err) {
-													toast.error(
-														err instanceof Error
-															? err.message
-															: "Failed to remove provider",
-													);
-												}
-											}}
-										>
+						<ScimDialog>
+							<Button variant="outline" size="sm">
+								<ShieldCheck />
+								SCIM
+							</Button>
+						</ScimDialog>
+						<RegisterSamlDialog>
+							<Button variant="outline" size="sm">
+								<Plus className="size-3.5" />
+								SAML
+							</Button>
+						</RegisterSamlDialog>
+						<RegisterOidcDialog>
+							<Button size="sm">
+								<Plus className="size-3.5" />
+								OIDC
+							</Button>
+						</RegisterOidcDialog>
+					</div>
+				}
+			>
+				{isPending ? (
+					<ListLoader rows={2} />
+				) : !providers?.length ? (
+					<EmptyState
+						icon={KeyRound}
+						title="No identity providers"
+						description="Connect an OIDC or SAML provider to sign in with SSO."
+					/>
+				) : (
+					<RowList>
+						{providers.map((provider) => {
+							const isOidc = !!provider.oidcConfig;
+							const isSaml = !!provider.samlConfig;
+							return (
+								<Row
+									key={provider.id}
+									title={
+										<>
+											<span className="truncate">{provider.providerId}</span>
+											<span className="rounded border border-border px-1.5 text-[10px] font-normal uppercase tracking-wide text-muted-foreground">
+												{isSaml ? "SAML" : "OIDC"}
+											</span>
+										</>
+									}
+									meta={`${provider.domain.split(",").join(", ")} · ${provider.issuer}`}
+									actions={
+										<>
 											<Button
 												variant="ghost"
 												size="icon-sm"
-												className="text-muted-foreground hover:text-destructive"
-												aria-label="Remove"
-												disabled={isDeleting}
+												className="text-muted-foreground"
+												aria-label="Details"
+												onClick={() =>
+													setDetailsProvider({
+														id: provider.id,
+														providerId: provider.providerId,
+														issuer: provider.issuer,
+														domain: provider.domain,
+														oidcConfig: provider.oidcConfig,
+														samlConfig: provider.samlConfig,
+														organizationId: provider.organizationId,
+													})
+												}
 											>
-												<Trash2 className="size-3.5" />
+												<Eye className="size-3.5" />
 											</Button>
-										</DialogAction>
-									</>
-								}
-							/>
-						);
-					})}
-				</RowList>
-			)}
+											{isOidc && (
+												<RegisterOidcDialog providerId={provider.providerId}>
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														className="text-muted-foreground"
+														aria-label="Edit"
+													>
+														<Pencil className="size-3.5" />
+													</Button>
+												</RegisterOidcDialog>
+											)}
+											{isSaml && (
+												<RegisterSamlDialog providerId={provider.providerId}>
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														className="text-muted-foreground"
+														aria-label="Edit"
+													>
+														<Pencil className="size-3.5" />
+													</Button>
+												</RegisterSamlDialog>
+											)}
+											<DialogAction
+												title="Remove SSO provider"
+												description={`Remove "${provider.providerId}"? Members can no longer sign in with this IdP.`}
+												type="destructive"
+												onClick={async () => {
+													try {
+														await deleteProvider({
+															providerId: provider.providerId,
+														});
+														toast.success("Provider removed");
+														await utils.sso.listProviders.invalidate();
+													} catch (err) {
+														toast.error(
+															err instanceof Error
+																? err.message
+																: "Failed to remove provider",
+														);
+													}
+												}}
+											>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-muted-foreground hover:text-destructive"
+													aria-label="Remove"
+													disabled={isDeleting}
+												>
+													<Trash2 className="size-3.5" />
+												</Button>
+											</DialogAction>
+										</>
+									}
+								/>
+							);
+						})}
+					</RowList>
+				)}
+			</StackedCard>
 
 			<Dialog
 				open={!!detailsProvider}
@@ -473,6 +472,6 @@ export const SSOSettings = () => {
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-		</div>
+		</>
 	);
 };

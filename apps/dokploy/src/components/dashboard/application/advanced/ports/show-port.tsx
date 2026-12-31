@@ -43,7 +43,7 @@ export const ShowPorts = ({ applicationId }: Props) => {
 						action={addButton}
 					/>
 				) : (
-					<div className="overflow-hidden rounded-lg border border-border">
+					<div className="overflow-hidden app-sheet">
 						{data?.ports.map((port) => (
 							<div
 								key={port.portId}
@@ -58,7 +58,7 @@ export const ShowPorts = ({ applicationId }: Props) => {
 										{port.publishMode === "host" ? "Host" : "Ingress"}
 									</span>
 								</div>
-								<div className="flex shrink-0 items-center gap-0.5">
+								<div className="app-row-actions flex shrink-0 items-center">
 									<HandlePorts
 										applicationId={applicationId}
 										portId={port.portId}

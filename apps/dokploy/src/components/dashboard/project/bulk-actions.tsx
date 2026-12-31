@@ -1,4 +1,12 @@
-import { ChevronDown } from "lucide-react";
+import {
+	ChevronDown,
+	CopyPlus,
+	FolderInput,
+	Play,
+	Rocket,
+	Square,
+	Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
@@ -184,12 +192,15 @@ export const BulkActions = ({ services, environmentId, onDone }: Props) => {
 					{canDeploy && (
 						<>
 							<DropdownMenuItem onSelect={() => openDialog("start")}>
+								<Play />
 								Start
 							</DropdownMenuItem>
 							<DropdownMenuItem onSelect={() => openDialog("deploy")}>
+								<Rocket />
 								Deploy
 							</DropdownMenuItem>
 							<DropdownMenuItem onSelect={() => openDialog("stop")}>
+								<Square />
 								Stop
 							</DropdownMenuItem>
 						</>
@@ -197,11 +208,13 @@ export const BulkActions = ({ services, environmentId, onDone }: Props) => {
 					{canDeploy && (canMove || canDuplicate) && <DropdownMenuSeparator />}
 					{canMove && (
 						<DropdownMenuItem onSelect={() => openDialog("move")}>
-							Move to…
+							<FolderInput />
+							Move to project…
 						</DropdownMenuItem>
 					)}
 					{canDuplicate && (
 						<DropdownMenuItem onSelect={() => openDialog("duplicate")}>
+							<CopyPlus />
 							Duplicate…
 						</DropdownMenuItem>
 					)}
@@ -211,9 +224,10 @@ export const BulkActions = ({ services, environmentId, onDone }: Props) => {
 								<DropdownMenuSeparator />
 							)}
 							<DropdownMenuItem
-								className="text-destructive focus:text-destructive focus:**:text-destructive!"
+								variant="destructive"
 								onSelect={() => openDialog("delete")}
 							>
+								<Trash2 />
 								Delete
 							</DropdownMenuItem>
 						</>

@@ -5,8 +5,8 @@ import {
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
 import { format, formatDistanceToNow } from "date-fns";
-import { Pencil, Trash2 } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import { Trash2, TriangleAlert } from "lucide-react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -21,24 +21,34 @@ import { Enable2FA } from "~/components/dashboard/settings/profile/enable-2fa";
 import { ManagePasskeys } from "~/components/dashboard/settings/profile/manage-passkeys";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { StatusPill } from "~/components/shared/list-states";
+import {
+	CardFooterRow,
+	SettingRow,
+	StackedCard,
+} from "~/components/shared/stacked-card";
 import { UserAvatar } from "~/components/shared/user-avatar";
 import { Button } from "~/components/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogTitle,
+	DialogTrigger,
+} from "~/components/ui/dialog";
 import {
 	Form,
 	FormControl,
 	FormField,
 	FormItem,
-	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
 import {
 	Popover,
 	PopoverContent,
 	PopoverTrigger,
 } from "~/components/ui/popover";
 import { Switch } from "~/components/ui/switch";
+import { isSolidColorAvatar } from "~/lib/avatar-utils";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -51,57 +61,57 @@ export function ProfileSection() {
 	if (!data) return null;
 
 	return (
-		<div className="flex flex-col">
-			<IdentityHero />
-			<Block title="Personal details">
+		<div className="flex flex-col gap-4">
+			<StackedCard title="Your account" className="p-0">
+				<AvatarRow />
 				<DetailsForm />
-			</Block>
+			</StackedCard>
 			{hasPassword && (
-				<Block title="Password">
+				<StackedCard title="Password" className="p-0">
 					<PasswordForm />
-				</Block>
+				</StackedCard>
 			)}
-			<Block title="Security">
-				<SecurityPanel isCloud={!!isCloud} />
-			</Block>
+			<StackedCard title="Security" className="p-0">
+				<SecurityRows isCloud={!!isCloud} />
+			</StackedCard>
 			{isCloud && (
-				<Block title="Connected accounts">
-					<div className={panel}>
-						<LinkingAccount />
-					</div>
-				</Block>
+				<StackedCard title="Connected accounts" className="p-0">
+					<LinkingAccount />
+				</StackedCard>
 			)}
 			{permissions?.api.read && (
-				<Block title="API keys">
-					<ApiKeysPanel />
-				</Block>
+				<StackedCard
+					title="API keys"
+					description="Tokens for the Dokploy API and CLI. Treat them like passwords."
+					action={<AddApiKey />}
+					className="p-0"
+				>
+					<ApiKeys />
+				</StackedCard>
 			)}
 			{permissions?.api.read && (
 				<McpBlock canToggle={isCloud === false && data.isInstanceOwner} />
 			)}
 			<ConnectedApps />
 			{data.isInstanceOwner && (
-				<Block
+				<StackedCard
 					title="Ownership"
 					description="Hand this instance and the organizations you own to another user."
+					className="p-0"
 				>
-					<div className={panel}>
-						<TransferOwnership />
-					</div>
-				</Block>
+					<TransferOwnership />
+				</StackedCard>
 			)}
 			{isCloud && data.role === "owner" && (
-				<Block title="Danger zone">
-					<div className={cn(panel, "border-destructive/30")}>
-						<DeleteAccount />
-					</div>
-				</Block>
+				<StackedCard title="Danger zone" className="p-0">
+					<DeleteAccount />
+				</StackedCard>
 			)}
 		</div>
 	);
 }
 
-function IdentityHero() {
+function AvatarRow() {
 	const utils = api.useUtils();
 	const { data } = api.user.get.useQuery();
 	const { mutateAsync, isPending } = api.user.update.useMutation();
@@ -122,28 +132,66 @@ function IdentityHero() {
 		}
 	};
 
+	const avatar = (
+		<UserAvatar
+			image={user.image}
+			name={name || user.email}
+			className="size-12 shrink-0 text-base"
+		/>
+	);
+
 	return (
-		<div className="rounded-lg border border-border">
-			<div className="flex items-center gap-4 px-4 py-4">
-				<Popover>
-					<PopoverTrigger asChild>
-						<button
-							type="button"
-							aria-label="Change avatar"
-							disabled={isPending}
-							className="group relative size-12 shrink-0 rounded-full ring-1 ring-border transition hover:ring-muted-foreground"
+		<SettingRow
+			title="Avatar"
+			description={
+				data.createdAt
+					? `Member since ${format(new Date(data.createdAt), "MMM yyyy")}`
+					: undefined
+			}
+			status={
+				<StatusPill tone="muted">
+					<span className="capitalize">{data.role}</span>
+				</StatusPill>
+			}
+		>
+			<div className={cn(CONTROL, "flex items-center gap-3")}>
+				{user.image && !isSolidColorAvatar(user.image) ? (
+					<Dialog>
+						<DialogTrigger asChild>
+							<button
+								type="button"
+								aria-label="View avatar"
+								className="shrink-0 cursor-zoom-in rounded-full ring-1 ring-border outline-none transition hover:ring-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+							>
+								{avatar}
+							</button>
+						</DialogTrigger>
+						<DialogContent
+							aria-describedby={undefined}
+							className="w-auto justify-items-center p-10"
 						>
+							<DialogTitle className="sr-only">Avatar</DialogTitle>
 							<UserAvatar
 								image={user.image}
 								name={name || user.email}
-								className="size-12 text-base"
+								className="size-64 text-6xl"
 							/>
-							<span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition group-hover:opacity-100">
-								<Pencil className="size-3.5" />
-							</span>
-						</button>
+						</DialogContent>
+					</Dialog>
+				) : (
+					avatar
+				)}
+				<Popover>
+					<PopoverTrigger asChild>
+						<Button
+							variant="secondary"
+							className="h-10 flex-1"
+							disabled={isPending}
+						>
+							Change avatar
+						</Button>
 					</PopoverTrigger>
-					<PopoverContent align="start" className="w-[352px] p-4">
+					<PopoverContent align="end" className="w-[352px] p-4">
 						<p className="mb-3 text-[14px] text-muted-foreground">
 							Pick an avatar, upload an image or choose a color.
 						</p>
@@ -155,29 +203,12 @@ function IdentityHero() {
 						/>
 					</PopoverContent>
 				</Popover>
-
-				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-					<span className="truncate font-medium text-sm">
-						{name || "Unnamed"}
-					</span>
-					<span className="truncate text-xs text-muted-foreground">
-						{user.email}
-						{data.createdAt &&
-							` · member since ${format(new Date(data.createdAt), "MMM yyyy")}`}
-					</span>
-				</div>
-				<div className="flex shrink-0 items-center gap-2 max-sm:hidden">
-					<StatusPill tone={user.twoFactorEnabled ? "success" : "muted"}>
-						2FA {user.twoFactorEnabled ? "on" : "off"}
-					</StatusPill>
-					<span className="inline-flex h-6 items-center rounded-md border border-border px-2 text-xs capitalize text-foreground/85">
-						{data.role}
-					</span>
-				</div>
 			</div>
-		</div>
+		</SettingRow>
 	);
 }
+
+const CONTROL = "w-full lg:w-[380px] lg:flex-none";
 
 function DetailsForm() {
 	const utils = api.useUtils();
@@ -222,53 +253,68 @@ function DetailsForm() {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={onSubmit} className={panel}>
-				<div className="grid gap-4 p-4 sm:grid-cols-2">
-					<FormField
-						control={form.control}
-						name="firstName"
-						render={({ field }) => (
-							<FormItem>
-								<FormLabel>First name</FormLabel>
-								<FormControl>
-									<Input placeholder="John" {...field} />
-								</FormControl>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
-					<FormField
-						control={form.control}
-						name="lastName"
-						render={({ field }) => (
-							<FormItem>
-								<FormLabel>Last name</FormLabel>
-								<FormControl>
-									<Input placeholder="Doe" {...field} />
-								</FormControl>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
+			<form onSubmit={onSubmit}>
+				<SettingRow
+					title="Name"
+					description="How you appear to the rest of your organization."
+				>
+					<div className={cn(CONTROL, "grid grid-cols-2 gap-2")}>
+						<FormField
+							control={form.control}
+							name="firstName"
+							render={({ field }) => (
+								<FormItem>
+									<FormControl>
+										<Input
+											aria-label="First name"
+											placeholder="First name"
+											{...field}
+										/>
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<FormField
+							control={form.control}
+							name="lastName"
+							render={({ field }) => (
+								<FormItem>
+									<FormControl>
+										<Input
+											aria-label="Last name"
+											placeholder="Last name"
+											{...field}
+										/>
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+					</div>
+				</SettingRow>
+				<SettingRow
+					title="Email"
+					description="Changing your email may require verifying it."
+				>
 					<FormField
 						control={form.control}
 						name="email"
 						render={({ field }) => (
-							<FormItem className="sm:col-span-2">
-								<FormLabel>Email</FormLabel>
+							<FormItem className={CONTROL}>
 								<FormControl>
-									<Input type="email" {...field} />
+									<Input aria-label="Email" type="email" {...field} />
 								</FormControl>
 								<FormMessage />
 							</FormItem>
 						)}
 					/>
-				</div>
-				<PanelFooter>
+				</SettingRow>
+				<CardFooterRow>
 					<Button type="submit" size="sm" isLoading={isPending}>
 						Save
 					</Button>
-				</PanelFooter>
+				</CardFooterRow>
 			</form>
 		</Form>
 	);
@@ -303,16 +349,16 @@ function PasswordForm() {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={onSubmit} className={panel}>
-				<div className="grid gap-4 p-4 sm:grid-cols-2">
+			<form onSubmit={onSubmit}>
+				<SettingRow title="Current password">
 					<FormField
 						control={form.control}
 						name="currentPassword"
 						render={({ field }) => (
-							<FormItem>
-								<FormLabel>Current password</FormLabel>
+							<FormItem className={CONTROL}>
 								<FormControl>
 									<Input
+										aria-label="Current password"
 										type="password"
 										autoComplete="current-password"
 										{...field}
@@ -322,14 +368,19 @@ function PasswordForm() {
 							</FormItem>
 						)}
 					/>
+				</SettingRow>
+				<SettingRow
+					title="New password"
+					description="At least 8 characters with upper and lower case letters, a number and a symbol."
+				>
 					<FormField
 						control={form.control}
 						name="password"
 						render={({ field }) => (
-							<FormItem>
-								<FormLabel>New password</FormLabel>
+							<FormItem className={CONTROL}>
 								<FormControl>
 									<Input
+										aria-label="New password"
 										type="password"
 										autoComplete="new-password"
 										{...field}
@@ -339,26 +390,26 @@ function PasswordForm() {
 							</FormItem>
 						)}
 					/>
-				</div>
-				<PanelFooter hint="8+ characters with upper and lower case, a number and a symbol.">
+				</SettingRow>
+				<CardFooterRow hint="Other sessions stay signed in.">
 					<Button type="submit" size="sm" isLoading={isPending}>
 						Update password
 					</Button>
-				</PanelFooter>
+				</CardFooterRow>
 			</form>
 		</Form>
 	);
 }
 
-function SecurityPanel({ isCloud }: { isCloud: boolean }) {
+function SecurityRows({ isCloud }: { isCloud: boolean }) {
 	const utils = api.useUtils();
 	const { data } = api.user.get.useQuery();
 	const { mutateAsync, isPending } = api.user.update.useMutation();
 	const twoFactor = !!data?.user.twoFactorEnabled;
 
 	return (
-		<div className={cn(panel, "divide-y divide-border")}>
-			<Row
+		<>
+			<SettingRow
 				title="Two-factor authentication"
 				status={
 					<StatusPill tone={twoFactor ? "success" : "muted"}>
@@ -367,12 +418,15 @@ function SecurityPanel({ isCloud }: { isCloud: boolean }) {
 				}
 			>
 				{twoFactor ? <Configure2FA /> : <Enable2FA />}
-			</Row>
-			<Row title="Passkeys">
+			</SettingRow>
+			<SettingRow
+				title="Passkeys"
+				description="Sign in with Touch ID, Windows Hello or a security key."
+			>
 				<ManagePasskeys />
-			</Row>
+			</SettingRow>
 			{isCloud && (
-				<Row
+				<SettingRow
 					title="Allow impersonation"
 					description="Let Dokploy support temporarily access your account."
 				>
@@ -391,20 +445,20 @@ function SecurityPanel({ isCloud }: { isCloud: boolean }) {
 							}
 						}}
 					/>
-				</Row>
+				</SettingRow>
 			)}
-		</div>
+		</>
 	);
 }
 
-function ApiKeysPanel() {
+function ApiKeys() {
 	const utils = api.useUtils();
 	const { data } = api.user.get.useQuery();
 	const { mutateAsync, isPending } = api.user.deleteApiKey.useMutation();
 	const keys = data?.user.apiKeys ?? [];
 
 	return (
-		<div className={panel}>
+		<>
 			{keys.length === 0 ? (
 				<p className="m-0 px-4 py-6 text-center text-sm text-muted-foreground">
 					No API keys yet.
@@ -431,12 +485,24 @@ function ApiKeysPanel() {
 												: API_KEY_ACCESS_LABELS[key.access.type]}
 										</StatusPill>
 									)}
+									{!key.hasOrganization && (
+										<span className="flex items-center gap-1 rounded-sm bg-destructive/10 px-1.5 py-0.5 text-xs font-normal text-destructive">
+											<TriangleAlert className="size-3" />
+											Not usable
+										</span>
+									)}
 								</span>
 								<span className="text-xs text-muted-foreground">
 									Created {formatDistanceToNow(new Date(key.createdAt))} ago
 									{key.expiresAt &&
 										` · expires in ${formatDistanceToNow(new Date(key.expiresAt))}`}
 								</span>
+								{!key.hasOrganization && (
+									<span className="text-xs text-muted-foreground">
+										This key is not linked to an organization, so every request
+										with it is rejected. Delete it and create a new one.
+									</span>
+								)}
 							</div>
 							<DialogAction
 								title="Delete API key"
@@ -470,17 +536,20 @@ function ApiKeysPanel() {
 					))}
 				</ul>
 			)}
-			<div className="flex items-center justify-between gap-4 border-border border-t px-4 py-2.5">
-				<Link
-					to="/swagger"
-					target="_blank"
-					className="text-xs text-muted-foreground/70 transition-colors hover:text-foreground"
-				>
-					API reference ↗
-				</Link>
-				<AddApiKey />
-			</div>
-		</div>
+			<CardFooterRow
+				hint={
+					<Link
+						to="/swagger"
+						target="_blank"
+						className="transition-colors hover:text-foreground"
+					>
+						API reference ↗
+					</Link>
+				}
+			>
+				{null}
+			</CardFooterRow>
+		</>
 	);
 }
 
@@ -505,44 +574,49 @@ function McpBlock({ canToggle }: { canToggle: boolean }) {
 	};
 
 	return (
-		<Block
+		<StackedCard
 			title="MCP"
 			description="Let AI clients like Claude or Cursor manage your services."
+			className="p-0"
 		>
-			<div className={cn(panel, "divide-y divide-border")}>
-				{canToggle && (
-					<Row
-						title="Enable MCP"
-						description="Applies to every user of this instance."
+			{canToggle && (
+				<SettingRow
+					title="Enable MCP"
+					description="Applies to every user of this instance."
+				>
+					<Switch
+						aria-label="Enable MCP"
+						checked={data.enabled}
+						onCheckedChange={onToggle}
+						disabled={isPending || (!data.url && !data.enabled)}
+					/>
+				</SettingRow>
+			)}
+			{canToggle && !data.url && (
+				<p className="px-4 py-3 text-xs text-muted-foreground">
+					Requires a domain with HTTPS.{" "}
+					<Link
+						to="/settings/$section"
+						params={{ section: "server" }}
+						className="text-foreground underline underline-offset-4"
 					>
-						<Switch
-							aria-label="Enable MCP"
-							checked={data.enabled}
-							onCheckedChange={onToggle}
-							disabled={isPending || (!data.url && !data.enabled)}
+						Set it in Web Server
+					</Link>
+				</p>
+			)}
+			{url && (
+				<SettingRow title="URL for your AI client">
+					<div className={CONTROL}>
+						<Input
+							aria-label="URL for your AI client"
+							value={url}
+							readOnly
+							enableCopyButton
 						/>
-					</Row>
-				)}
-				{canToggle && !data.url && (
-					<p className="m-0 px-4 py-3 text-xs text-muted-foreground">
-						Requires a domain with HTTPS.{" "}
-						<Link
-							to="/settings/$section"
-							params={{ section: "server" }}
-							className="text-foreground underline underline-offset-4"
-						>
-							Set it in Web Server
-						</Link>
-					</p>
-				)}
-				{url && (
-					<div className="flex flex-col gap-2 p-4">
-						<Label htmlFor="mcp-url">URL for your AI client</Label>
-						<Input id="mcp-url" value={url} readOnly enableCopyButton />
 					</div>
-				)}
-			</div>
-		</Block>
+				</SettingRow>
+			)}
+		</StackedCard>
 	);
 }
 
@@ -553,11 +627,12 @@ function ConnectedApps() {
 	if (!connections?.length) return null;
 
 	return (
-		<Block
+		<StackedCard
 			title="Connected apps"
 			description="AI clients that can act on Dokploy as you."
+			className="p-0"
 		>
-			<ul className={cn(panel, "divide-y divide-border")}>
+			<ul className="divide-y divide-border">
 				{connections.map((connection) => {
 					const name = connection.clientName || "Unnamed app";
 					return (
@@ -599,76 +674,6 @@ function ConnectedApps() {
 					);
 				})}
 			</ul>
-		</Block>
-	);
-}
-
-const panel = "overflow-hidden rounded-lg border border-border";
-
-function Block({
-	title,
-	description,
-	children,
-}: {
-	title: string;
-	description?: string;
-	children: ReactNode;
-}) {
-	return (
-		<section className="flex flex-col gap-3 pt-8">
-			<div className="flex flex-col gap-0.5">
-				<h3 className="m-0 font-medium text-sm">{title}</h3>
-				{description && (
-					<p className="m-0 text-xs text-muted-foreground leading-normal">
-						{description}
-					</p>
-				)}
-			</div>
-			<div className="min-w-0">{children}</div>
-		</section>
-	);
-}
-
-function PanelFooter({
-	hint,
-	children,
-}: {
-	hint?: string;
-	children: ReactNode;
-}) {
-	return (
-		<div className="flex items-center justify-end gap-4 border-border border-t px-4 py-2.5">
-			{hint && (
-				<span className="mr-auto text-xs text-muted-foreground">{hint}</span>
-			)}
-			{children}
-		</div>
-	);
-}
-
-function Row({
-	title,
-	description,
-	status,
-	children,
-}: {
-	title: string;
-	description?: string;
-	status?: ReactNode;
-	children: ReactNode;
-}) {
-	return (
-		<div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-			<div className="flex min-w-0 flex-col gap-0.5">
-				<div className="flex items-center gap-2">
-					<span className="font-medium text-sm">{title}</span>
-					{status}
-				</div>
-				{description && (
-					<span className="text-xs text-muted-foreground">{description}</span>
-				)}
-			</div>
-			<div className="shrink-0">{children}</div>
-		</div>
+		</StackedCard>
 	);
 }

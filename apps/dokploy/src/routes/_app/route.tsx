@@ -1,23 +1,31 @@
-import {
-	createFileRoute,
-	Outlet,
-	redirect,
-	useLocation,
-} from "@tanstack/react-router";
-import { type CSSProperties, useEffect, useState } from "react";
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { NoServerBanner } from "~/components/dashboard/billing/no-server-banner";
 import { ImpersonationBar } from "~/components/dashboard/impersonation/impersonation-bar";
-import { AppSidebar } from "~/components/layouts/app-sidebar";
+import { AppShell } from "~/components/layouts/app-shell";
 import { DemoBanner } from "~/components/layouts/demo-banner";
-import { Header } from "~/components/layouts/header";
+import { AppSkeleton } from "~/components/layouts/page-skeletons";
 import { useHubSpotChat } from "~/components/shared/analytics";
 import { installDemoToastGuard } from "~/lib/demo-notice";
 import { api } from "~/utils/api";
 
 export const Route = createFileRoute("/_app")({
 	ssr: false,
-	beforeLoad: async ({ context, location }) => {
-		const session = await context.trpc.user.session.fetch().catch(() => null);
+	beforeLoad: async ({ context, location, cause }) => {
+		const { trpc } = context;
+		// These checks run on every navigation, even opening a service. Once inside the app, the last answer
+		// is used and refreshed in the background, so a click doesn't wait for the server.
+		const load = async <T,>(query: {
+			getData: () => T | undefined;
+			prefetch: () => Promise<void>;
+			fetch: () => Promise<T>;
+		}) => {
+			const known = cause === "stay" ? query.getData() : undefined;
+			if (!known) return query.fetch().catch(() => null);
+			void query.prefetch();
+			return known;
+		};
+		const session = await load(trpc.user.session);
 		if (!session) {
 			// An expired verification link lands here with ?error=; the login page shows it.
 			const { error } = location.search as { error?: unknown };
@@ -26,13 +34,13 @@ export const Route = createFileRoute("/_app")({
 				search: typeof error === "string" ? { error } : {},
 			});
 		}
-		const currentUser = await context.trpc.user.get.fetch().catch(() => null);
+		const [currentUser, onboarding] = await Promise.all([
+			load(trpc.user.get),
+			load(trpc.project.onboardingStatus),
+		]);
 		if (currentUser?.signInBlock) {
 			throw redirect({ to: "/sign-in-requirement" });
 		}
-		const onboarding = await context.trpc.project.onboardingStatus
-			.fetch()
-			.catch(() => null);
 		if (
 			onboarding?.shouldShowOnboarding ||
 			(onboarding?.requiresPlan && !onboarding.planSkipped)
@@ -49,41 +57,11 @@ export const Route = createFileRoute("/_app")({
 			trpc.organization.all.ensureData(),
 		]);
 	},
+	pendingComponent: AppSkeleton,
 	component: AppLayout,
 });
 
-const SIDEBAR_KEY = "sidebar-collapsed";
-
 function AppLayout() {
-	const [collapsed, setCollapsed] = useState(
-		() => localStorage.getItem(SIDEBAR_KEY) === "true",
-	);
-	const [mobileOpen, setMobileOpen] = useState(false);
-	const href = useLocation({ select: (l) => l.href });
-
-	useEffect(() => setMobileOpen(false), [href]);
-	useEffect(
-		() => localStorage.setItem(SIDEBAR_KEY, String(collapsed)),
-		[collapsed],
-	);
-	useEffect(() => {
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key.toLowerCase() !== "b" || !(e.metaKey || e.ctrlKey)) return;
-			// Ctrl+B belongs to the shell (tmux prefix) and to text editors.
-			if (
-				(e.target as HTMLElement).closest(
-					"input, textarea, [contenteditable=true]",
-				)
-			) {
-				return;
-			}
-			e.preventDefault();
-			setCollapsed((prev) => !prev);
-		};
-		document.addEventListener("keydown", onKeyDown);
-		return () => document.removeEventListener("keydown", onKeyDown);
-	}, []);
-
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: haveRootAccess } = api.user.haveRootAccess.useQuery();
 	const { data: demo } = api.settings.demo.useQuery();
@@ -101,30 +79,16 @@ function AppLayout() {
 	useHubSpotChat(isCloud === true && hasChatSupport === true);
 
 	return (
-		<div
-			style={
-				{ "--sidebar-width": collapsed ? "4.25rem" : "18rem" } as CSSProperties
+		<AppShell
+			banner={
+				<>
+					{demo && <DemoBanner />}
+					{isCloud === true && <NoServerBanner />}
+				</>
 			}
-			className="flex min-h-dvh bg-background text-foreground"
 		>
-			<AppSidebar
-				collapsed={collapsed}
-				onToggle={() => setCollapsed((prev) => !prev)}
-				mobileOpen={mobileOpen}
-				onMobileOpenChange={setMobileOpen}
-			/>
-			<div className="group/app flex min-w-0 flex-1 flex-col">
-				<Header
-					onToggleSidebar={() => setCollapsed((prev) => !prev)}
-					onOpenMobileSidebar={() => setMobileOpen(true)}
-				/>
-				{demo && <DemoBanner />}
-				{isCloud === true && <NoServerBanner />}
-				<main className="relative flex min-w-0 flex-1 flex-col">
-					<Outlet />
-				</main>
-			</div>
+			<Outlet />
 			{haveRootAccess === true && <ImpersonationBar />}
-		</div>
+		</AppShell>
 	);
 }
