@@ -62,12 +62,6 @@ const getAgentServiceSpec = (
 				},
 				{ Type: "bind", Source: "/proc", Target: "/host/proc", ReadOnly: true },
 				{ Type: "bind", Source: "/sys", Target: "/host/sys", ReadOnly: true },
-				{
-					Type: "bind",
-					Source: "/etc/os-release",
-					Target: "/etc/os-release",
-					ReadOnly: true,
-				},
 				...(url.startsWith("unix://")
 					? [
 							{

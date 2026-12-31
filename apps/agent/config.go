@@ -19,7 +19,6 @@ type Config struct {
 	ProcPath     string
 	SysPath      string
 	DiskPath     string
-	OSRelease    string
 	DockerSocket string
 }
 
@@ -31,7 +30,6 @@ func loadConfig() (*Config, error) {
 		ProcPath:     envOr("HOST_PROC", "/proc"),
 		SysPath:      envOr("HOST_SYS", "/sys"),
 		DiskPath:     envOr("DISK_PATH", "/"),
-		OSRelease:    envOr("OS_RELEASE", "/etc/os-release"),
 		DockerSocket: envOr("DOCKER_SOCKET", "/var/run/docker.sock"),
 	}
 
