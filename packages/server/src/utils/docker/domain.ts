@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs, { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { paths } from "@dokploy/server/constants";
@@ -8,7 +9,7 @@ import type { Domain } from "@dokploy/server/services/domain";
 import { eq, inArray } from "drizzle-orm";
 import { quote } from "shell-quote";
 import { parse, stringify } from "yaml";
-import { execAsyncRemote, writeFileRemote } from "../process/execAsync";
+import { execAsync, execAsyncRemote, writeFileRemote } from "../process/execAsync";
 import { cloneAzureDevopsRepository } from "../providers/azure-devops";
 import { cloneBitbucketRepository } from "../providers/bitbucket";
 import { cloneGitRepository } from "../providers/git";
@@ -25,11 +26,15 @@ import type {
 	PropertiesNetworks,
 } from "./types";
 
-export const cloneCompose = async (compose: Compose) => {
+export const cloneCompose = async (
+	compose: Compose,
+	outputPathOverride?: string,
+) => {
 	let command = "set -e;";
 	const entity = {
 		...compose,
 		type: "compose" as const,
+		outputPathOverride,
 	};
 	if (compose.sourceType === "github") {
 		command += await cloneGithubRepository(entity);
@@ -44,14 +49,31 @@ export const cloneCompose = async (compose: Compose) => {
 	} else if (compose.sourceType === "azure-devops") {
 		command += await cloneAzureDevopsRepository(entity);
 	} else if (compose.sourceType === "raw") {
-		command += getCreateComposeFileCommand(compose);
+		command += getCreateComposeFileCommand(entity);
 	}
 	return command;
 };
 
-export const getComposePath = (compose: Compose) => {
+export const getComposeCodePath = (compose: Compose) => {
 	const { COMPOSE_PATH } = paths(!!compose.serverId);
-	const { appName, sourceType, composePath } = compose;
+	return join(COMPOSE_PATH, compose.appName, "code");
+};
+
+/**
+ * Clone target for read-only lookups (preview, service list). Kept apart from
+ * `code/` so that reading the repository never touches what the last deploy
+ * left there, including the `.env`.
+ */
+export const getComposePreviewPath = (compose: Compose) => {
+	const { COMPOSE_PATH } = paths(!!compose.serverId);
+	return join(COMPOSE_PATH, compose.appName, "preview");
+};
+
+export const getComposePath = (
+	compose: Compose,
+	codePath = getComposeCodePath(compose),
+) => {
+	const { sourceType, composePath } = compose;
 	let path = "";
 
 	if (sourceType === "raw") {
@@ -60,7 +82,6 @@ export const getComposePath = (compose: Compose) => {
 		path = composePath;
 	}
 
-	const codePath = join(COMPOSE_PATH, appName, "code");
 	const composePathResolved = join(codePath, path);
 	if (!composePathResolved.startsWith(`${codePath}/`)) {
 		throw new Error("Invalid compose path");
@@ -68,10 +89,41 @@ export const getComposePath = (compose: Compose) => {
 	return composePathResolved;
 };
 
+/**
+ * Clone the compose source into a throwaway directory, run `read` against it
+ * and remove the directory afterwards.
+ */
+export const withComposePreview = async <T>(
+	compose: Compose,
+	read: (codePath: string) => Promise<T>,
+): Promise<T> => {
+	// A directory per call: two previews of the same app must not delete each
+	// other's clone. The parent is removed again once it is empty.
+	const previewRoot = getComposePreviewPath(compose);
+	const previewPath = join(previewRoot, randomUUID());
+	const removeCommand = `rm -rf ${quote([previewPath])}; rmdir ${quote([previewRoot])} 2>/dev/null || true`;
+	try {
+		const command = await cloneCompose(compose, previewPath);
+		if (compose.serverId) {
+			await execAsyncRemote(compose.serverId, command);
+		} else {
+			await execAsync(command);
+		}
+		return await read(previewPath);
+	} finally {
+		if (compose.serverId) {
+			await execAsyncRemote(compose.serverId, removeCommand);
+		} else {
+			await execAsync(removeCommand);
+		}
+	}
+};
+
 export const loadDockerCompose = async (
 	compose: Compose,
+	codePath?: string,
 ): Promise<ComposeSpecification | null> => {
-	const path = getComposePath(compose);
+	const path = getComposePath(compose, codePath);
 
 	if (existsSync(path)) {
 		const yamlStr = readFileSync(path, "utf8");
@@ -86,8 +138,9 @@ export const loadDockerCompose = async (
 
 export const loadDockerComposeRemote = async (
 	compose: Compose,
+	codePath?: string,
 ): Promise<ComposeSpecification | null> => {
-	const path = getComposePath(compose);
+	const path = getComposePath(compose, codePath);
 	try {
 		if (!compose.serverId) {
 			return null;
@@ -282,6 +335,7 @@ const mergeDokployLabels = (
 export const addDomainToCompose = async (
 	compose: ComposeWithMetadata,
 	domains: Domain[],
+	codePath?: string,
 ) => {
 	const { appName } = compose;
 
@@ -293,9 +347,9 @@ export const addDomainToCompose = async (
 			merge: true,
 		}) as ComposeSpecification;
 	} else if (compose.serverId) {
-		result = await loadDockerComposeRemote(compose);
+		result = await loadDockerComposeRemote(compose, codePath);
 	} else {
-		result = await loadDockerCompose(compose);
+		result = await loadDockerCompose(compose, codePath);
 	}
 
 	if (!result) {

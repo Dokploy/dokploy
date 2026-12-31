@@ -4,15 +4,12 @@ import {
 	assertRepositorySourceAllowed,
 	assertServiceCredentialAccess,
 	clearOldDeployments,
-	cloneCompose,
 	createCommand,
 	createCompose,
 	createComposeByTemplate,
 	createDomain,
 	createMount,
 	deleteMount,
-	execAsync,
-	execAsyncRemote,
 	findComposeById,
 	findDomainsByComposeId,
 	findEnvironmentById,
@@ -35,6 +32,7 @@ import {
 	stopCompose,
 	updateCompose,
 	updateDeploymentStatus,
+	withComposePreview,
 } from "@dokploy/server";
 import { paths } from "@dokploy/server/constants";
 import { db } from "@dokploy/server/db";
@@ -383,12 +381,6 @@ export const composeRouter = createTRPCRouter({
 				});
 				const compose = await findComposeById(input.composeId);
 
-				const command = await cloneCompose(compose);
-				if (compose.serverId) {
-					await execAsyncRemote(compose.serverId, command);
-				} else {
-					await execAsync(command);
-				}
 				return compose.sourceType;
 			} catch (err) {
 				throw new TRPCError({
@@ -442,7 +434,12 @@ export const composeRouter = createTRPCRouter({
 			});
 			const compose = await findComposeById(input.composeId);
 			const domains = await findDomainsByComposeId(input.composeId);
-			const composeFile = await addDomainToCompose(compose, domains);
+			const composeFile =
+				compose.sourceType === "raw"
+					? await addDomainToCompose(compose, domains)
+					: await withComposePreview(compose, (codePath) =>
+							addDomainToCompose(compose, domains, codePath),
+						);
 			return stringify(composeFile, {
 				lineWidth: 1000,
 			});
