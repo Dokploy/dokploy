@@ -239,8 +239,8 @@ export const cloneGithubRepository = async ({
 	if (pullRequestNumber) {
 		// A fork's branch doesn't exist in this repository, but GitHub exposes every pull request here as refs/pull/<n>/head.
 		const git = `git ${authConfig} -C ${quote([outputPath])}`;
-		command += `${git} init -q;`;
-		command += `${git} remote add origin ${quote([cloneUrl])};`;
+		// Unlike `git init`, a clone picks up whether the repository uses SHA-1 or SHA-256.
+		command += `git ${authConfig} clone --no-checkout --depth 1 ${quote([cloneUrl])} ${quote([outputPath])};`;
 		command += `${git} fetch --depth 1 --progress origin ${quote([`refs/pull/${pullRequestNumber}/head`])};`;
 		command += `${git} checkout -q FETCH_HEAD;`;
 		if (enableSubmodules) {
