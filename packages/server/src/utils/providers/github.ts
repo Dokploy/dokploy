@@ -237,9 +237,7 @@ export const cloneGithubRepository = async ({
 	command += `echo ${quote([`Cloning Repo ${repoclone} to ${outputPath}: ✅`])};`;
 	const authConfig = getGitTokenAuthConfig(cloneUrl, token);
 	if (pullRequestNumber) {
-		// A fork's branch doesn't exist in this repository, but GitHub exposes every pull request here as refs/pull/<n>/head.
 		const git = `git ${authConfig} -C ${quote([outputPath])}`;
-		// Unlike `git init`, a clone picks up whether the repository uses SHA-1 or SHA-256.
 		command += `git ${authConfig} clone --no-checkout --depth 1 ${quote([cloneUrl])} ${quote([outputPath])};`;
 		command += `${git} fetch --depth 1 --progress origin ${quote([`refs/pull/${pullRequestNumber}/head`])};`;
 		command += `${git} checkout -q FETCH_HEAD;`;
