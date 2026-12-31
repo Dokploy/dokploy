@@ -83,6 +83,7 @@ import {
 	redis,
 	serviceType,
 } from "@/server/db/schema";
+import { cancelDatabaseSchedules } from "@/server/utils/backup";
 import { getBillingStatus, hasPlanAccess } from "@/server/utils/billing";
 
 export const projectRouter = createTRPCRouter({
@@ -758,6 +759,16 @@ export const projectRouter = createTRPCRouter({
 					});
 				}
 				await checkProjectAccess(ctx, "delete", input.projectId);
+				await cancelDatabaseSchedules(
+					currentProject.environments.flatMap((environment) => [
+						...environment.postgres.map(({ postgresId }) => postgresId),
+						...environment.mysql.map(({ mysqlId }) => mysqlId),
+						...environment.mariadb.map(({ mariadbId }) => mariadbId),
+						...environment.mongo.map(({ mongoId }) => mongoId),
+						...environment.redis.map(({ redisId }) => redisId),
+						...environment.libsql.map(({ libsqlId }) => libsqlId),
+					]),
+				);
 				const deletedProject = await deleteProject(input.projectId);
 
 				await audit(ctx, {

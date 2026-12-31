@@ -61,7 +61,7 @@ import {
 	mariadb as mariadbTable,
 	projects,
 } from "@/server/db/schema";
-import { cancelJobs } from "@/server/utils/backup";
+import { cancelDatabaseSchedules, cancelJobs } from "@/server/utils/backup";
 export const mariadbRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateMariaDB)
@@ -308,6 +308,7 @@ export const mariadbRouter = createTRPCRouter({
 			const cleanupOperations = [
 				async () => await removeService(mongo?.appName, mongo.serverId),
 				async () => await cancelJobs(backups),
+				async () => await cancelDatabaseSchedules([input.mariadbId]),
 				async () => await removeMariadbById(input.mariadbId),
 			];
 

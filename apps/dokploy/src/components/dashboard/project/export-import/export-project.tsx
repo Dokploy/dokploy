@@ -124,6 +124,7 @@ export const ExportProject = ({
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
+					<Download />
 					<span>Export project</span>
 				</DropdownMenuItem>
 			</DialogTrigger>

@@ -1,10 +1,10 @@
 import { cn } from "~/lib/utils";
 
 const DOT_COLOR: Record<string, string> = {
-	done: "bg-muted-foreground/70",
-	running: "bg-yellow-600 dark:bg-yellow-500 app-pulse",
+	done: "bg-green-600 dark:bg-green-500",
+	running: "bg-orange-600 dark:bg-orange-400 app-pulse",
 	error: "bg-destructive",
-	cancelled: "bg-muted-foreground/70",
+	cancelled: "bg-yellow-600 dark:bg-yellow-500",
 	idle: "bg-muted-foreground/70",
 };
 

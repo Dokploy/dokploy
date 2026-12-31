@@ -9,10 +9,12 @@ import {
 	findBackupById,
 	findDeploymentById,
 	findDeploymentOwnerById,
+	findLastDeploymentsByEnvironment,
 	findPreviewDeploymentById,
 	findScheduleById,
 	findVolumeBackupById,
 	getAccessibleServerIds,
+	getScheduleServerId,
 	getScheduleServiceId,
 	IS_CLOUD,
 	removeDeployment,
@@ -36,6 +38,7 @@ import {
 	apiFindAllByCompose,
 	apiFindAllByServer,
 	apiFindAllByType,
+	apiFindOneEnvironment,
 	deployments,
 	server,
 } from "@/server/db/schema";
@@ -73,8 +76,13 @@ export const deploymentRouter = createTRPCRouter({
 			}
 			return await findAllDeploymentsByServerId(input.serverId);
 		}),
-	allCentralized: withPermission("deployment", "read").query(
-		async ({ ctx }) => {
+	allCentralized: withPermission("deployment", "read")
+		.input(
+			z
+				.object({ limit: z.number().int().min(1).max(100).optional() })
+				.optional(),
+		)
+		.query(async ({ ctx, input }) => {
 			const orgId = ctx.session.activeOrganizationId;
 			const accessedServices =
 				ctx.user.role !== "owner" && ctx.user.role !== "admin"
@@ -83,9 +91,27 @@ export const deploymentRouter = createTRPCRouter({
 			if (accessedServices !== null && accessedServices.length === 0) {
 				return [];
 			}
-			return findAllDeploymentsCentralized(orgId, accessedServices);
-		},
-	),
+			return findAllDeploymentsCentralized(
+				orgId,
+				accessedServices,
+				input?.limit,
+			);
+		}),
+
+	lastByEnvironment: withPermission("deployment", "read")
+		.input(apiFindOneEnvironment)
+		.query(async ({ input, ctx }) => {
+			const orgId = ctx.session.activeOrganizationId;
+			const accessedServices =
+				ctx.user.role !== "owner" && ctx.user.role !== "admin"
+					? (await findMemberByUserId(ctx.user.id, orgId)).accessedServices
+					: null;
+			return findLastDeploymentsByEnvironment(
+				orgId,
+				input.environmentId,
+				accessedServices,
+			);
+		}),
 
 	queueList: withPermission("deployment", "read").query(async ({ ctx }) => {
 		const orgId = ctx.session.activeOrganizationId;
@@ -304,9 +330,10 @@ export const deploymentRouter = createTRPCRouter({
 			const command = `tail -n ${input.tail} "${deployment.logPath}" 2>/dev/null || echo ""`;
 			const serverId =
 				deployment.serverId ||
-				deployment.schedule?.serverId ||
 				deployment.application?.serverId ||
-				deployment.compose?.serverId;
+				deployment.compose?.serverId ||
+				(deployment.scheduleId &&
+					getScheduleServerId(await findScheduleById(deployment.scheduleId)));
 			if (serverId) {
 				const { stdout } = await execAsyncRemote(serverId, command);
 				return stdout;

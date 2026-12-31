@@ -1,6 +1,12 @@
 import { formatDistanceToNow } from "date-fns";
+import {
+	CalendarClock,
+	CircleCheck,
+	History,
+	TriangleAlert,
+} from "lucide-react";
 import type { RouterOutputs } from "~/utils/api";
-import { Stat } from "../projects/projects-stats";
+import { StatCard } from "../projects/projects-stats";
 import type { BackupSchedule } from "./backup-service";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,14 +31,16 @@ export const BackupsStats = ({ schedules, runs }: Props) => {
 		.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 
 	return (
-		<div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-px overflow-hidden rounded-lg border border-border bg-border">
-			<Stat
+		<div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+			<StatCard
 				label="Active"
+				icon={CalendarClock}
 				value={active.length}
 				hint={paused > 0 ? `${paused} paused` : "None paused"}
 			/>
-			<Stat
+			<StatCard
 				label="Failing"
+				icon={TriangleAlert}
 				status={failing.length ? "error" : undefined}
 				value={failing.length}
 				hint={
@@ -40,13 +48,15 @@ export const BackupsStats = ({ schedules, runs }: Props) => {
 					"No failing backups"
 				}
 			/>
-			<Stat
+			<StatCard
 				label="Runs in 24 h"
+				icon={History}
 				value={today.length}
 				hint={failedToday > 0 ? `${failedToday} failed` : "None failed"}
 			/>
-			<Stat
+			<StatCard
 				label="Last successful"
+				icon={CircleCheck}
 				value={
 					lastSuccess
 						? formatDistanceToNow(new Date(lastSuccess.createdAt), {

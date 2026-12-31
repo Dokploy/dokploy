@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { cn } from "~/lib/utils";
+import { centerInTabBar, TAB_BAR, tabItem } from "~/components/shared/tab-bar";
 import { api } from "~/utils/api";
 import { BackupsList } from "./backups-list";
 import { DeploymentsList } from "./deployments-list";
@@ -57,20 +57,15 @@ export const ServicesPage = () => {
 	const active = tabs.find((tab) => tab.view === search.view) ?? tabs[0];
 
 	return (
-		<div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pt-10 pb-20 sm:px-8">
-			<div className="flex flex-col gap-1.5">
-				<span className="app-label">Workspace</span>
-				<h1 className="text-[28px] leading-[1.05] font-medium tracking-[-0.03em]">
-					Services
-				</h1>
-			</div>
+		<div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-4 pt-6 pb-20 sm:px-6">
+			<h1 className="text-xl font-semibold tracking-[-0.01em]">Overview</h1>
 			{permissions && !active && (
 				<p className="text-sm text-muted-foreground">
 					Your role can't see services.
 				</p>
 			)}
 			{tabs.length > 1 && (
-				<div className="flex gap-5 overflow-x-auto border-b border-border">
+				<div className={TAB_BAR}>
 					{tabs.map((tab) => (
 						<button
 							key={tab.label}
@@ -88,10 +83,8 @@ export const ServicesPage = () => {
 									},
 								})
 							}
-							className={cn(
-								"border-b border-transparent pb-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
-								tab === active && "border-foreground text-foreground",
-							)}
+							ref={tab === active ? centerInTabBar : undefined}
+							className={tabItem(tab === active)}
 						>
 							{tab.label}
 						</button>
@@ -99,15 +92,17 @@ export const ServicesPage = () => {
 				</div>
 			)}
 			{active && (
-				<active.List
-					search={search}
-					onSearchChange={(changes) =>
-						navigate({
-							search: (prev) => ({ ...prev, ...changes }),
-							replace: true,
-						})
-					}
-				/>
+				<div className="flex min-w-0 flex-col gap-5">
+					<active.List
+						search={search}
+						onSearchChange={(changes) =>
+							navigate({
+								search: (prev) => ({ ...prev, ...changes }),
+								replace: true,
+							})
+						}
+					/>
+				</div>
 			)}
 		</div>
 	);

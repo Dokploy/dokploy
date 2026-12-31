@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { SettingsView } from "~/components/dashboard/settings/settings-view";
+import { SettingsSkeleton } from "~/components/layouts/page-skeletons";
 
 export const Route = createFileRoute("/_app/settings/$section")({
 	validateSearch: (
@@ -21,6 +22,16 @@ export const Route = createFileRoute("/_app/settings/$section")({
 		backup: typeof search.backup === "string" ? search.backup : undefined,
 		event: typeof search.event === "string" ? search.event : undefined,
 	}),
+	// Account pages moved to /profile; old links and the account-linking callback still land here.
+	beforeLoad: ({ params }) => {
+		if (params.section === "profile") {
+			throw redirect({ to: "/profile/setting", replace: true });
+		}
+		if (params.section === "sessions") {
+			throw redirect({ to: "/profile/sessions", replace: true });
+		}
+	},
+	pendingComponent: SettingsSkeleton,
 	component: Page,
 });
 

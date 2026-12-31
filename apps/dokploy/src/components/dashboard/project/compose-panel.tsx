@@ -38,7 +38,7 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 
 	return (
 		<ServicePanel
-			service={{ ...service, status: data?.composeStatus ?? service.status }}
+			service={service}
 			appName={data?.appName}
 			serverId={data?.serverId}
 			composeType={data?.composeType}

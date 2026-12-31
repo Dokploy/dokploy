@@ -3,6 +3,7 @@ import { ToggleRemoteServersOnly } from "~/components/dashboard/settings/servers
 import { EnterpriseFeatureGate } from "~/components/proprietary/enterprise-feature-gate";
 import { ForwardAuthServers } from "~/components/proprietary/sso/forward-auth-servers";
 import { SSOSettings } from "~/components/proprietary/sso/sso-settings";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { api } from "~/utils/api";
 
 export function SsoSection() {
@@ -16,22 +17,18 @@ export function SsoSection() {
 					"OIDC and SAML sign-in, SCIM provisioning and app authentication are part of Dokploy Enterprise.",
 			}}
 		>
-			<div className="flex flex-col gap-10">
+			<div className="flex flex-col gap-4">
 				<SSOSettings />
 				<ForwardAuthServers />
 				{isCloud === false && (
-					<div className="flex flex-col gap-3">
-						<div>
-							<p className="text-sm font-medium">Restrictions</p>
-							<p className="text-xs text-muted-foreground">
-								Limit where services deploy and how members sign in.
-							</p>
-						</div>
-						<div className="divide-y divide-border rounded-lg border border-border">
-							<ToggleRemoteServersOnly />
-							<ToggleEnforceSSO />
-						</div>
-					</div>
+					<StackedCard
+						title="Restrictions"
+						description="Limit where services deploy and how members sign in."
+						className="divide-y divide-border p-0"
+					>
+						<ToggleRemoteServersOnly />
+						<ToggleEnforceSSO />
+					</StackedCard>
 				)}
 			</div>
 		</EnterpriseFeatureGate>

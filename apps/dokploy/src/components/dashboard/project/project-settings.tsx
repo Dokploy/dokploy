@@ -1,9 +1,17 @@
+import { projectIconSchema } from "@dokploy/server/utils/project-icon-validation";
+import { projectNameSchema } from "@dokploy/server/utils/project-name-validation";
 import { getRouteApi } from "@tanstack/react-router";
-import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { CopyPlus, MoreVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { Row, RowList } from "~/components/shared/list-states";
+import { ProjectAvatar } from "~/components/shared/project-avatar";
+import {
+	CardFooterRow,
+	SettingRow,
+	StackedCard,
+} from "~/components/shared/stacked-card";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -22,7 +30,6 @@ import {
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
 import { api, type RouterOutputs } from "~/utils/api";
 import { EnvironmentDialog } from "./environment-switcher";
 
@@ -44,17 +51,23 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 	const removeEnvironment = api.environment.remove.useMutation();
 	const duplicateEnvironment = api.environment.duplicate.useMutation();
 	const [name, setName] = useState("");
+	const [nameError, setNameError] = useState<string>();
 	const [editing, setEditing] = useState<{
 		open: boolean;
 		environment?: Environment;
 	}>({ open: false });
 	const [deleting, setDeleting] = useState<Environment | null>(null);
 	const [description, setDescription] = useState("");
+	const [icon, setIcon] = useState("");
+	const [iconError, setIconError] = useState<string>();
 
 	useEffect(() => {
 		setName(project?.name ?? "");
+		setNameError(undefined);
 		setDescription(project?.description ?? "");
-	}, [project?.name, project?.description]);
+		setIcon(project?.icon ?? "");
+		setIconError(undefined);
+	}, [project?.name, project?.description, project?.icon]);
 
 	const serviceCount = (environment: Environment) =>
 		environment.applications.length +
@@ -106,67 +119,120 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 	};
 
 	return (
-		<div className="mx-auto flex w-full max-w-[760px] flex-col gap-8 px-4 py-10 sm:px-6">
-			<div className="flex flex-col gap-2">
-				<span className="app-label">{project?.name}</span>
-				<h1 className="text-[32px] leading-[1.1] font-medium tracking-[-0.03em]">
-					Project settings
-				</h1>
-			</div>
-			<form
-				className="flex flex-col gap-4 border border-input bg-card p-6 max-sm:p-4 rounded-lg"
-				onSubmit={async (e) => {
-					e.preventDefault();
-					await update
-						.mutateAsync({ projectId, name, description })
-						.then(() => {
-							toast.success("Project updated");
-							utils.project.one.invalidate({ projectId });
-						})
-						.catch((error) => toast.error(error.message));
-				}}
-			>
-				<div className="flex flex-col gap-2">
-					<Label
-						htmlFor="project-name"
-						className="text-[13px] text-muted-foreground"
-					>
-						Name
-					</Label>
-					<Input
-						id="project-name"
-						value={name}
-						onChange={(e) => setName(e.target.value)}
-					/>
-				</div>
-				<div className="flex flex-col gap-2">
-					<Label
-						htmlFor="project-description"
-						className="text-[13px] text-muted-foreground"
-					>
-						Description
-					</Label>
-					<Input
-						id="project-description"
-						value={description}
-						onChange={(e) => setDescription(e.target.value)}
-					/>
-				</div>
-				{permissions?.project.create && (
-					<Button
-						type="submit"
-						size="sm"
-						className="self-end"
-						isLoading={update.isPending}
-					>
-						Save
-					</Button>
-				)}
-			</form>
-			<section className="flex flex-col gap-3">
-				<div className="flex items-center justify-between gap-3">
-					<h2 className="text-lg font-semibold">Environments</h2>
-					{permissions?.environment.create && (
+		<>
+			<StackedCard title="General" className="p-0">
+				<form
+					onSubmit={async (e) => {
+						e.preventDefault();
+						const parsedName =
+							name === project?.name
+								? undefined
+								: projectNameSchema.safeParse(name);
+						if (parsedName && !parsedName.success) {
+							setNameError(parsedName.error.issues[0]?.message);
+							return;
+						}
+						setNameError(undefined);
+						const parsedIcon = projectIconSchema.safeParse(icon);
+						if (!parsedIcon.success) {
+							setIconError(parsedIcon.error.issues[0]?.message);
+							return;
+						}
+						setIconError(undefined);
+						await update
+							.mutateAsync({
+								projectId,
+								name: parsedName?.data,
+								description,
+								icon: parsedIcon.data,
+							})
+							.then(() => {
+								toast.success("Project updated");
+								utils.project.one.invalidate({ projectId });
+								utils.project.all.invalidate();
+								utils.environment.one.invalidate();
+							})
+							.catch((error) => toast.error(error.message));
+					}}
+				>
+					<SettingRow title="Name" htmlFor="project-name">
+						<div className="w-full sm:w-[340px] sm:flex-none">
+							<Input
+								id="project-name"
+								value={name}
+								aria-invalid={!!nameError}
+								aria-describedby={nameError ? "project-name-error" : undefined}
+								onChange={(e) => {
+									setName(e.target.value);
+									setNameError(undefined);
+								}}
+							/>
+							{nameError && (
+								<p
+									id="project-name-error"
+									role="alert"
+									className="text-sm font-medium text-destructive"
+								>
+									{nameError}
+								</p>
+							)}
+						</div>
+					</SettingRow>
+					<SettingRow title="Description" htmlFor="project-description">
+						<div className="w-full sm:w-[340px] sm:flex-none">
+							<Input
+								id="project-description"
+								value={description}
+								onChange={(e) => setDescription(e.target.value)}
+							/>
+						</div>
+					</SettingRow>
+					<SettingRow title="Icon" htmlFor="project-icon">
+						<div className="w-full sm:w-[340px] sm:flex-none">
+							<div className="flex items-center gap-3">
+								<ProjectAvatar
+									name={name}
+									icon={projectIconSchema.safeParse(icon).data}
+								/>
+								<Input
+									id="project-icon"
+									value={icon}
+									placeholder="https://example.com/logo.png"
+									aria-invalid={!!iconError}
+									aria-describedby={
+										iconError ? "project-icon-error" : undefined
+									}
+									onChange={(e) => {
+										setIcon(e.target.value);
+										setIconError(undefined);
+									}}
+								/>
+							</div>
+							{iconError && (
+								<p
+									id="project-icon-error"
+									role="alert"
+									className="text-sm font-medium text-destructive"
+								>
+									{iconError}
+								</p>
+							)}
+						</div>
+					</SettingRow>
+					{permissions?.project.create && (
+						<CardFooterRow>
+							<Button type="submit" size="sm" isLoading={update.isPending}>
+								Save
+							</Button>
+						</CardFooterRow>
+					)}
+				</form>
+			</StackedCard>
+			<StackedCard
+				title="Environments"
+				className="p-0"
+				action={
+					permissions?.environment.create && (
 						<Button
 							size="sm"
 							variant="outline"
@@ -175,8 +241,9 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 							<Plus />
 							New environment
 						</Button>
-					)}
-				</div>
+					)
+				}
+			>
 				<RowList>
 					{environments?.map((environment) => (
 						<Row
@@ -207,7 +274,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 											className="size-8 text-muted-foreground"
 											aria-label={`Actions for ${environment.name}`}
 										>
-											<MoreHorizontal className="size-4" />
+											<MoreVertical className="size-4" />
 										</Button>
 									</DropdownMenuTrigger>
 									<DropdownMenuContent align="end" className="w-40">
@@ -215,23 +282,26 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 											<DropdownMenuItem
 												onSelect={() => setEditing({ open: true, environment })}
 											>
-												Edit
+												<Pencil />
+												Edit environment
 											</DropdownMenuItem>
 										)}
 										{permissions?.environment.create && (
 											<DropdownMenuItem
 												onSelect={() => onDuplicate(environment)}
 											>
-												Duplicate
+												<CopyPlus />
+												Duplicate environment
 											</DropdownMenuItem>
 										)}
 										{permissions?.environment.delete &&
 											!environment.isDefault && (
 												<DropdownMenuItem
-													className="text-destructive focus:text-destructive"
+													variant="destructive"
 													onSelect={() => setDeleting(environment)}
 												>
-													Delete
+													<Trash2 />
+													Delete environment
 												</DropdownMenuItem>
 											)}
 									</DropdownMenuContent>
@@ -240,70 +310,71 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 						/>
 					))}
 				</RowList>
-				<EnvironmentDialog
-					projectId={projectId}
-					environment={editing.environment}
-					open={editing.open}
-					onOpenChange={(open) => setEditing((prev) => ({ ...prev, open }))}
-				/>
-				<AlertDialog
-					open={!!deleting}
-					onOpenChange={(open) => !open && setDeleting(null)}
-				>
-					<AlertDialogContent>
-						<AlertDialogHeader>
-							<AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
-							<AlertDialogDescription>
-								{deleting && serviceCount(deleting) > 0
-									? "This environment still has services. Delete them first."
-									: "This removes the environment and its variables."}
-							</AlertDialogDescription>
-						</AlertDialogHeader>
-						<AlertDialogFooter>
-							<AlertDialogCancel>Cancel</AlertDialogCancel>
-							<AlertDialogAction
-								variant="destructive"
-								disabled={!deleting || serviceCount(deleting) > 0}
-								onClick={onDeleteEnvironment}
-							>
-								Delete
-							</AlertDialogAction>
-						</AlertDialogFooter>
-					</AlertDialogContent>
-				</AlertDialog>
-			</section>
+			</StackedCard>
+			<EnvironmentDialog
+				projectId={projectId}
+				environment={editing.environment}
+				open={editing.open}
+				onOpenChange={(open) => setEditing((prev) => ({ ...prev, open }))}
+			/>
+			<AlertDialog
+				open={!!deleting}
+				onOpenChange={(open) => !open && setDeleting(null)}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
+						<AlertDialogDescription>
+							{deleting && serviceCount(deleting) > 0
+								? "This environment still has services. Delete them first."
+								: "This removes the environment and its variables."}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogAction
+							variant="destructive"
+							disabled={!deleting || serviceCount(deleting) > 0}
+							onClick={onDeleteEnvironment}
+						>
+							Delete
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 			{permissions?.project.delete && (
-				<div className="flex flex-wrap items-center gap-4 border border-destructive/40 p-5 rounded-lg">
-					<div className="flex flex-1 flex-col gap-1">
-						<span className="text-sm font-semibold">Delete project</span>
-						<span className="text-[13px] text-muted-foreground">
-							{hasServices
+				<StackedCard title="Danger zone" className="p-0">
+					<SettingRow
+						title="Delete project"
+						description={
+							hasServices
 								? "Delete every service in all environments first."
-								: "This removes the project and its environments."}
-						</span>
-					</div>
-					<DialogAction
-						title="Delete this project?"
-						type="destructive"
-						disabled={hasServices}
-						onClick={async () => {
-							await remove
-								.mutateAsync({ projectId })
-								.then(() => {
-									toast.success("Project deleted");
-									utils.project.all.invalidate();
-									navigate({ to: "/projects" });
-								})
-								.catch((error) => toast.error(error.message));
-						}}
+								: "This removes the project and its environments."
+						}
 					>
-						<Button variant="destructive" size="sm" disabled={hasServices}>
-							<Trash2 />
-							Delete project
-						</Button>
-					</DialogAction>
-				</div>
+						<DialogAction
+							title="Delete this project?"
+							type="destructive"
+							disabled={hasServices}
+							onClick={async () => {
+								await remove
+									.mutateAsync({ projectId })
+									.then(() => {
+										toast.success("Project deleted");
+										utils.project.all.invalidate();
+										navigate({ to: "/projects" });
+									})
+									.catch((error) => toast.error(error.message));
+							}}
+						>
+							<Button variant="destructive" size="sm" disabled={hasServices}>
+								<Trash2 />
+								Delete project
+							</Button>
+						</DialogAction>
+					</SettingRow>
+				</StackedCard>
 			)}
-		</div>
+		</>
 	);
 };

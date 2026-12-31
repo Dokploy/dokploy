@@ -10,6 +10,7 @@ import {
 	findOrganizationById,
 	findPasskeysByUserId,
 	findUserById,
+	getApiKeyOrganizationId,
 	getDokployUrl,
 	getRootAdminIds,
 	getUserByToken,
@@ -264,6 +265,7 @@ export const userRouter = createTRPCRouter({
 								expiresAt: true,
 								createdAt: true,
 								access: true,
+								metadata: true,
 							},
 						},
 					},
@@ -275,8 +277,16 @@ export const userRouter = createTRPCRouter({
 			return memberResult;
 		}
 
+		const { apiKeys, ...memberUser } = memberResult.user;
 		return {
 			...memberResult,
+			user: {
+				...memberUser,
+				apiKeys: apiKeys.map(({ metadata, ...key }) => ({
+					...key,
+					hasOrganization: !!getApiKeyOrganizationId(metadata),
+				})),
+			},
 			isInstanceOwner: !IS_CLOUD && (await isInstanceOwner(ctx.user.id)),
 			signInBlock: ctx.session.signInBlock ?? null,
 		};

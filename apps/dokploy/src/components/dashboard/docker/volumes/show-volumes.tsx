@@ -50,7 +50,9 @@ import {
 import { api } from "~/utils/api";
 
 type VolumeRow =
-	inferRouterOutputs<AppRouter>["dockerVolume"]["getVolumes"][number];
+	inferRouterOutputs<AppRouter>["dockerVolume"]["getVolumes"][number] & {
+		size?: string | null;
+	};
 
 interface Props {
 	serverId?: string;
@@ -64,7 +66,7 @@ const SIZE_UNITS: Record<string, number> = {
 	tb: 1e12,
 };
 
-const parseSize = (size?: string) => {
+const parseSize = (size?: string | null) => {
 	if (!size) return -1;
 	const match = /^([\d.]+)\s*([a-zA-Z]+)$/.exec(size.trim());
 	if (!match?.[1] || !match[2]) return -1;
@@ -167,26 +169,22 @@ export const ShowVolumes = ({ serverId }: Props) => {
 	const { data: sizes, isLoading: isLoadingSizes } =
 		api.dockerVolume.getVolumesSize.useQuery({ serverId });
 
-	const sizeByName = useMemo(
-		() => new Map((sizes ?? []).map((entry) => [entry.name, entry.size])),
-		[sizes],
-	);
 	const { mutateAsync: removeVolume } =
 		api.dockerVolume.removeVolume.useMutation();
 
-	const filteredData = useMemo(() => {
-		const list = volumes ?? [];
-		if (!globalFilter.trim()) {
-			return list;
-		}
-		const query = globalFilter.toLowerCase();
-		return list.filter((volume) => volume.Name.toLowerCase().includes(query));
-	}, [volumes, globalFilter]);
+	const filteredData = useMemo<VolumeRow[]>(() => {
+		const sizeByName = new Map(sizes?.map(({ name, size }) => [name, size]));
+		const query = globalFilter.trim().toLowerCase();
+		return (volumes ?? [])
+			.filter((volume) => volume.Name.toLowerCase().includes(query))
+			.map((volume) => ({ ...volume, size: sizeByName.get(volume.Name) }));
+	}, [volumes, sizes, globalFilter]);
 
 	const columns = useMemo<ColumnDef<VolumeRow>[]>(
 		() => [
 			{
 				accessorKey: "Name",
+				sortingFn: "alphanumeric",
 				header: ({ column }) => <SortableHeader column={column} title="Name" />,
 				cell: ({ row }) => (
 					<div
@@ -199,6 +197,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 			},
 			{
 				accessorKey: "Driver",
+				sortingFn: "alphanumeric",
 				header: ({ column }) => (
 					<SortableHeader column={column} title="Driver" />
 				),
@@ -211,16 +210,14 @@ export const ShowVolumes = ({ serverId }: Props) => {
 			},
 			{
 				id: "Size",
+				accessorFn: (volume) => parseSize(volume.size),
 				header: ({ column }) => <SortableHeader column={column} title="Size" />,
-				sortingFn: (a, b) =>
-					parseSize(sizeByName.get(a.original.Name) ?? undefined) -
-					parseSize(sizeByName.get(b.original.Name) ?? undefined),
 				cell: ({ row }) =>
 					isLoadingSizes ? (
 						<Loader2 className="size-3.5 animate-spin text-muted-foreground" />
 					) : (
 						<span className="text-xs tabular-nums text-muted-foreground">
-							{sizeByName.get(row.original.Name) ?? "—"}
+							{row.original.size ?? "—"}
 						</span>
 					),
 			},
@@ -229,7 +226,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 				enableSorting: false,
 				header: () => null,
 				cell: ({ row }) => (
-					<div className="flex items-center justify-end gap-0.5">
+					<div className="app-row-actions flex items-center justify-end">
 						<FilesExplorerModal
 							volumeName={row.original.Name}
 							serverId={serverId}
@@ -281,7 +278,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 				),
 			},
 		],
-		[serverId, removeVolume, utils, sizeByName, isLoadingSizes],
+		[serverId, removeVolume, utils, isLoadingSizes],
 	);
 
 	const table = useReactTable({

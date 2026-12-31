@@ -60,7 +60,7 @@ import {
 	mongo as mongoTable,
 	projects,
 } from "@/server/db/schema";
-import { cancelJobs } from "@/server/utils/backup";
+import { cancelDatabaseSchedules, cancelJobs } from "@/server/utils/backup";
 export const mongoRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateMongo)
@@ -362,6 +362,7 @@ export const mongoRouter = createTRPCRouter({
 			const cleanupOperations = [
 				async () => await removeService(mongo?.appName, mongo.serverId),
 				async () => await cancelJobs(backups),
+				async () => await cancelDatabaseSchedules([input.mongoId]),
 				async () => await removeMongoById(input.mongoId),
 			];
 

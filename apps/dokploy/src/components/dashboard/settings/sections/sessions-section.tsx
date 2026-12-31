@@ -161,7 +161,7 @@ export function SessionsSection() {
 					>
 						<Button
 							variant="outline"
-							size="xs"
+							size="sm"
 							className="ml-auto"
 							isLoading={revoke.isPending}
 						>
@@ -195,7 +195,7 @@ export function SessionsSection() {
 							<span className="flex-1" />
 							<Button
 								variant="ghost"
-								size="xs"
+								size="sm"
 								disabled={safePage === 0}
 								onClick={() => setPage(safePage - 1)}
 							>
@@ -204,7 +204,7 @@ export function SessionsSection() {
 							</Button>
 							<Button
 								variant="ghost"
-								size="xs"
+								size="sm"
 								disabled={safePage >= pageCount - 1}
 								onClick={() => setPage(safePage + 1)}
 							>
@@ -246,14 +246,12 @@ function SessionRow({
 				</>
 			}
 			meta={
-				<span className="flex min-w-0 items-center gap-1.5">
+				<span className="max-sm:whitespace-normal [&>span+span]:ml-1.5">
 					<span className="font-mono">{session.ipAddress || "Unknown IP"}</span>
 					{showUser && (
 						<>
 							<span className="text-muted-foreground/70">·</span>
-							<span className="truncate" title={session.email}>
-								{name}
-							</span>
+							<span title={session.email}>{name}</span>
 						</>
 					)}
 					<span className="text-muted-foreground/70">·</span>
@@ -291,7 +289,7 @@ function SessionRow({
 					>
 						<Button
 							variant="ghost"
-							size="xs"
+							size="sm"
 							className="text-muted-foreground hover:text-destructive"
 							isLoading={isPending}
 						>

@@ -24,6 +24,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button, buttonVariants } from "~/components/ui/button";
 import {
 	Dialog,
@@ -101,7 +102,7 @@ const AddGitProvider = () => {
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
-				<Button size="xs">
+				<Button size="sm">
 					<Plus className="size-3.5" />
 					Add provider
 				</Button>
@@ -157,17 +158,19 @@ export const ShowGitProviders = () => {
 
 	if (!data?.length) {
 		return (
-			<EmptyState
-				icon={GitBranch}
-				title="No Git providers yet"
-				description="Connect GitHub, GitLab, Bitbucket, Gitea or Azure DevOps to deploy from a repository."
-				action={canCreate && <AddGitProvider />}
-			/>
+			<StackedCard title="Providers" className="p-0">
+				<EmptyState
+					icon={GitBranch}
+					title="No Git providers yet"
+					description="Connect GitHub, GitLab, Bitbucket, Gitea or Azure DevOps to deploy from a repository."
+					action={canCreate && <AddGitProvider />}
+				/>
+			</StackedCard>
 		);
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-3">
 			<ListToolbar count={data.length} noun="provider">
 				{canCreate && <AddGitProvider />}
 			</ListToolbar>

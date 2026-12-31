@@ -1,7 +1,15 @@
 import { Link, useParams } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
 import { format, formatDistanceToNowStrict } from "date-fns";
-import { Mail, MoreHorizontal, Search } from "lucide-react";
+import {
+	Ban,
+	Copy,
+	Mail,
+	MoreVertical,
+	Search,
+	Trash2,
+	UserMinus,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { AddInvitation } from "~/components/dashboard/settings/users/add-invitation";
@@ -18,6 +26,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { centerInTabBar, TAB_BAR, tabItem } from "~/components/shared/tab-bar";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -29,12 +38,18 @@ import { withSensitiveVerification } from "~/lib/sensitive-action";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
+const ROW_MENU_BUTTON =
+	"inline-flex size-9 items-center justify-center rounded-md border border-border bg-input/30 text-muted-foreground hover:bg-accent hover:text-foreground";
+
 type Tab = "members" | "invitations" | "access" | "roles" | "security";
 
 export function UsersSection() {
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: members } = api.user.all.useQuery();
+	const canReadMembers = !!permissions?.member.read;
+	const { data: members } = api.user.all.useQuery(undefined, {
+		enabled: canReadMembers,
+	});
 	const { data: invitations } = api.organization.allInvitations.useQuery(
 		undefined,
 		{ enabled: !!permissions?.member.create },
@@ -50,7 +65,12 @@ export function UsersSection() {
 	).length;
 
 	const tabs: { id: Tab; label: string; count?: number; visible: boolean }[] = [
-		{ id: "members", label: "Members", count: members?.length, visible: true },
+		{
+			id: "members",
+			label: "Members",
+			count: members?.length,
+			visible: canReadMembers,
+		},
 		{
 			id: "invitations",
 			label: "Invitations",
@@ -66,34 +86,32 @@ export function UsersSection() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<nav
-				aria-label="Members sections"
-				className="inline-flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border p-0.5"
-			>
-				{visible.map((t) => (
-					<Link
-						key={t.id}
-						to={
-							t.id === "members" ? "/settings/$section" : "/settings/users/$tab"
-						}
-						params={{ section: "users", tab: t.id }}
-						aria-current={t.id === active ? "page" : undefined}
-						className={cn(
-							"flex h-7 flex-none items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors",
-							t.id === active
-								? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
-								: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
-						)}
-					>
-						{t.label}
-						{t.count !== undefined && (
-							<span className="tabular-nums text-muted-foreground/70">
-								{t.count}
-							</span>
-						)}
-					</Link>
-				))}
-			</nav>
+			{visible.length > 1 && (
+				<nav aria-label="Members sections" className={TAB_BAR}>
+					{visible.map((t) => (
+						<Link
+							key={t.id}
+							to={
+								t.id === "members"
+									? "/settings/$section"
+									: "/settings/users/$tab"
+							}
+							params={{ section: "users", tab: t.id }}
+							activeOptions={{ exact: true }}
+							aria-current={t.id === active ? "page" : undefined}
+							ref={t.id === active ? centerInTabBar : undefined}
+							className={tabItem(t.id === active)}
+						>
+							{t.label}
+							{t.count !== undefined && (
+								<span className="tabular-nums text-muted-foreground/70">
+									{t.count}
+								</span>
+							)}
+						</Link>
+					))}
+				</nav>
+			)}
 			<div key={active}>
 				{active === "members" && <MembersTable />}
 				{active === "invitations" && <InvitationsTable />}
@@ -221,16 +239,16 @@ function MembersTable() {
 									</span>
 								}
 								actions={
-									<span className="flex size-7 items-center justify-center">
+									<span className="flex size-9 items-center justify-center">
 										{(canChangeRole || canEditPermissions || canRemove) && (
 											<MemberMenu>
 												{(closeMenu) => (
 													<>
 														<DropdownMenuTrigger
 															aria-label={`Actions for ${member.user.email}`}
-															className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+															className={ROW_MENU_BUTTON}
 														>
-															<MoreHorizontal className="size-4" />
+															<MoreVertical className="size-4" />
 														</DropdownMenuTrigger>
 														<DropdownMenuContent align="end">
 															{canChangeRole && (
@@ -258,9 +276,11 @@ function MembersTable() {
 																	onClose={closeMenu}
 																>
 																	<DropdownMenuItem
-																		className="cursor-pointer text-destructive focus:text-destructive"
+																		variant="destructive"
+																		className="cursor-pointer"
 																		onSelect={(e) => e.preventDefault()}
 																	>
+																		<UserMinus />
 																		{isCloud
 																			? "Remove from organization"
 																			: "Delete user"}
@@ -308,7 +328,7 @@ function SearchField({
 	placeholder: string;
 }) {
 	return (
-		<label className="app-field flex h-8 w-[260px] items-center gap-2 border px-2.5 text-sm">
+		<label className="app-field flex h-8 min-w-0 flex-1 items-center sm:max-w-[260px] gap-2 border px-2.5 text-sm">
 			<Search className="size-3.5 flex-none text-muted-foreground" />
 			<span className="sr-only">{placeholder}</span>
 			<input
@@ -427,9 +447,9 @@ function InvitationsTable() {
 									<DropdownMenu>
 										<DropdownMenuTrigger
 											aria-label={`Actions for ${invitation.email}`}
-											className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+											className={ROW_MENU_BUTTON}
 										>
-											<MoreHorizontal className="size-4" />
+											<MoreVertical className="size-4" />
 										</DropdownMenuTrigger>
 										<DropdownMenuContent align="end">
 											{open && (
@@ -442,6 +462,7 @@ function InvitationsTable() {
 														toast.success("Invitation link copied");
 													}}
 												>
+													<Copy />
 													Copy invitation link
 												</DropdownMenuItem>
 											)}
@@ -450,14 +471,17 @@ function InvitationsTable() {
 													className="cursor-pointer"
 													onSelect={() => cancel(invitation.id)}
 												>
+													<Ban />
 													Cancel invitation
 												</DropdownMenuItem>
 											)}
 											<DropdownMenuItem
-												className="cursor-pointer text-destructive focus:text-destructive"
+												variant="destructive"
+												className="cursor-pointer"
 												onSelect={() => remove(invitation.id)}
 											>
-												Remove
+												<Trash2 />
+												Remove invitation
 											</DropdownMenuItem>
 										</DropdownMenuContent>
 									</DropdownMenu>

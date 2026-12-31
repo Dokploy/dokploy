@@ -7,6 +7,7 @@ import { SaveGiteaProvider } from "~/components/dashboard/application/general/ge
 import { SaveGithubProvider } from "~/components/dashboard/application/general/generic/save-github-provider";
 import { DockerIcon, GitIcon } from "~/components/icons/data-tools-icons";
 import {
+	CancelSourceContext,
 	isRepoProvider,
 	REPO_PROVIDERS,
 	type RepoProvider,
@@ -127,50 +128,43 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 	}
 
 	return (
-		<div className="flex flex-col gap-4 rounded-lg border p-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
+		<CancelSourceContext.Provider
+			value={summary ? () => setEditing(false) : undefined}
+		>
+			<div className="flex flex-col gap-4 rounded-lg border p-4">
 				<SourceKindTabs value={kind} options={KINDS} onChange={setKind} />
-				{summary && (
-					<button
-						type="button"
-						onClick={() => setEditing(false)}
-						className="text-sm text-muted-foreground hover:text-foreground"
-					>
-						Cancel
-					</button>
+				{kind === "repository" && (
+					<>
+						<RepoProviderSelect
+							value={activeProvider}
+							connected={connected}
+							onChange={setProvider}
+						/>
+						{activeProvider === "github" && (
+							<SaveGithubProvider applicationId={applicationId} />
+						)}
+						{activeProvider === "gitlab" && (
+							<SaveGitlabProvider applicationId={applicationId} />
+						)}
+						{activeProvider === "bitbucket" && (
+							<SaveBitbucketProvider applicationId={applicationId} />
+						)}
+						{activeProvider === "gitea" && (
+							<SaveGiteaProvider applicationId={applicationId} />
+						)}
+						{activeProvider === "azure-devops" && (
+							<SaveAzureDevopsProvider id={applicationId} type="application" />
+						)}
+						{activeProvider === "git" && (
+							<SaveGitProvider applicationId={applicationId} />
+						)}
+					</>
 				)}
+				{kind === "docker" && (
+					<SaveDockerProvider applicationId={applicationId} />
+				)}
+				{kind === "drop" && <SaveDragNDrop applicationId={applicationId} />}
 			</div>
-			{kind === "repository" && (
-				<>
-					<RepoProviderSelect
-						value={activeProvider}
-						connected={connected}
-						onChange={setProvider}
-					/>
-					{activeProvider === "github" && (
-						<SaveGithubProvider applicationId={applicationId} />
-					)}
-					{activeProvider === "gitlab" && (
-						<SaveGitlabProvider applicationId={applicationId} />
-					)}
-					{activeProvider === "bitbucket" && (
-						<SaveBitbucketProvider applicationId={applicationId} />
-					)}
-					{activeProvider === "gitea" && (
-						<SaveGiteaProvider applicationId={applicationId} />
-					)}
-					{activeProvider === "azure-devops" && (
-						<SaveAzureDevopsProvider id={applicationId} type="application" />
-					)}
-					{activeProvider === "git" && (
-						<SaveGitProvider applicationId={applicationId} />
-					)}
-				</>
-			)}
-			{kind === "docker" && (
-				<SaveDockerProvider applicationId={applicationId} />
-			)}
-			{kind === "drop" && <SaveDragNDrop applicationId={applicationId} />}
-		</div>
+		</CancelSourceContext.Provider>
 	);
 };

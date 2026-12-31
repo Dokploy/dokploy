@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AlertBlock } from "~/components/shared/alert-block";
+import { CancelSourceButton } from "~/components/shared/source-picker";
 import { Button } from "~/components/ui/button";
 import {
 	Command,
@@ -119,7 +120,7 @@ export const SaveAzureDevopsProvider = ({ id, type }: Props) => {
 				enableSubmodules: data.enableSubmodules ?? false,
 			});
 		}
-	}, [form, service.data]);
+	}, [form, id, !!service.data]);
 
 	const onSubmit = async (values: Schema) => {
 		const promise =
@@ -372,7 +373,8 @@ export const SaveAzureDevopsProvider = ({ id, type }: Props) => {
 						)}
 					/>
 				</div>
-				<div className="flex w-full justify-end">
+				<div className="flex w-full justify-end gap-2">
+					<CancelSourceButton />
 					<Button
 						isLoading={saveApplication.isPending || saveCompose.isPending}
 						type="submit"

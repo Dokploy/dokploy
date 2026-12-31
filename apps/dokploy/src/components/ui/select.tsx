@@ -1,15 +1,21 @@
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
 import type * as React from "react";
+import { markNestedPopupClosed } from "~/components/ui/nested-popup-context";
 import { cn } from "~/lib/utils";
 
 function Select({
 	onValueChange,
+	onOpenChange,
 	...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
 	return (
 		<SelectPrimitive.Root
 			data-slot="select"
+			onOpenChange={(open) => {
+				if (!open) markNestedPopupClosed();
+				onOpenChange?.(open);
+			}}
 			onValueChange={(value) => {
 				if (value !== "") onValueChange?.(value);
 			}}

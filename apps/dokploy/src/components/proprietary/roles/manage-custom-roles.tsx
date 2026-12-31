@@ -20,6 +20,7 @@ import {
 	Row,
 	RowList,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
@@ -174,7 +175,7 @@ const RESOURCE_META: Record<string, { label: string; description: string }> = {
 	vaultProvider: {
 		label: "Secrets Providers",
 		description:
-			"Manage external secret managers (HashiCorp Vault, AWS, Azure, Infisical, Doppler, Scaleway, Phase) and where their secrets can be referenced",
+			"Manage external secret managers (HashiCorp Vault, AWS, Azure, Infisical, Doppler, Scaleway, Phase, 1Password) and where their secrets can be referenced",
 	},
 	dnsProvider: {
 		label: "DNS Providers",
@@ -822,7 +823,7 @@ export function HandleCustomRole({
 						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="xs">
+					<Button size="sm">
 						<Plus className="size-3.5" />
 						Add role
 					</Button>
@@ -869,7 +870,7 @@ export function HandleCustomRole({
 									<button
 										key={preset.name}
 										type="button"
-										className="cursor-pointer space-y-1 rounded-lg border border-border p-3 text-left transition-colors hover:border-muted-foreground/40"
+										className="cursor-pointer space-y-1 rounded-lg border border-border p-3 text-left transition-colors hover:bg-accent"
 										onClick={() => {
 											form.setValue("roleName", preset.name);
 											setPermissions({ ...preset.permissions });
@@ -1007,7 +1008,7 @@ const DefaultRoleSection = ({ customRoles }: { customRoles: string[] }) => {
 	};
 
 	return (
-		<div className="flex flex-col justify-between gap-3 rounded-lg border border-border px-4 py-3 sm:flex-row sm:items-center">
+		<div className="flex flex-col justify-between gap-3 app-sheet px-4 py-3 sm:flex-row sm:items-center">
 			<div className="min-w-0 space-y-0.5">
 				<p className="text-sm font-medium">Default role</p>
 				<p className="text-xs text-muted-foreground">
@@ -1030,7 +1031,7 @@ const DefaultRoleSection = ({ customRoles }: { customRoles: string[] }) => {
 					</SelectContent>
 				</Select>
 				<Button
-					size="xs"
+					size="sm"
 					isLoading={isUpdating}
 					disabled={value === currentRole}
 					onClick={onSave}
@@ -1082,12 +1083,14 @@ const CustomRolesContent = () => {
 				customRoles={customRoles?.map((role) => role.role) ?? []}
 			/>
 			{customRoles?.length === 0 ? (
-				<EmptyState
-					icon={ShieldCheck}
-					title="No custom roles yet"
-					description="Create a role to define fine-grained access for your team."
-					action={<HandleCustomRole onSuccess={() => refetch()} />}
-				/>
+				<StackedCard title="Custom roles" className="p-0">
+					<EmptyState
+						icon={ShieldCheck}
+						title="No custom roles yet"
+						description="Create a role to define fine-grained access for your team."
+						action={<HandleCustomRole onSuccess={() => refetch()} />}
+					/>
+				</StackedCard>
 			) : (
 				<>
 					<ListToolbar count={customRoles?.length ?? 0} noun="custom role">
@@ -1259,8 +1262,8 @@ function PermissionEditor({
 	return (
 		<div className="space-y-2">
 			<p className="text-sm font-medium">Permissions</p>
-			<div className="rounded-lg border border-border">
-				<table className="w-full border-separate border-spacing-0 text-left text-[13px]">
+			<div className="app-sheet">
+				<table className="w-full border-separate border-spacing-0 text-left text-[14px]">
 					<thead className="sticky top-0 z-10 bg-background [&_th:first-child]:rounded-tl-lg [&_th:last-child]:rounded-tr-lg">
 						<tr>
 							<th className={`${ROLE_TH} w-full`}>Resource</th>

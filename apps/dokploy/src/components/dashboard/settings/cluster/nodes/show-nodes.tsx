@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { MoreHorizontal, Network } from "lucide-react";
+import { MoreVertical, Network, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ShowNodeApplications } from "~/components/dashboard/swarm/applications/show-applications";
 import { ShowNodeConfig } from "~/components/dashboard/swarm/details/show-node-config";
@@ -146,7 +146,7 @@ export const ShowNodes = ({ serverId }: Props) => {
 													className="text-muted-foreground"
 													aria-label="Node actions"
 												>
-													<MoreHorizontal className="size-3.5" />
+													<MoreVertical className="size-3.5" />
 												</Button>
 											</DropdownMenuTrigger>
 											<DropdownMenuContent align="end">
@@ -169,10 +169,11 @@ export const ShowNodes = ({ serverId }: Props) => {
 															}}
 														>
 															<DropdownMenuItem
-																className="text-destructive focus:text-destructive"
+																variant="destructive"
 																onSelect={(e) => e.preventDefault()}
 															>
-																Remove
+																<Trash2 />
+																Remove node
 															</DropdownMenuItem>
 														</DialogAction>
 													)}

@@ -1,5 +1,5 @@
 import { Loader2, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { badgeStateColor } from "~/components/dashboard/application/logs/show";
 import { Badge } from "~/components/ui/badge";
@@ -15,6 +15,9 @@ import {
 } from "~/components/ui/select";
 import { api } from "~/utils/api";
 import { ContainerMonitoring } from "./show-container-monitoring";
+
+// Docker names never start with an underscore, so it can't be a container.
+const ALL = "_all";
 
 interface Props {
 	appName: string;
@@ -40,38 +43,25 @@ export const ComposeMonitoring = ({
 		},
 	);
 
-	const [containerAppName, setContainerAppName] = useState<string | undefined>(
-		"",
-	);
-
-	const [containerId, setContainerId] = useState<string | undefined>();
+	const [selected, setSelected] = useState(ALL);
+	const container =
+		data?.length === 1
+			? data[0]
+			: data?.find((container) => container.name === selected);
 
 	const { mutateAsync: restart, isPending: isRestarting } =
 		api.docker.restartContainer.useMutation();
 
-	useEffect(() => {
-		if (data && data?.length > 0) {
-			setContainerAppName(data[0]?.name);
-			setContainerId(data[0]?.containerId);
-		}
-	}, [data]);
-
 	return (
 		<ContainerMonitoring
-			appName={containerAppName || ""}
+			appName={container?.name}
 			serviceId={serviceId}
 			serverId={serverId || undefined}
 			toolbar={
 				<>
 					<Select
-						onValueChange={(value) => {
-							setContainerAppName(value);
-							setContainerId(
-								data?.find((container) => container.name === value)
-									?.containerId,
-							);
-						}}
-						value={containerAppName}
+						onValueChange={setSelected}
+						value={container?.name ?? (data?.length ? ALL : "")}
 					>
 						<SelectTrigger className="h-9 w-[260px]">
 							{isPending ? (
@@ -84,6 +74,9 @@ export const ComposeMonitoring = ({
 							)}
 						</SelectTrigger>
 						<SelectContent>
+							{(data?.length ?? 0) > 1 && (
+								<SelectItem value={ALL}>All containers</SelectItem>
+							)}
 							<SelectGroup>
 								<SelectLabel>Containers ({data?.length})</SelectLabel>
 								{data?.map((container) => (
@@ -100,21 +93,23 @@ export const ComposeMonitoring = ({
 							</SelectGroup>
 						</SelectContent>
 					</Select>
-					<Button
-						variant="outline"
-						className="h-9"
-						isLoading={isRestarting}
-						disabled={!containerId}
-						onClick={async () => {
-							if (!containerId) return;
-							await restart({ containerId }).then(() => {
-								toast.success("Container restarted");
-							});
-						}}
-					>
-						<RefreshCw />
-						Restart
-					</Button>
+					{container && (
+						<Button
+							variant="outline"
+							className="h-9"
+							isLoading={isRestarting}
+							onClick={async () => {
+								await restart({ containerId: container.containerId }).then(
+									() => {
+										toast.success("Container restarted");
+									},
+								);
+							}}
+						>
+							<RefreshCw />
+							Restart
+						</Button>
+					)}
 				</>
 			}
 		/>

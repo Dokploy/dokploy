@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Variable } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -64,6 +65,10 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 		},
 		resolver: zodResolver(updateProjectSchema),
 	});
+	// Read formState during render so React Hook Form subscribes to
+	// isDirty; reading it only in event callbacks can miss early edits.
+	const { isDirty } = form.formState;
+
 	useEffect(() => {
 		if (!isOpen) form.reset({ env: data?.env ?? "" });
 	}, [isOpen, data?.env, form]);
@@ -117,11 +122,24 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
+						<Variable />
 						<span>Project variables</span>
 					</DropdownMenuItem>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-6xl">
+			<DialogContent
+				className="sm:max-w-6xl"
+				onEscapeKeyDown={(e) => {
+					if (isDirty && !confirm("Discard unsaved changes?")) {
+						e.preventDefault();
+					}
+				}}
+				onInteractOutside={(e) => {
+					if (isDirty && !confirm("Discard unsaved changes?")) {
+						e.preventDefault();
+					}
+				}}
+			>
 				<DialogHeader>
 					<DialogTitle>Project variables</DialogTitle>
 				</DialogHeader>
@@ -166,11 +184,11 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 													lineWrapping
 													language="properties"
 													readOnly={!canWrite}
-													wrapperClassName="h-140 font-mono"
+													minHeight="18rem"
+													maxHeight="min(60vh, 35rem)"
+													wrapperClassName="font-mono"
 													placeholder={`NODE_ENV=production
-PORT=3000
-
-                                                    `}
+PORT=3000`}
 													{...field}
 												/>
 											</FormControl>

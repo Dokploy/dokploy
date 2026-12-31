@@ -106,7 +106,7 @@ export const ShowTraefikFile = ({ path, serverId }: Props) => {
 					<Button
 						type="button"
 						variant="ghost"
-						size="xs"
+						size="sm"
 						className="text-muted-foreground"
 						onClick={() => setCanEdit(!canEdit)}
 					>
@@ -118,7 +118,7 @@ export const ShowTraefikFile = ({ path, serverId }: Props) => {
 						{canEdit ? "Unlock" : "Lock"}
 					</Button>
 					<Button
-						size="xs"
+						size="sm"
 						isLoading={isPending}
 						disabled={canEdit || isLoadingFile}
 						type="submit"

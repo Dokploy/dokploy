@@ -6,6 +6,8 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { GithubIcon } from "~/components/icons/data-tools-icons";
+import { CancelSourceButton } from "~/components/shared/source-picker";
+import { TagPatternsInput } from "~/components/shared/tag-patterns-input";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -63,6 +65,7 @@ const GithubProviderSchema = z.object({
 	githubId: z.string().min(1, "Github Provider is required"),
 	watchPaths: z.array(z.string()).optional(),
 	triggerType: z.enum(["push", "tag"]).default("push"),
+	triggerTags: z.array(z.string()).default([]),
 	enableSubmodules: z.boolean().default(false),
 });
 
@@ -89,6 +92,7 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 			githubId: "",
 			branch: "",
 			triggerType: "push",
+			triggerTags: [],
 			enableSubmodules: false,
 		},
 		resolver: zodResolver(GithubProviderSchema),
@@ -140,6 +144,7 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 				githubId: data.githubId || "",
 				watchPaths: data.watchPaths || [],
 				triggerType: data.triggerType || "push",
+				triggerTags: data.triggerTags || [],
 				enableSubmodules: data.enableSubmodules ?? false,
 			});
 		}
@@ -155,6 +160,7 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 			githubId: data.githubId,
 			watchPaths: data.watchPaths || [],
 			triggerType: data.triggerType,
+			triggerTags: data.triggerTags,
 			enableSubmodules: data.enableSubmodules,
 		})
 			.then(async () => {
@@ -466,6 +472,37 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 								</FormItem>
 							)}
 						/>
+						{triggerType === "tag" && (
+							<FormField
+								control={form.control}
+								name="triggerTags"
+								render={({ field }) => (
+									<FormItem className="md:col-span-2">
+										<div className="flex items-center gap-2">
+											<FormLabel>Tag Patterns (optional)</FormLabel>
+											<TooltipProvider>
+												<Tooltip>
+													<TooltipTrigger asChild>
+														<HelpCircle className="size-4 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" />
+													</TooltipTrigger>
+													<TooltipContent>
+														<p>
+															Only tags matching one of these deploy this
+															service. Leave empty to deploy on every tag.
+														</p>
+													</TooltipContent>
+												</Tooltip>
+											</TooltipProvider>
+										</div>
+										<TagPatternsInput
+											value={field.value ?? []}
+											onChange={field.onChange}
+										/>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						)}
 						{triggerType === "push" && (
 							<FormField
 								control={form.control}
@@ -569,7 +606,8 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 							)}
 						/>
 					</div>
-					<div className="flex w-full justify-end">
+					<div className="flex w-full justify-end gap-2">
+						<CancelSourceButton />
 						<Button
 							isLoading={isSavingGithubProvider}
 							type="submit"

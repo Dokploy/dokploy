@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import path from "node:path";
 import { db } from "@dokploy/server/db";
+import { escapeRegExp } from "@dokploy/server/utils/escape-reg-exp";
 import { getPublicIpWithFallback } from "@dokploy/server/wss/utils";
 import type { WebSocket } from "ws";
 
@@ -30,9 +31,6 @@ const IGNORED_IPS = new Set(["127.0.0.1", "0.0.0.0", "::1", "::"]);
 let ipRules: [RegExp, string][] = [];
 let loadedAt = 0;
 let loading: Promise<void> | null = null;
-
-const escapeRegExp = (value: string) =>
-	value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const toRules = (ip: string): [RegExp, string][] => {
 	if (isIP(ip) === 6) {

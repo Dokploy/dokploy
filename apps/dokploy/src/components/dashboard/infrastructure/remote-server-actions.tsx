@@ -1,5 +1,11 @@
-import { useNavigate } from "@tanstack/react-router";
-import { MoreHorizontal, Terminal } from "lucide-react";
+import {
+	Cpu,
+	MoreVertical,
+	Pencil,
+	Terminal,
+	Trash2,
+	Wrench,
+} from "lucide-react";
 import { useState } from "react";
 import { ShowStorageActions } from "~/components/dashboard/settings/servers/actions/show-storage-actions";
 import { ShowTraefikActions } from "~/components/dashboard/settings/servers/actions/show-traefik-actions";
@@ -29,7 +35,6 @@ interface Props {
 }
 
 export const RemoteServerActions = ({ server }: Props) => {
-	const navigate = useNavigate();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const [dialog, setDialog] = useState<
 		"setup" | "gpu" | "edit" | "delete" | null
@@ -63,23 +68,26 @@ export const RemoteServerActions = ({ server }: Props) => {
 						aria-label="More server actions"
 						className="text-muted-foreground"
 					>
-						<MoreHorizontal className="size-4" />
+						<MoreVertical className="size-4" />
 					</Button>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end" className="w-48">
 					{server.serverStatus === "active" && (
 						<DropdownMenuItem onSelect={() => setDialog("setup")}>
-							Setup server
+							<Wrench />
+							Set up server
 						</DropdownMenuItem>
 					)}
 					{server.serverStatus === "active" &&
 						server.sshKeyId &&
 						!isBuildServer && (
 							<DropdownMenuItem onSelect={() => setDialog("gpu")}>
+								<Cpu />
 								GPU setup
 							</DropdownMenuItem>
 						)}
 					<DropdownMenuItem onSelect={() => setDialog("edit")}>
+						<Pencil />
 						Edit server
 					</DropdownMenuItem>
 					{permissions?.server.delete && !server.isCloudServer && (
@@ -87,8 +95,9 @@ export const RemoteServerActions = ({ server }: Props) => {
 							<DropdownMenuSeparator />
 							<DropdownMenuItem
 								onSelect={() => setDialog("delete")}
-								className="text-destructive focus:text-destructive"
+								variant="destructive"
 							>
+								<Trash2 />
 								Delete server
 							</DropdownMenuItem>
 						</>
@@ -120,7 +129,6 @@ export const RemoteServerActions = ({ server }: Props) => {
 				serverName={server.name}
 				open={dialog === "delete"}
 				onOpenChange={closeDialog}
-				onDeleted={() => navigate({ to: "/infrastructure" })}
 			/>
 		</>
 	);

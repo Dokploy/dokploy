@@ -26,7 +26,7 @@ import {
 import { trackDeploymentResult } from "@dokploy/server/utils/tracking/posthog";
 import { TRPCError } from "@trpc/server";
 import { format } from "date-fns";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, max, or, sql } from "drizzle-orm";
 import { quote } from "shell-quote";
 import type { z } from "zod";
 import {
@@ -42,7 +42,7 @@ import {
 	updatePreviewDeployment,
 } from "./preview-deployment";
 import { removeRollbackById } from "./rollbacks";
-import { findScheduleById } from "./schedule";
+import { findScheduleById, getScheduleServerId } from "./schedule";
 import { findServerById, type Server } from "./server";
 import { findVolumeBackupById } from "./volume-backups";
 
@@ -61,7 +61,7 @@ export async function resolveServicePath(
 				return { href: null, label: "Application" };
 			}
 			return {
-				href: `/project/${app.environment.project.projectId}?environmentId=${app.environment.environmentId}&service=${app.applicationId}`,
+				href: `/project/${app.environment.project.projectId}?environmentId=${app.environment.environmentId}&service=${app.applicationId}&tab=deployments`,
 				label: "Application",
 			};
 		}
@@ -71,7 +71,7 @@ export async function resolveServicePath(
 				return { href: null, label: "Compose" };
 			}
 			return {
-				href: `/project/${comp.environment.project.projectId}?environmentId=${comp.environment.environmentId}&service=${comp.composeId}`,
+				href: `/project/${comp.environment.project.projectId}?environmentId=${comp.environment.environmentId}&service=${comp.composeId}&tab=deployments`,
 				label: "Compose",
 			};
 		}
@@ -453,10 +453,7 @@ export const createDeploymentSchedule = async (
 ) => {
 	const schedule = await findScheduleById(deployment.scheduleId);
 
-	const serverId =
-		schedule.application?.serverId ||
-		schedule.compose?.serverId ||
-		schedule.server?.serverId;
+	const serverId = getScheduleServerId(schedule);
 	await removeLastTenDeployments(deployment.scheduleId, "schedule", serverId);
 	await db
 		.update(deployments)
@@ -923,6 +920,7 @@ async function getComposeIdsInOrg(
 export const findAllDeploymentsCentralized = async (
 	orgId: string,
 	accessedServices: string[] | null,
+	limit?: number,
 ) => {
 	if (accessedServices !== null && accessedServices.length === 0) {
 		return [];
@@ -951,8 +949,38 @@ export const findAllDeploymentsCentralized = async (
 	return db.query.deployments.findMany({
 		where: whereClause,
 		orderBy: desc(deployments.createdAt),
+		limit,
 		with: centralizedDeploymentsWith,
 	});
+};
+
+export const findLastDeploymentsByEnvironment = async (
+	orgId: string,
+	environmentId: string,
+	accessedServices: string[] | null,
+) => {
+	const serviceId = sql<string>`coalesce(${deployments.applicationId}, ${deployments.composeId})`;
+	return db
+		.select({ serviceId, createdAt: max(deployments.createdAt) })
+		.from(deployments)
+		.leftJoin(
+			applications,
+			eq(deployments.applicationId, applications.applicationId),
+		)
+		.leftJoin(compose, eq(deployments.composeId, compose.composeId))
+		.innerJoin(
+			environments,
+			sql`${environments.environmentId} = coalesce(${applications.environmentId}, ${compose.environmentId})`,
+		)
+		.innerJoin(projects, eq(environments.projectId, projects.projectId))
+		.where(
+			and(
+				eq(environments.environmentId, environmentId),
+				eq(projects.organizationId, orgId),
+				accessedServices ? inArray(serviceId, accessedServices) : undefined,
+			),
+		)
+		.groupBy(serviceId);
 };
 
 export const updateDeployment = async (
@@ -1140,6 +1168,12 @@ const deploymentOwnerQuery = {
 				scheduleType: true,
 				applicationId: true,
 				composeId: true,
+				postgresId: true,
+				mysqlId: true,
+				mariadbId: true,
+				mongoId: true,
+				redisId: true,
+				libsqlId: true,
 			},
 			with: { server: { columns: { organizationId: true } } },
 		},

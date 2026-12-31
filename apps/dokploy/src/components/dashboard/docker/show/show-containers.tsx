@@ -121,7 +121,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="space-y-2 py-8 border-t px-3 sm:px-6">
-						<div className="gap-4 pb-20 w-full">
+						<div className="gap-4 w-full">
 							<div className="flex flex-col gap-4  w-full overflow-auto">
 								<div className="flex items-center gap-2 max-sm:flex-wrap">
 									<Input
@@ -148,7 +148,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 												?.setFilterValue(value === "all" ? undefined : value)
 										}
 									>
-										<SelectTrigger className="w-40 max-sm:w-full capitalize">
+										<SelectTrigger className="w-40 max-sm:min-w-0 max-sm:flex-1 capitalize">
 											<SelectValue placeholder="Filter by state" />
 										</SelectTrigger>
 										<SelectContent>
@@ -167,7 +167,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 									<Button
 										variant="outline"
 										size="icon"
-										className="shrink-0 sm:ml-auto"
+										className="shrink-0 max-sm:order-1 sm:ml-auto"
 										onClick={() => refetch()}
 										disabled={isRefetching}
 									>
@@ -178,8 +178,12 @@ export const ShowContainers = ({ serverId }: Props) => {
 									</Button>
 									<DropdownMenu>
 										<DropdownMenuTrigger asChild>
-											<Button variant="outline" className="max-sm:w-full">
-												Columns <ChevronDown className="ml-2 h-4 w-4" />
+											<Button
+												variant="outline"
+												className="max-sm:flex-1 max-sm:px-2.5"
+											>
+												Columns{" "}
+												<ChevronDown className="h-4 w-4 sm:ml-2 max-[359px]:hidden" />
 											</Button>
 										</DropdownMenuTrigger>
 										<DropdownMenuContent align="end">
@@ -268,7 +272,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 									)}
 								</div>
 								{data && data?.length > 0 && (
-									<div className="flex items-center justify-end space-x-2 py-4">
+									<div className="flex items-center justify-end space-x-2">
 										<div className="space-x-2 flex flex-wrap">
 											<Button
 												variant="outline"

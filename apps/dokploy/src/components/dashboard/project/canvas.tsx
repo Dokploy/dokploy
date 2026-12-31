@@ -1,22 +1,31 @@
-import { Loader2, Maximize2Icon, MinusIcon, PlusIcon } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { PlusIcon } from "lucide-react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "~/components/ui/alert-dialog";
+import { CanvasSkeleton } from "~/components/layouts/page-skeletons";
+import { Button } from "~/components/ui/button";
+import { animate, prefersReducedMotion } from "~/lib/motion";
 import { api } from "~/utils/api";
-import { useServiceActions } from "~/utils/hooks/use-service-actions";
-import { CreateServiceMenu } from "./create-service-menu";
+import { CanvasConnections } from "./canvas-connections";
+import { CanvasControls } from "./canvas-controls";
+import {
+	type Card,
+	type Connection,
+	cardHeight,
+	connectionLines,
+	NODE_HEIGHT,
+	NODE_WIDTH,
+	type Point,
+	type Port,
+	placeServices,
+	VOLUME_HEIGHT,
+} from "./canvas-layout";
+import { CreateServiceDialog } from "./create-service-dialog";
 import { EmptyCanvas } from "./empty-canvas";
+import { preloadServicePanel } from "./service-details";
 import { ServiceNode } from "./service-node";
 import type { CanvasService } from "./services";
+import { type NodeAction, useNodeActions } from "./use-node-actions";
+import { type ServiceUsage, useServiceUsage } from "./use-service-usage";
 
 interface Props {
 	services: CanvasService[];
@@ -28,23 +37,34 @@ interface Props {
 	onOpen: (serviceId: string | undefined, tab?: string) => void;
 }
 
-type Point = { x: number; y: number };
-
 const COLUMNS = 4;
-const INITIAL_VIEW = { x: 48, y: 80, zoom: 1 };
+const PADDING = { x: 72, y: 80 };
+type View = Point & { zoom: number };
 
-const gridPosition = (index: number, columns: number): Point => ({
-	x: (index % columns) * 260,
-	y: Math.floor(index / columns) * 170,
-});
+const INITIAL_VIEW: View = { x: PADDING.x, y: PADDING.y, zoom: 1 };
+const LOCK_KEY = "project-canvas-locked";
+const NO_CONNECTIONS: Connection[] = [];
+const NO_NAMES: string[] = [];
+
+const ARROWS: Record<string, Point> = {
+	ArrowUp: { x: 0, y: -1 },
+	ArrowDown: { x: 0, y: 1 },
+	ArrowLeft: { x: -1, y: 0 },
+	ArrowRight: { x: 1, y: 0 },
+};
+
+const readPositions = (key: string): Record<string, Point> =>
+	JSON.parse(localStorage.getItem(key) ?? "{}");
 
 const clampZoom = (zoom: number) => Math.min(2, Math.max(0.4, zoom));
 
 type CanvasNodeHandlers = {
 	startDrag: (e: React.PointerEvent, id: string, origin: Point) => void;
 	clickCapture: (e: React.MouseEvent) => void;
+	keyDown: (e: React.KeyboardEvent, id: string, origin: Point) => void;
+	hover: (id: string | undefined) => void;
 	open: (service: CanvasService, tab?: string) => void;
-	action: (service: CanvasService, action: "deploy" | "start" | "stop") => void;
+	action: (service: CanvasService, action: NodeAction) => void;
 };
 
 const CanvasNode = memo(
@@ -54,6 +74,11 @@ const CanvasNode = memo(
 		y,
 		selected,
 		canDeploy,
+		usage,
+		canSeeUsage,
+		loadingUsage,
+		uses,
+		ports,
 		handlers,
 	}: {
 		service: CanvasService;
@@ -61,6 +86,11 @@ const CanvasNode = memo(
 		y: number;
 		selected: boolean;
 		canDeploy: boolean;
+		usage?: ServiceUsage;
+		canSeeUsage: boolean;
+		loadingUsage: boolean;
+		uses: string[];
+		ports: string;
 		handlers: { current: CanvasNodeHandlers };
 	}) => (
 		// Radix modal menus set pointer-events: none on body; without opting out here, a tap on a drawer menu falls through to the node below.
@@ -73,11 +103,19 @@ const CanvasNode = memo(
 				handlers.current.startDrag(e, service.id, { x, y });
 			}}
 			onClickCapture={(e) => handlers.current.clickCapture(e)}
+			onKeyDown={(e) => handlers.current.keyDown(e, service.id, { x, y })}
+			onPointerEnter={() => handlers.current.hover(service.id)}
+			onPointerLeave={() => handlers.current.hover(undefined)}
 		>
 			<ServiceNode
 				service={service}
 				selected={selected}
 				canDeploy={canDeploy}
+				usage={usage}
+				canSeeUsage={canSeeUsage}
+				loadingUsage={loadingUsage}
+				uses={uses}
+				ports={ports}
 				onOpen={(tab) => handlers.current.open(service, tab)}
 				onAction={(action) => handlers.current.action(service, action)}
 			/>
@@ -94,31 +132,142 @@ export const Canvas = ({
 	loading,
 	onOpen,
 }: Props) => {
-	const utils = api.useUtils();
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { runServiceAction } = useServiceActions();
-	const canDeploy = !!permissions?.deployment.create;
+	const { canDeploy, act, dialog } = useNodeActions(environmentId);
+	const { usage, canSeeUsage, loadingUsage } = useServiceUsage(environmentId);
+	const canCreate = !!permissions?.service.create;
+	const [creating, setCreating] = useState(false);
 
 	const storageKey = `project-canvas:${environmentId}`;
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const drag = useRef<{ id?: string; moved: boolean } | null>(null);
 	const pinching = useRef(false);
+	const fittedKey = useRef<string | null>(null);
 	const columns = Math.min(
 		COLUMNS,
-		Math.max(1, Math.floor((window.innerWidth - INITIAL_VIEW.x) / 260)),
+		Math.max(1, Math.floor(window.innerWidth / (NODE_WIDTH + PADDING.x))),
 	);
 	const [view, setView] = useState(INITIAL_VIEW);
-	const [positions, setPositions] = useState<Record<string, Point>>({});
+	const viewRef = useRef(view);
+	viewRef.current = view;
+	/** Set while the canvas is moved aside for the service panel, to go back once it closes. */
+	const autoPan = useRef<{ from: View; to: View } | null>(null);
+	const [saved, setSaved] = useState<Record<string, Point>>({});
+	const [hoveredId, setHoveredId] = useState<string>();
+	const [locked, setLocked] = useState(
+		() => localStorage.getItem(LOCK_KEY) === "true",
+	);
+	const { data: connections = NO_CONNECTIONS, isPending: findingConnections } =
+		api.environment.connections.useQuery(
+			{ environmentId },
+			{ refetchInterval: 30_000 },
+		);
+	// Connections decide where cards go, so showing cards before they arrive would make them jump.
+	const ready = !loading && !findingConnections && services.length > 0;
+	const positions = useMemo(
+		() =>
+			placeServices(
+				services.map((service) => service.id),
+				connections,
+				saved,
+				columns,
+			),
+		[services, connections, saved, columns],
+	);
+	const positionsRef = useRef(positions);
+	positionsRef.current = positions;
+	const cards = useMemo(() => {
+		const result: Record<string, Card> = {};
+		for (const { id, volumes } of services) {
+			const position = positions[id];
+			if (position) {
+				result[id] = { ...position, height: cardHeight(volumes.length > 0) };
+			}
+		}
+		return result;
+	}, [services, positions]);
+	const lines = useMemo(
+		() => connectionLines(connections, cards),
+		[connections, cards],
+	);
+	// Strings, so dragging one card doesn't re-render the others.
+	const ports = useMemo(() => {
+		const byCard = new Map<string, Set<string>>();
+		const add = (id: string, { side, at }: Port) =>
+			byCard.set(id, (byCard.get(id) ?? new Set()).add(`${side}:${at}`));
+		for (const { source, target, start, hasDot } of lines) {
+			// Two services that use each other share a line with an arrow at both ends.
+			const hasArrow = lines.some(
+				(l) => l.source === target && l.target === source,
+			);
+			if (hasDot && !hasArrow) add(source, start);
+		}
+		return new Map([...byCard].map(([id, set]) => [id, [...set].join(" ")]));
+	}, [lines]);
+	const uses = useMemo(() => {
+		const names = new Map(services.map((s) => [s.id, s.name]));
+		const uses = new Map<string, string[]>();
+		for (const { source, target } of connections) {
+			const name = names.get(target);
+			if (name) uses.set(source, [...(uses.get(source) ?? []), name]);
+		}
+		return uses;
+	}, [services, connections]);
 	const [panning, setPanning] = useState(false);
-	const [confirm, setConfirm] = useState<{
-		service: CanvasService;
-		action: "deploy" | "stop";
-	} | null>(null);
+	const glideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const stopCards = useRef<(() => void) | null>(null);
 
 	useEffect(() => {
-		setPositions(JSON.parse(localStorage.getItem(storageKey) ?? "{}"));
-		setView(INITIAL_VIEW);
+		setSaved(readPositions(storageKey));
+		autoPan.current = null;
+		return () => stopCards.current?.();
 	}, [storageKey]);
+	useEffect(() => () => clearTimeout(glideTimer.current ?? undefined), []);
+
+	const glide = () => {
+		if (prefersReducedMotion()) return;
+		clearTimeout(glideTimer.current ?? undefined);
+		setPanning(true);
+		glideTimer.current = setTimeout(() => setPanning(false), 300);
+	};
+
+	const fitView = (points = Object.values(positions)) => {
+		const rect = viewportRef.current?.getBoundingClientRect();
+		if (!rect || points.length === 0) return;
+		const minX = Math.min(...points.map((p) => p.x));
+		const minY = Math.min(...points.map((p) => p.y));
+		const width = Math.max(...points.map((p) => p.x)) + NODE_WIDTH - minX;
+		const height =
+			Math.max(...points.map((p) => p.y)) + NODE_HEIGHT + VOLUME_HEIGHT - minY;
+		const zoom = clampZoom(
+			Math.min(
+				1,
+				(rect.width - PADDING.x * 2) / width,
+				(rect.height - PADDING.y * 2) / height,
+			),
+		);
+		setView({
+			zoom,
+			// Never centred past the left edge: at the smallest zoom a big project can be wider than the screen.
+			x: Math.max(16, (rect.width - width * zoom) / 2) - minX * zoom,
+			y: Math.max(PADDING.y, (rect.height - height * zoom) / 2) - minY * zoom,
+		});
+	};
+
+	useEffect(() => {
+		if (!ready || fittedKey.current === storageKey) return;
+		fittedKey.current = storageKey;
+		fitView(
+			Object.values(
+				placeServices(
+					services.map((service) => service.id),
+					connections,
+					readPositions(storageKey),
+					columns,
+				),
+			),
+		);
+	});
 
 	useEffect(() => {
 		const viewport = viewportRef.current;
@@ -191,43 +340,80 @@ export const Canvas = ({
 			viewport.removeEventListener("touchend", onTouchEnd);
 			viewport.removeEventListener("touchcancel", onTouchEnd);
 		};
-	}, [services.length]);
+	}, [ready]);
 
 	useEffect(() => {
-		const viewport = viewportRef.current;
-		const node = viewport?.querySelector(`[data-node-id="${selectedId}"]`);
-		if (!viewport || !node || window.innerWidth < 768) return;
-		const rect = viewport.getBoundingClientRect();
-		const box = node.getBoundingClientRect();
-		// Mirrors the drawer width in service-panel.tsx: clamp(680px, 66vw, 1120px).
-		const drawer = Math.min(1120, Math.max(680, window.innerWidth * 0.66));
-		const visibleRight = rect.right - drawer;
-		const margin = 32;
-		if (box.left >= rect.left + margin && box.right <= visibleRight - margin) {
+		if (!selectedId) {
+			// Someone who moved the canvas meanwhile wants it where they left it.
+			if (autoPan.current?.to === viewRef.current) {
+				glide();
+				setView(autoPan.current.from);
+			}
+			autoPan.current = null;
 			return;
 		}
-		const target = rect.left + (visibleRight - rect.left - box.width) / 2;
-		const dx = Math.max(target, rect.left + margin) - box.left;
-		const dy =
-			box.top < rect.top + margin
-				? rect.top + margin - box.top
-				: box.bottom > rect.bottom - margin
-					? rect.bottom - margin - box.bottom
-					: 0;
-		setPanning(true);
-		setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
-		const timer = setTimeout(() => setPanning(false), 300);
-		return () => {
-			clearTimeout(timer);
-			setPanning(false);
+		const viewport = viewportRef.current;
+		const drawer = document.querySelector<HTMLElement>(
+			'aside[aria-label="Service details"]',
+		);
+		if (!viewport || !drawer) return;
+		const reveal = () => {
+			const node = viewport.querySelector<HTMLElement>(
+				`[data-node-id="${selectedId}"]`,
+			);
+			if (!node || window.innerWidth < 1024) return;
+			// Worked out from the view, as the card may still be gliding on screen.
+			const current = viewRef.current;
+			const left = current.x + node.offsetLeft * current.zoom;
+			const top = current.y + node.offsetTop * current.zoom;
+			const width = node.offsetWidth * current.zoom;
+			const bottom = top + node.offsetHeight * current.zoom;
+			const visibleWidth = viewport.clientWidth - drawer.offsetWidth;
+			const margin = 32;
+			if (left >= margin && left + width <= visibleWidth - margin) return;
+			const dx = Math.max((visibleWidth - width) / 2, margin) - left;
+			const dy =
+				top < margin
+					? margin - top
+					: bottom > viewport.clientHeight - margin
+						? viewport.clientHeight - margin - bottom
+						: 0;
+			const to = { ...current, x: current.x + dx, y: current.y + dy };
+			autoPan.current = {
+				from: autoPan.current?.to === current ? autoPan.current.from : current,
+				to,
+			};
+			glide();
+			setView(to);
 		};
-	}, [selectedId]);
+		// On a direct link the cards are being fitted to the screen in this same pass, so measure after it.
+		const frame = requestAnimationFrame(reveal);
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let initial = true;
+		const resizes = new ResizeObserver(() => {
+			if (initial) {
+				initial = false;
+				return;
+			}
+			clearTimeout(timer);
+			timer = setTimeout(reveal, 150);
+		});
+		resizes.observe(drawer);
+		return () => {
+			cancelAnimationFrame(frame);
+			resizes.disconnect();
+			clearTimeout(timer);
+		};
+	}, [selectedId, ready]);
 
-	const positionOf = (id: string, index: number) =>
-		positions[id] ?? gridPosition(index, columns);
+	const savePositions = (next: Record<string, Point>) => {
+		setSaved(next);
+		localStorage.setItem(storageKey, JSON.stringify(next));
+	};
 
 	const startDrag = (e: React.PointerEvent, id?: string, origin?: Point) => {
-		if (e.button !== 0) return;
+		if (e.button !== 0 || (id && locked)) return;
+		stopCards.current?.();
 		const start = { x: e.clientX, y: e.clientY };
 		const from = origin ?? { x: view.x, y: view.y };
 		const zoom = view.zoom;
@@ -244,7 +430,7 @@ export const Canvas = ({
 			if (!current.moved && Math.hypot(dx, dy) < 4) return;
 			current.moved = true;
 			if (id) {
-				setPositions((p) => ({
+				setSaved((p) => ({
 					...p,
 					[id]: { x: from.x + dx / zoom, y: from.y + dy / zoom },
 				}));
@@ -256,7 +442,7 @@ export const Canvas = ({
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 			if (id && current.moved) {
-				setPositions((p) => {
+				setSaved((p) => {
 					localStorage.setItem(storageKey, JSON.stringify(p));
 					return p;
 				});
@@ -268,6 +454,7 @@ export const Canvas = ({
 	};
 
 	const zoomBy = (factor: number) => {
+		glide();
 		const rect = viewportRef.current?.getBoundingClientRect();
 		const cx = (rect?.width ?? 0) / 2;
 		const cy = (rect?.height ?? 0) / 2;
@@ -278,41 +465,75 @@ export const Canvas = ({
 		});
 	};
 
-	const fitView = () => {
-		const rect = viewportRef.current?.getBoundingClientRect();
-		if (!rect) return;
-		const points = services.map((service, index) =>
-			positionOf(service.id, index),
+	const moveCards = (next: Record<string, Point>) => {
+		stopCards.current?.();
+		localStorage.setItem(storageKey, JSON.stringify(next));
+		const target = placeServices(
+			services.map((service) => service.id),
+			connections,
+			next,
+			columns,
 		);
-		const minX = Math.min(...points.map((p) => p.x));
-		const minY = Math.min(...points.map((p) => p.y));
-		const width = Math.max(...points.map((p) => p.x)) + 220 - minX;
-		const height = Math.max(...points.map((p) => p.y)) + 140 - minY;
-		const zoom = clampZoom(
-			Math.min(
-				1,
-				(rect.width - INITIAL_VIEW.x * 2) / width,
-				(rect.height - INITIAL_VIEW.y * 2) / height,
-			),
-		);
-		setView({
-			zoom,
-			x: INITIAL_VIEW.x - minX * zoom,
-			y: INITIAL_VIEW.y - minY * zoom,
+		glide();
+		fitView(Object.values(target));
+		if (prefersReducedMotion()) {
+			setSaved(next);
+			return;
+		}
+		// Undo calls this from an older render, where positions are the ones it goes back to.
+		const from = positionsRef.current;
+		// In JS rather than CSS, so the lines follow the cards.
+		stopCards.current = animate(450, (progress) => {
+			if (progress === 1) {
+				setSaved(next);
+				return;
+			}
+			setSaved(
+				Object.fromEntries(
+					Object.entries(target).map(([id, to]) => {
+						const start = from[id] ?? to;
+						return [
+							id,
+							{
+								x: start.x + (to.x - start.x) * progress,
+								y: start.y + (to.y - start.y) * progress,
+							},
+						];
+					}),
+				),
+			);
 		});
 	};
 
-	const runAction = async (
-		service: CanvasService,
-		action: "deploy" | "start" | "stop",
-	) => {
-		await runServiceAction(action, service)
-			?.then(() => toast.success(`${service.name}: ${action} requested`))
-			.catch((error: Error) => toast.error(error.message));
-		await Promise.all([
-			utils.environment.one.invalidate({ environmentId }),
-			utils[service.type].one.invalidate(),
-		]);
+	const tidyUp = () => {
+		const previous = saved;
+		moveCards({});
+		if (Object.keys(previous).length === 0) return;
+		toast.success("Cards tidied up", {
+			action: { label: "Undo", onClick: () => moveCards(previous) },
+		});
+	};
+
+	const toggleLock = () => {
+		localStorage.setItem(LOCK_KEY, String(!locked));
+		setLocked(!locked);
+	};
+
+	const onCanvasKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+		// Menus and dialogs opened from a card render elsewhere but still bubble here through React.
+		if (!e.currentTarget.contains(e.target as Node)) return;
+		if (e.metaKey || e.ctrlKey || e.altKey) return;
+		const arrow = ARROWS[e.key];
+		if (e.key === "Escape") onOpen(undefined);
+		else if (e.key === "+" || e.key === "=") zoomBy(1.2);
+		else if (e.key === "-") zoomBy(1 / 1.2);
+		else if (e.key === "0") {
+			glide();
+			fitView();
+		} else if (arrow) {
+			e.preventDefault();
+			setView((v) => ({ ...v, x: v.x - arrow.x * 40, y: v.y - arrow.y * 40 }));
+		}
 	};
 
 	const handlers = useRef<CanvasNodeHandlers>(null!);
@@ -322,45 +543,66 @@ export const Canvas = ({
 			if (drag.current?.moved) e.stopPropagation();
 			drag.current = null;
 		},
+		keyDown: (e, id, origin) => {
+			const arrow = ARROWS[e.key];
+			if (!arrow || !e.currentTarget.contains(e.target as Node)) return;
+			e.preventDefault();
+			e.stopPropagation();
+			if (locked) return;
+			const step = e.shiftKey ? 50 : 10;
+			savePositions({
+				...saved,
+				[id]: { x: origin.x + arrow.x * step, y: origin.y + arrow.y * step },
+			});
+		},
+		hover: (id) => {
+			setHoveredId(id);
+			const service = services.find((s) => s.id === id);
+			if (service) preloadServicePanel(service);
+		},
 		open: (service, tab) =>
 			onOpen(service.id === selectedId && !tab ? undefined : service.id, tab),
-		action: (service, action) =>
-			action === "start"
-				? runAction(service, action)
-				: setConfirm({ service, action }),
+		action: act,
+	};
+
+	const openCreate = (e: React.MouseEvent) => {
+		if (!canCreate) return;
+		e.preventDefault();
+		setCreating(true);
 	};
 
 	return (
-		<div className="relative min-w-0 flex-1 overflow-hidden bg-muted/40">
-			{loading ? (
-				<div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(color-mix(in_srgb,var(--foreground)_12%,transparent)_1px,transparent_1px)] bg-size-[22px_22px]">
-					<Loader2 className="size-4 animate-spin text-muted-foreground/70" />
+		<div className="relative min-w-0 flex-1 overflow-hidden bg-background">
+			{loading || (findingConnections && services.length > 0) ? (
+				<div className="absolute inset-0 flex">
+					<CanvasSkeleton />
 				</div>
 			) : services.length === 0 ? (
 				<EmptyCanvas
 					environmentId={environmentId}
 					environmentName={environmentName}
 					projectName={projectName}
+					onContextMenu={openCreate}
 				/>
 			) : (
 				<>
 					<div
 						ref={viewportRef}
-						tabIndex={-1}
-						className="absolute inset-0 cursor-grab touch-none outline-none bg-[radial-gradient(color-mix(in_srgb,var(--foreground)_12%,transparent)_1px,transparent_1px)] select-none active:cursor-grabbing"
+						role="application"
+						aria-label="Services canvas"
+						// biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys pan the canvas, so it has to take focus
+						tabIndex={0}
+						className="absolute inset-0 cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset bg-[radial-gradient(color-mix(in_srgb,var(--foreground)_12%,transparent)_1px,transparent_1px)] select-none active:cursor-grabbing"
 						style={{
 							backgroundSize: `${22 * view.zoom}px ${22 * view.zoom}px`,
 							backgroundPosition: `${view.x}px ${view.y}px`,
 							transition: panning
-								? "background-position 300ms ease"
+								? "background-position 300ms ease, background-size 300ms ease"
 								: undefined,
 						}}
 						onPointerDown={(e) => e.target === e.currentTarget && startDrag(e)}
-						onKeyDown={(e) =>
-							e.key === "Escape" &&
-							e.currentTarget.contains(e.target as Node) &&
-							onOpen(undefined)
-						}
+						onContextMenu={(e) => e.target === e.currentTarget && openCreate(e)}
+						onKeyDown={onCanvasKeyDown}
 					>
 						<div
 							className="pointer-events-none absolute top-0 left-0 origin-top-left"
@@ -369,8 +611,14 @@ export const Canvas = ({
 								transition: panning ? "transform 300ms ease" : undefined,
 							}}
 						>
-							{services.map((service, index) => {
-								const position = positionOf(service.id, index);
+							<CanvasConnections
+								lines={lines}
+								services={services}
+								activeId={hoveredId ?? selectedId}
+							/>
+							{services.map((service) => {
+								const position = positions[service.id];
+								if (!position) return null;
 								return (
 									<CanvasNode
 										key={service.id}
@@ -379,6 +627,11 @@ export const Canvas = ({
 										y={position.y}
 										selected={service.id === selectedId}
 										canDeploy={canDeploy}
+										usage={usage.get(service.id)}
+										canSeeUsage={canSeeUsage}
+										loadingUsage={loadingUsage}
+										uses={uses.get(service.id) ?? NO_NAMES}
+										ports={ports.get(service.id) ?? ""}
 										handlers={handlers}
 									/>
 								);
@@ -390,72 +643,43 @@ export const Canvas = ({
 							Drag to move · ⌘ scroll to zoom · right-click for actions
 						</span>
 					)}
-					<div className="absolute top-5 right-6">
-						<CreateServiceMenu
-							environmentId={environmentId}
-							projectName={projectName}
-						/>
-					</div>
-					<div className="absolute bottom-5 left-6 flex border border-input bg-card overflow-hidden rounded-lg">
-						<button
-							type="button"
-							aria-label="Zoom out"
-							onClick={() => zoomBy(1 / 1.2)}
-							className="flex size-8 items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground"
+					{canCreate && (
+						<Button
+							className="absolute top-5 right-6 h-9 gap-2 px-4 font-semibold"
+							onClick={() => setCreating(true)}
 						>
-							<MinusIcon className="size-3.5" />
-						</button>
-						<span className="flex w-12 items-center justify-center border-x border-input font-sans text-[11px] text-muted-foreground">
-							{Math.round(view.zoom * 100)}%
-						</span>
-						<button
-							type="button"
-							aria-label="Zoom in"
-							onClick={() => zoomBy(1.2)}
-							className="flex size-8 items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground"
-						>
-							<PlusIcon className="size-3.5" />
-						</button>
-						<button
-							type="button"
-							aria-label="Fit to view"
-							onClick={fitView}
-							className="flex size-8 items-center justify-center border-l border-input text-muted-foreground hover:bg-accent hover:text-foreground"
-						>
-							<Maximize2Icon className="size-3.5" />
-						</button>
-					</div>
+							<PlusIcon className="size-4" />
+							Create
+						</Button>
+					)}
 				</>
 			)}
-			<AlertDialog
-				open={!!confirm}
-				onOpenChange={(open) => !open && setConfirm(null)}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>
-							{confirm?.action === "stop" ? "Stop" : "Deploy"}{" "}
-							{confirm?.service.name}?
-						</AlertDialogTitle>
-						<AlertDialogDescription>
-							{confirm?.action === "stop"
-								? "The service will stop serving traffic until it is started again."
-								: "This starts a new deployment of the service."}
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							variant={confirm?.action === "stop" ? "destructive" : "default"}
-							onClick={() =>
-								confirm && runAction(confirm.service, confirm.action)
-							}
-						>
-							{confirm?.action === "stop" ? "Stop" : "Deploy"}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			<div className="absolute bottom-5 left-6 flex flex-col gap-2">
+				{ready && (
+					<CanvasControls
+						zoom={view.zoom}
+						locked={locked}
+						onZoomIn={() => zoomBy(1.2)}
+						onZoomOut={() => zoomBy(1 / 1.2)}
+						onFit={() => {
+							glide();
+							fitView();
+						}}
+						onTidy={tidyUp}
+						onToggleLock={toggleLock}
+					/>
+				)}
+			</div>
+			{canCreate && (
+				<CreateServiceDialog
+					key={environmentId}
+					environmentId={environmentId}
+					projectName={projectName}
+					open={creating}
+					onOpenChange={setCreating}
+				/>
+			)}
+			{dialog}
 		</div>
 	);
 };

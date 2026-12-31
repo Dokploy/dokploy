@@ -155,7 +155,7 @@ function ConnectionView({
 						))}
 						{canEdit && (
 							<Button
-								size="xs"
+								size="sm"
 								variant={isDirty ? "default" : "outline"}
 								disabled={!isDirty}
 								isLoading={isSaving}
@@ -195,7 +195,7 @@ function FieldList({
 	show: (field: Field) => string;
 }) {
 	return (
-		<div className="overflow-hidden rounded-lg border border-border">
+		<div className="overflow-hidden app-sheet">
 			{fields.map((field) => (
 				<div
 					key={field.label}

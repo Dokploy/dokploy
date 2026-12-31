@@ -40,6 +40,7 @@ export const TagManager = () => {
 			<RowList>
 				{tags.map((tag) => (
 					<Row
+						nowrap
 						key={tag.tagId}
 						title={
 							<>

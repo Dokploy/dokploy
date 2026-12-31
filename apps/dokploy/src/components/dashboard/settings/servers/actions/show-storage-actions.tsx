@@ -1,3 +1,12 @@
+import {
+	Box,
+	ChevronDown,
+	FileDiff,
+	Hammer,
+	HardDrive,
+	Image,
+	Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { Button } from "~/components/ui/button";
@@ -27,6 +36,7 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 	const actions = [
 		{
 			label: "Clean unused images",
+			icon: Image,
 			description: "Removes every image not used by a container.",
 			mutation: cleanUnusedImages,
 			success: "Cleaned images",
@@ -34,6 +44,7 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 		},
 		{
 			label: "Clean unused volumes",
+			icon: HardDrive,
 			description:
 				"Removes every volume not attached to a container. Data stored in those volumes is lost.",
 			mutation: cleanUnusedVolumes,
@@ -42,6 +53,7 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 		},
 		{
 			label: "Clean stopped containers",
+			icon: Box,
 			description: "Removes every stopped container.",
 			mutation: cleanStoppedContainers,
 			success: "Stopped containers cleaned",
@@ -49,6 +61,7 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 		},
 		{
 			label: "Clean Patch Caches",
+			icon: FileDiff,
 			description: "Removes the cached repositories used to apply patches.",
 			mutation: cleanPatchRepos,
 			success: "Cleaned Patch Caches",
@@ -56,6 +69,7 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 		},
 		{
 			label: "Clean Docker Builder & System",
+			icon: Hammer,
 			description: "Removes the build cache and prunes unused Docker data.",
 			mutation: cleanDockerBuilder,
 			success: "Cleaned Docker Builder",
@@ -63,6 +77,7 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 		},
 		{
 			label: "Clean all",
+			icon: Trash2,
 			description:
 				"Removes unused images, volumes, stopped containers and the build cache. Data in unused volumes is lost.",
 			mutation: cleanAll,
@@ -78,9 +93,10 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 			<DropdownMenuTrigger asChild disabled={isPending}>
 				<Button isLoading={isPending} variant="outline">
 					Space
+					<ChevronDown className="opacity-60" />
 				</Button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent className="w-64" align="start">
+			<DropdownMenuContent className="w-64" align="end" collisionPadding={32}>
 				<DropdownMenuLabel>Actions</DropdownMenuLabel>
 				<DropdownMenuSeparator />
 				<DropdownMenuGroup>
@@ -105,6 +121,7 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 								className="w-full cursor-pointer"
 								onSelect={(e) => e.preventDefault()}
 							>
+								<action.icon />
 								<span>{action.label}</span>
 							</DropdownMenuItem>
 						</DialogAction>

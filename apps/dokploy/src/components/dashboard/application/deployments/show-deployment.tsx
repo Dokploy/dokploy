@@ -1,7 +1,9 @@
 import copy from "copy-to-clipboard";
 import { Check, Copy, Loader2, Search, X } from "lucide-react";
 import {
+	createContext,
 	type ReactNode,
+	useContext,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
@@ -126,7 +128,7 @@ const LogBody = ({
 
 const STATUS_STYLES: Record<string, string> = {
 	done: "bg-green-600/10 dark:bg-green-500/10 text-green-600 dark:text-green-500",
-	running: "bg-sky-500/10 text-sky-500",
+	running: "bg-yellow-500/10 text-yellow-600 dark:text-yellow-500",
 	error: "bg-destructive/10 text-destructive",
 	cancelled: "bg-accent text-muted-foreground",
 };
@@ -227,7 +229,7 @@ export const StackedLogsPanel = ({
 			<LogBody
 				logs={logs}
 				errorMessage={errorMessage}
-				className="min-h-0 flex-1 bg-background"
+				className="min-h-0 flex-1 rounded-xl bg-background"
 			/>
 		</StackedPanel>
 	);
@@ -244,6 +246,37 @@ type StackedPanelProps = {
 
 let openStackedPanels = 0;
 
+/** A dialog that shows stacked panels has to hold them itself: outside of it they sit behind it and can't get focus. */
+export const StackedPanelHost = createContext<HTMLElement | null>(null);
+
+const hostedPanels: (() => void)[] = [];
+
+/** For the dialog holding the panels: a press outside closes the top one first. Returns false when there was none. */
+export const closeTopStackedPanel = () => {
+	const close = hostedPanels.at(-1);
+	close?.();
+	return !!close;
+};
+
+const findServicePanel = () =>
+	document.querySelector<HTMLElement>('[aria-label="Service details"]');
+
+const measureFrame = () => {
+	const panel = findServicePanel();
+	if (!panel) return null;
+	const { top, width } = panel.getBoundingClientRect();
+	const { borderTopWidth, borderLeftWidth, borderTopLeftRadius } =
+		getComputedStyle(panel);
+	return {
+		top,
+		// The panel may still be sliding in from the right, so its left can't be trusted.
+		left: window.innerWidth - width,
+		borderTopWidth,
+		borderLeftWidth,
+		borderTopLeftRadius,
+	};
+};
+
 export const StackedPanel = ({
 	title,
 	subtitle,
@@ -254,14 +287,25 @@ export const StackedPanel = ({
 }: StackedPanelProps) => {
 	const [closing, setClosing] = useState(false);
 	const close = () => {
+		if (closing) return;
 		setClosing(true);
 		if (openStackedPanels === 1) delete document.body.dataset.drawerStacked;
-		setTimeout(onClose, 200);
+		setTimeout(onClose, 250);
 	};
-	const [frame, setFrame] = useState<{ top: number; left: number } | null>(
-		null,
-	);
+	const host = useContext(StackedPanelHost);
+	const [frame, setFrame] = useState(measureFrame);
 	const ref = useRef<HTMLElement>(null);
+	const closeRef = useRef(close);
+	closeRef.current = close;
+
+	useEffect(() => {
+		if (!host) return;
+		const closePanel = () => closeRef.current();
+		hostedPanels.push(closePanel);
+		return () => {
+			hostedPanels.splice(hostedPanels.indexOf(closePanel), 1);
+		};
+	}, [host]);
 
 	useEffect(() => {
 		const opener = document.activeElement as HTMLElement | null;
@@ -271,26 +315,17 @@ export const StackedPanel = ({
 	}, []);
 
 	useLayoutEffect(() => {
-		const panel = document.querySelector<HTMLElement>(
-			'aside[aria-label="Service details"]',
-		);
+		const panel = findServicePanel();
 		if (!panel) return;
-		const measure = () => {
-			const rect = panel.getBoundingClientRect();
-			setFrame({ top: rect.top + 14, left: rect.left + 20 });
-		};
-		measure();
+		const measure = () => setFrame(measureFrame());
 		const observer = new ResizeObserver(measure);
 		observer.observe(panel);
 		window.addEventListener("resize", measure);
-		// Opened from a link, the service panel is still sliding in when first measured.
-		panel.addEventListener("animationend", measure);
 		openStackedPanels++;
 		document.body.dataset.drawerStacked = "";
 		return () => {
 			observer.disconnect();
 			window.removeEventListener("resize", measure);
-			panel.removeEventListener("animationend", measure);
 			openStackedPanels--;
 			if (openStackedPanels === 0) delete document.body.dataset.drawerStacked;
 		};
@@ -301,6 +336,7 @@ export const StackedPanel = ({
 			ref={ref}
 			tabIndex={-1}
 			aria-label={title}
+			data-stacked-panel
 			onKeyDown={(e) => {
 				if (e.key !== "Escape") return;
 				if (!e.currentTarget.contains(e.target as Node)) return;
@@ -310,14 +346,15 @@ export const StackedPanel = ({
 			}}
 			style={frame ?? undefined}
 			className={cn(
-				"fixed right-0 bottom-0 z-40 flex flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
+				"fixed right-0 bottom-0 z-40 flex transition-none flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background motion-reduce:animate-none",
 				closing
-					? "animate-out slide-out-to-right-full duration-200 ease-in fill-mode-forwards"
-					: "animate-in slide-in-from-right-full duration-300 ease-out",
-				!frame && "top-[57px] w-[min(1080px,calc(100vw-96px))]",
+					? "animate-out slide-out-to-right-full duration-250 ease-[cubic-bezier(0.4,0,1,1)] fill-mode-forwards"
+					: "animate-in slide-in-from-right-full duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]",
+				!frame &&
+					(host ? "inset-0" : "top-14 w-[min(1080px,calc(100vw-96px))]"),
 			)}
 		>
-			<div className="flex items-center gap-3 border-b border-border px-6 pt-5 pb-4">
+			<div className="flex items-center gap-3 border-b border-border px-4 pt-5 pb-4 sm:px-6">
 				<span className="min-w-0 truncate text-lg font-medium" title={title}>
 					{title}
 				</span>
@@ -328,17 +365,14 @@ export const StackedPanel = ({
 				)}
 				{status}
 				{meta && (
-					<span className="ml-auto shrink-0 text-xs text-muted-foreground">
+					<span className="ml-auto flex h-8 shrink-0 items-center rounded-lg bg-foreground/[0.06] px-3 text-xs text-muted-foreground max-sm:hidden">
 						{meta}
 					</span>
 				)}
 				<Button
-					variant="ghost"
+					variant="outline"
 					size="icon"
-					className={cn(
-						"size-8 shrink-0 text-muted-foreground",
-						!meta && "ml-auto",
-					)}
+					className={meta ? "max-sm:ml-auto" : "ml-auto"}
 					aria-label="Close"
 					onClick={close}
 				>
@@ -349,7 +383,7 @@ export const StackedPanel = ({
 				{children}
 			</div>
 		</aside>,
-		document.body,
+		host ?? document.body,
 	);
 };
 
@@ -372,7 +406,7 @@ export const ShowDeployment = ({
 	return (
 		<Dialog open={open} onOpenChange={(next) => !next && onClose()}>
 			<DialogContent className="sm:max-w-5xl">
-				<DialogHeader className="flex-row items-center justify-between gap-2 pr-8">
+				<DialogHeader className="flex-row items-center justify-between gap-2 pr-10">
 					<DialogTitle>Deployment logs</DialogTitle>
 					<div className="flex items-center gap-1">
 						{serverId && <ExtraLogsToggle {...state} />}
@@ -386,7 +420,7 @@ export const ShowDeployment = ({
 				<LogBody
 					logs={state.logs}
 					errorMessage={errorMessage}
-					className="h-[640px] bg-background"
+					className="h-[640px] bg-(--field)"
 				/>
 			</DialogContent>
 		</Dialog>

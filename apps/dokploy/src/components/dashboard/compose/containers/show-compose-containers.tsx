@@ -1,9 +1,13 @@
 import {
 	Box,
 	Loader2,
-	MoreHorizontal,
+	MoreVertical,
+	OctagonX,
+	Play,
 	RefreshCw,
+	RotateCw,
 	ScrollText,
+	Square,
 } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { toast } from "sonner";
@@ -204,7 +208,7 @@ const ContainerRow = ({
 									{actionLoading ? (
 										<Loader2 className="size-3.5 animate-spin" />
 									) : (
-										<MoreHorizontal className="size-3.5" />
+										<MoreVertical className="size-3.5" />
 									)}
 								</Button>
 							</DropdownMenuTrigger>
@@ -233,25 +237,29 @@ const ContainerRow = ({
 									disabled={actionLoading !== null}
 									onClick={() => handleAction("restart", restartMutation)}
 								>
+									<RotateCw />
 									Restart
 								</DropdownMenuItem>
 								<DropdownMenuItem
 									disabled={actionLoading !== null}
 									onClick={() => handleAction("start", startMutation)}
 								>
+									<Play />
 									Start
 								</DropdownMenuItem>
 								<DropdownMenuItem
 									disabled={actionLoading !== null}
 									onClick={() => handleAction("stop", stopMutation)}
 								>
+									<Square />
 									Stop
 								</DropdownMenuItem>
 								<DropdownMenuItem
-									className="text-destructive focus:text-destructive"
+									variant="destructive"
 									disabled={actionLoading !== null}
 									onClick={() => handleAction("kill", killMutation)}
 								>
+									<OctagonX />
 									Kill
 								</DropdownMenuItem>
 							</DropdownMenuContent>

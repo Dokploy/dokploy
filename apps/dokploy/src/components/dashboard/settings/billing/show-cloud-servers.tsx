@@ -40,6 +40,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -152,7 +153,7 @@ function PlanOptions({
 	onChange: (id: string) => void;
 }) {
 	return (
-		<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+		<div className="divide-y divide-border overflow-hidden app-sheet">
 			{plans.map((p) => (
 				<button
 					key={p.id}
@@ -231,7 +232,7 @@ function OrderServerDialog() {
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button size="xs">
+				<Button size="sm">
 					<Plus className="size-3.5" />
 					New cloud server
 				</Button>
@@ -551,7 +552,7 @@ function FirewallRuleRow({
 	onRemove?: () => void;
 }) {
 	return (
-		<div className="grid h-10 grid-cols-[72px_120px_1fr_32px] items-center gap-2 px-3 text-[13px]">
+		<div className="grid h-10 grid-cols-[72px_120px_1fr_32px] items-center gap-2 px-3 text-[14px]">
 			<span className="text-xs font-medium uppercase text-muted-foreground">
 				{rule.protocol}
 			</span>
@@ -898,7 +899,7 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 							</p>
 
 							{selectedPlan && (
-								<div className="space-y-1 rounded-lg border border-border px-3 py-2.5 text-[13px]">
+								<div className="space-y-1 rounded-lg border border-border px-3 py-2.5 text-[14px]">
 									{isLoadingPreview || !preview ? (
 										<div className="flex items-center gap-2 text-muted-foreground">
 											<Loader2 className="size-4 animate-spin" />
@@ -1151,7 +1152,7 @@ function CloudServerRow({
 
 				<div className="flex shrink-0 items-center gap-3">
 					<StatusPill tone={status.tone}>{status.label}</StatusPill>
-					<div className="flex shrink-0 items-center gap-0.5">
+					<div className="app-row-actions flex shrink-0 items-center">
 						{hasVm && (
 							<PowerControls
 								cloudServerId={s.cloudServerId}
@@ -1165,7 +1166,7 @@ function CloudServerRow({
 						{s.status === "suspended" && (
 							<Button
 								variant="outline"
-								size="xs"
+								size="sm"
 								className="mr-1.5"
 								onClick={onUpdatePayment}
 								disabled={isOpeningPortal}
@@ -1179,7 +1180,7 @@ function CloudServerRow({
 									<TooltipTrigger asChild>
 										<Button
 											variant="outline"
-											size="xs"
+											size="sm"
 											className="mr-1.5"
 											onClick={onReconnect}
 											isLoading={isReconnecting}
@@ -1197,7 +1198,7 @@ function CloudServerRow({
 								<TooltipTrigger asChild>
 									<Button
 										variant="outline"
-										size="xs"
+										size="sm"
 										className="mr-1.5"
 										asChild
 									>
@@ -1240,7 +1241,7 @@ function CloudServerRow({
 			)}
 
 			<CollapsibleContent>
-				<div className="grid grid-cols-1 gap-x-10 gap-y-0.5 border-t border-border bg-muted/30 px-4 py-3 pl-11 text-[13px] md:grid-cols-2">
+				<div className="grid grid-cols-1 gap-x-10 gap-y-0.5 border-t border-border bg-muted/30 px-4 py-3 pl-11 text-[14px] md:grid-cols-2">
 					{plan && (
 						<>
 							<DetailItem label="CPU" value={`${plan.cpus} vCPU`} />
@@ -1384,12 +1385,14 @@ export const ShowCloudServers = () => {
 
 	if (!servers?.length) {
 		return (
-			<EmptyState
-				icon={Server}
-				title="No cloud servers yet"
-				description="Order one and we'll provision and set it up for you. Billed separately from your plan."
-				action={<OrderServerDialog />}
-			/>
+			<StackedCard title="Cloud servers" className="p-0">
+				<EmptyState
+					icon={Server}
+					title="No cloud servers yet"
+					description="Order one and we'll provision and set it up for you. Billed separately from your plan."
+					action={<OrderServerDialog />}
+				/>
+			</StackedCard>
 		);
 	}
 

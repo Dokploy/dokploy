@@ -55,6 +55,7 @@ const baseApp: ApplicationNested = {
 	deployments: [],
 	enableSubmodules: false,
 	applicationStatus: "done",
+	triggerTags: null,
 	triggerType: "push",
 	appName: "",
 	autoDeploy: true,
@@ -89,6 +90,7 @@ const baseApp: ApplicationNested = {
 		description: "",
 		projectId: "",
 		project: {
+			icon: null,
 			env: "",
 			organizationId: "",
 			assignedTo: null,

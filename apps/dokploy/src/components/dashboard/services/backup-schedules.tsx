@@ -6,7 +6,7 @@ import {
 	ListTable,
 	StatusPill,
 } from "~/components/shared/list-states";
-import { Button } from "~/components/ui/button";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { cn } from "~/lib/utils";
 import { commonCronExpressions } from "../application/schedules/schedule-fields";
 import {
@@ -32,10 +32,25 @@ export const BackupSchedules = ({
 	);
 
 	return (
-		<section className="flex flex-col gap-3.5">
-			<h2 className="text-lg font-medium tracking-[-0.02em]">Scheduled</h2>
+		<StackedCard
+			title="Scheduled"
+			className="p-0"
+			action={
+				!showAll &&
+				sorted.length > LIMIT && (
+					<button
+						type="button"
+						className="transition-colors hover:text-foreground"
+						onClick={() => setShowAll(true)}
+					>
+						Show all ({sorted.length})
+					</button>
+				)
+			}
+		>
 			<ListTable
 				columns={["Service", "Schedule", "Destination", "Keep", "Last run"]}
+				className="max-xl:[&_:is(th,td):nth-child(3)]:hidden max-xl:[&_:is(th,td):nth-child(4)]:hidden max-md:[&_:is(th,td):nth-child(5)]:hidden"
 			>
 				{(showAll ? sorted : sorted.slice(0, LIMIT)).map((schedule) => {
 					const { lastRun } = schedule;
@@ -50,8 +65,8 @@ export const BackupSchedules = ({
 							<td className={LIST_TD}>
 								<BackupService backup={schedule} />
 							</td>
-							<td className={cn(LIST_TD, "whitespace-nowrap")}>
-								<div className="flex items-center gap-2">
+							<td className={cn(LIST_TD, "xl:whitespace-nowrap")}>
+								<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
 									{preset && <span>{preset.label}</span>}
 									<span className="font-mono text-xs text-muted-foreground">
 										{schedule.schedule}
@@ -93,16 +108,6 @@ export const BackupSchedules = ({
 					);
 				})}
 			</ListTable>
-			{!showAll && sorted.length > LIMIT && (
-				<Button
-					variant="outline"
-					size="sm"
-					className="self-center"
-					onClick={() => setShowAll(true)}
-				>
-					Show all ({sorted.length})
-				</Button>
-			)}
-		</section>
+		</StackedCard>
 	);
 };

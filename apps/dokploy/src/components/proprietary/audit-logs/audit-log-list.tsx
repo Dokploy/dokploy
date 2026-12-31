@@ -17,6 +17,7 @@ import {
 import React from "react";
 import type { DateRange } from "react-day-picker";
 import { EmptyState, ListLoader } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { Calendar } from "~/components/ui/calendar";
 import {
@@ -118,7 +119,7 @@ function AuditLogRow({
 			type="button"
 			onClick={onSelect}
 			aria-current={isSelected || undefined}
-			className="flex w-full scroll-my-16 items-start gap-3 px-4 py-3 text-left text-[13px] transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none aria-[current=true]:bg-muted"
+			className="flex w-full scroll-my-16 items-start gap-3 px-4 py-3 text-left text-[14px] transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none aria-[current=true]:bg-muted"
 		>
 			<span
 				className={`mt-1.5 size-1.5 shrink-0 rounded-full ${ACTION_CONFIG[log.action as AuditAction]?.dot ?? "bg-muted-foreground/70"}`}
@@ -350,7 +351,7 @@ export function AuditLogList({
 			</div>
 
 			{event && isMissing && !listed && (
-				<p className="text-[13px] text-destructive">
+				<p className="text-[14px] text-destructive">
 					The linked event was not found in this organization.
 				</p>
 			)}
@@ -358,24 +359,26 @@ export function AuditLogList({
 			{isLoading ? (
 				<ListLoader rows={6} />
 			) : isError ? (
-				<p className="rounded-lg border border-border px-4 py-10 text-center text-[13px] text-destructive">
+				<p className="app-sheet px-4 py-10 text-center text-[14px] text-destructive">
 					The audit logs could not be loaded. Reload the page to try again.
 				</p>
 			) : total === 0 && !hasFilters ? (
-				<EmptyState
-					icon={ClipboardList}
-					title="No activity yet"
-					description="Actions by members of this organization will show up here."
-				/>
+				<StackedCard title="Activity" className="p-0">
+					<EmptyState
+						icon={ClipboardList}
+						title="No activity yet"
+						description="Actions by members of this organization will show up here."
+					/>
+				</StackedCard>
 			) : logs.length === 0 ? (
-				<p className="rounded-lg border border-border px-4 py-10 text-center text-[13px] text-muted-foreground">
+				<p className="app-sheet px-4 py-10 text-center text-[14px] text-muted-foreground">
 					No entries match these filters.
 				</p>
 			) : (
 				groupByDay(logs).map(([day, dayLogs]) => (
 					<section key={day} className="flex flex-col gap-2 pt-2">
 						<h3 className="app-label">{day}</h3>
-						<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+						<div className="divide-y divide-border overflow-hidden app-sheet">
 							{dayLogs.map((log) => (
 								<AuditLogRow
 									key={log.id}
@@ -415,7 +418,7 @@ export function AuditLogList({
 						</Select>
 						<Button
 							variant="ghost"
-							size="xs"
+							size="sm"
 							onClick={() => onPageChange(pageIndex - 1)}
 							disabled={pageIndex === 0}
 						>
@@ -427,7 +430,7 @@ export function AuditLogList({
 						</span>
 						<Button
 							variant="ghost"
-							size="xs"
+							size="sm"
 							onClick={() => onPageChange(pageIndex + 1)}
 							disabled={pageIndex + 1 >= pageCount}
 						>

@@ -11,6 +11,7 @@ import {
 import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
+import { serviceIconSchema } from "../../utils/project-icon-validation";
 import { azureDevops } from "./azure-devops";
 import { backups } from "./backups";
 import { bitbucket } from "./bitbucket";
@@ -106,6 +107,7 @@ export const compose = pgTable("compose", {
 		.default(false),
 	pullImages: boolean("pullImages").notNull().default(false),
 	triggerType: triggerType("triggerType").default("push"),
+	triggerTags: text("triggerTags").array(),
 	composeStatus: applicationStatus("composeStatus").notNull().default("idle"),
 	resourceLimitsOverride: boolean("resourceLimitsOverride")
 		.notNull()
@@ -240,10 +242,10 @@ const createSchema = createInsertSchema(compose, {
 		])
 		.optional(),
 	triggerType: z.enum(["push", "tag"]).optional(),
+	triggerTags: z.array(z.string().trim().min(1)).optional(),
 	composeStatus: z.enum(["idle", "running", "done", "error"]).optional(),
-	icon: z
-		.string()
-		.max(2 * 1024 * 1024, "Icon must be less than 2MB")
+	icon: serviceIconSchema
+		.transform((value) => value || null)
 		.nullable()
 		.optional(),
 	serviceNetworks: z

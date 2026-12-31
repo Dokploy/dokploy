@@ -77,7 +77,7 @@ export function ErrorPage({ statusCode, error, onRetry }: Props) {
 								</Button>
 							)}
 							<Link
-								to="/projects"
+								to="/home"
 								className={buttonVariants({
 									variant: "secondary",
 									className: "flex flex-row gap-2",

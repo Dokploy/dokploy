@@ -65,6 +65,9 @@ export const EnvironmentVariables = ({ environmentId, children }: Props) => {
 		},
 		resolver: zodResolver(updateEnvironmentSchema),
 	});
+	// Read formState during render so React Hook Form subscribes to
+	// isDirty; reading it only in event callbacks can miss early edits.
+	const { isDirty } = form.formState;
 
 	useEffect(() => {
 		if (!isOpen) form.reset({ env: data?.env ?? "" });
@@ -122,7 +125,19 @@ export const EnvironmentVariables = ({ environmentId, children }: Props) => {
 					</DropdownMenuItem>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-6xl">
+			<DialogContent
+				className="sm:max-w-6xl"
+				onEscapeKeyDown={(e) => {
+					if (isDirty && !confirm("Discard unsaved changes?")) {
+						e.preventDefault();
+					}
+				}}
+				onInteractOutside={(e) => {
+					if (isDirty && !confirm("Discard unsaved changes?")) {
+						e.preventDefault();
+					}
+				}}
+			>
 				<DialogHeader>
 					<DialogTitle>Environment variables</DialogTitle>
 				</DialogHeader>
@@ -172,12 +187,12 @@ export const EnvironmentVariables = ({ environmentId, children }: Props) => {
 													lineWrapping
 													language="properties"
 													readOnly={!canWrite}
-													wrapperClassName="h-140 font-mono"
+													minHeight="18rem"
+													maxHeight="min(60vh, 35rem)"
+													wrapperClassName="font-mono"
 													placeholder={`NODE_ENV=development
 DATABASE_URL=postgresql://localhost:5432/mydb
-API_KEY=your-api-key-here
-
-                                                    `}
+API_KEY=your-api-key-here`}
 													{...field}
 												/>
 											</FormControl>

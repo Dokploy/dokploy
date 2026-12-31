@@ -34,7 +34,7 @@ export const ShowGeneralApplication = ({ applicationId }: Props) => {
 			{permissions?.service.create && (
 				<div
 					className={cn(
-						"grid overflow-hidden rounded-lg border",
+						"grid overflow-hidden rounded-lg border bg-card",
 						data?.sourceType !== "drop" && "sm:grid-cols-2",
 					)}
 				>

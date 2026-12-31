@@ -68,24 +68,26 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 	const currentBuildArgs = form.watch("buildArgs");
 	const currentBuildSecrets = form.watch("buildSecrets");
 	const currentCreateEnvFile = form.watch("createEnvFile");
-	const { isDirty } = form.formState;
 	const hasChanges =
 		currentEnv !== (data?.env || "") ||
 		currentBuildArgs !== (data?.buildArgs || "") ||
 		currentBuildSecrets !== (data?.buildSecrets || "") ||
 		currentCreateEnvFile !== (data?.createEnvFile ?? true);
 
-	// Skip reset while editing so background refetches don't wipe edits
+	// Refetches update the untouched fields, so saving can't revert another tab
 	useEffect(() => {
-		if (data && !isDirty) {
-			form.reset({
-				env: data.env || "",
-				buildArgs: data.buildArgs || "",
-				buildSecrets: data.buildSecrets || "",
-				createEnvFile: data.createEnvFile ?? true,
-			});
+		if (data) {
+			form.reset(
+				{
+					env: data.env || "",
+					buildArgs: data.buildArgs || "",
+					buildSecrets: data.buildSecrets || "",
+					createEnvFile: data.createEnvFile ?? true,
+				},
+				{ keepDirtyValues: true },
+			);
 		}
-	}, [data, isDirty, form]);
+	}, [data, form]);
 
 	const onSubmit = async (formData: EnvironmentSchema) => {
 		mutateAsync({
@@ -170,7 +172,7 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 							editorClassName="h-40"
 							readOnly={!canWrite}
 						/>
-						<div className="rounded-lg border border-border">
+						<div className="app-sheet">
 							<FormField
 								control={form.control}
 								name="createEnvFile"

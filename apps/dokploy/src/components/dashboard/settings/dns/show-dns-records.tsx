@@ -242,7 +242,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 						record.type,
 					);
 					return (
-						<div className="flex items-center justify-end gap-1">
+						<div className="app-row-actions flex items-center justify-end">
 							{canWrite && isEditable && (
 								<Tooltip>
 									<TooltipTrigger asChild>

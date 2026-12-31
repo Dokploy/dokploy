@@ -66,6 +66,11 @@ export const webServerSettings = pgTable("webServerSettings", {
 			loginLogoLightUrl: string | null;
 			faviconLightUrl: string | null;
 			dualModeBranding: boolean;
+			// Missing in rows saved before these fields existed.
+			loginHeading?: string | null;
+			loginDescription?: string | null;
+			loginTagline?: string | null;
+			loginLogos?: string[];
 		}>()
 		.default({
 			appName: null,
@@ -176,12 +181,10 @@ export const apiUpdateDockerCleanup = z.object({
 });
 
 // Whitelabeling validation schemas
-const safeUrl = z
-	.string()
-	.refine((url) => /^https?:\/\//i.test(url), {
-		message: "Only http:// and https:// URLs are allowed",
-	})
-	.nullable();
+const httpUrl = z.string().refine((url) => /^https?:\/\//i.test(url), {
+	message: "Only http:// and https:// URLs are allowed",
+});
+const safeUrl = httpUrl.nullable();
 
 export const whitelabelingConfigSchema = z.object({
 	appName: z.string().nullable(),
@@ -202,6 +205,10 @@ export const whitelabelingConfigSchema = z.object({
 	loginLogoLightUrl: safeUrl,
 	faviconLightUrl: safeUrl,
 	dualModeBranding: z.boolean(),
+	loginHeading: z.string().nullish(),
+	loginDescription: z.string().nullish(),
+	loginTagline: z.string().nullish(),
+	loginLogos: z.array(httpUrl).max(20).optional(),
 });
 
 export const apiUpdateWebServerMonitoring = z

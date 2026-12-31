@@ -1,10 +1,9 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ChevronRight, Database, Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronRight, Plus } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { CreateMenuItemContent } from "~/components/dashboard/project/create-menu-item";
 import {
 	LibsqlIcon,
 	MariadbIcon,
@@ -28,7 +27,6 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
-import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
 import {
 	Form,
 	FormControl,
@@ -209,24 +207,19 @@ type AddDatabase = z.infer<typeof mySchema>;
 
 interface Props {
 	trigger?: React.ReactNode;
-	onClose?: () => void;
+	defaultOpen?: boolean;
 	environmentId: string;
 	projectName?: string;
 }
 
 export const AddDatabase = ({
 	trigger,
-	onClose,
+	defaultOpen = false,
 	environmentId,
 	projectName,
 }: Props) => {
 	const utils = api.useUtils();
-	const [visible, setVisible] = useState(false);
-	const wasOpen = useRef(false);
-	useEffect(() => {
-		if (wasOpen.current && !visible) onClose?.();
-		wasOpen.current = visible;
-	}, [visible, onClose]);
+	const [visible, setVisible] = useState(defaultOpen);
 	const slug = slugify(projectName);
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: webServerSettings } =
@@ -371,18 +364,7 @@ export const AddDatabase = ({
 
 	return (
 		<Dialog open={visible} onOpenChange={setVisible}>
-			{trigger ? (
-				<DialogTrigger asChild>{trigger}</DialogTrigger>
-			) : (
-				<DialogTrigger className="w-full">
-					<DropdownMenuItem
-						className="w-full cursor-pointer"
-						onSelect={(e) => e.preventDefault()}
-					>
-						<CreateMenuItemContent icon={Database} label="Database" />
-					</DropdownMenuItem>
-				</DialogTrigger>
-			)}
+			{trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
 			<DialogContent className="md:max-h-[90vh] sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>New database</DialogTitle>

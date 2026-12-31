@@ -297,7 +297,7 @@ export const ShowImages = ({ serverId }: Props) => {
 				enableSorting: false,
 				header: () => null,
 				cell: ({ row }) => (
-					<div className="flex items-center justify-end gap-0.5">
+					<div className="app-row-actions flex items-center justify-end">
 						<ShowImageConfig imageRef={row.original.ID} serverId={serverId} />
 						<DialogAction
 							type="destructive"
@@ -414,7 +414,7 @@ export const ShowImages = ({ serverId }: Props) => {
 							<div className="flex gap-2">
 								<Button
 									variant="outline"
-									size="xs"
+									size="sm"
 									onClick={() => table.previousPage()}
 									disabled={!table.getCanPreviousPage()}
 								>
@@ -423,7 +423,7 @@ export const ShowImages = ({ serverId }: Props) => {
 								</Button>
 								<Button
 									variant="outline"
-									size="xs"
+									size="sm"
 									onClick={() => table.nextPage()}
 									disabled={!table.getCanNextPage()}
 								>

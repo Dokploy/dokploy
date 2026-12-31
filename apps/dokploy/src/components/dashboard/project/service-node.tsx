@@ -1,119 +1,75 @@
-import { Ban, Eye, GlobeIcon, Play, Rocket, Variable } from "lucide-react";
-import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
-import {
-	ContextMenu,
-	ContextMenuContent,
-	ContextMenuItem,
-	ContextMenuLabel,
-	ContextMenuSeparator,
-	ContextMenuTrigger,
-} from "~/components/ui/context-menu";
+import { ContextMenu, ContextMenuTrigger } from "~/components/ui/context-menu";
 import { cn } from "~/lib/utils";
-import { api } from "~/utils/api";
-import { ServiceBadge } from "./service-badge";
-import { ServiceStatus } from "./service-status";
-import type { CanvasService } from "./services";
+import { NODE_WIDTH, type Side } from "./canvas-layout";
+import {
+	ServiceCardBody,
+	type ServiceCardBodyProps,
+} from "./service-card-body";
+import { ServiceContextMenu } from "./service-context-menu";
+import type { NodeAction } from "./use-node-actions";
 
-interface Props {
-	service: CanvasService;
-	selected: boolean;
+interface Props extends Omit<ServiceCardBodyProps, "note"> {
 	canDeploy: boolean;
-	onOpen: (tab?: string) => void;
-	onAction: (action: "deploy" | "start" | "stop") => void;
+	/** Names of the services this one connects to. */
+	uses: string[];
+	/** Where lines attach, as "side:position" separated by spaces. */
+	ports: string;
+	onAction: (action: NodeAction) => void;
 }
 
 export const ServiceNode = ({
-	service,
-	selected,
 	canDeploy,
-	onOpen,
+	uses,
+	ports,
 	onAction,
-}: Props) => {
-	const { data: permissions } = api.user.getPermissions.useQuery();
-	const kind = SERVICE_TYPE_OPTIONS.find(
-		(o) => o.value === service.type,
-	)?.label;
+	...card
+}: Props) => (
+	<ContextMenu>
+		<ContextMenuTrigger asChild>
+			<div
+				style={{ width: NODE_WIDTH }}
+				className="relative animate-in fade-in-0 zoom-in-94 duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none"
+			>
+				<ServiceCardBody
+					{...card}
+					note={uses.length > 0 ? `, uses ${uses.join(", ")}` : undefined}
+				/>
+				{ports
+					.split(" ")
+					.filter(Boolean)
+					.map((port) => (
+						<Handle key={port} port={port} />
+					))}
+			</div>
+		</ContextMenuTrigger>
+		<ServiceContextMenu
+			name={card.service.name}
+			canDeploy={canDeploy}
+			onOpen={card.onOpen}
+			onAction={onAction}
+		/>
+	</ContextMenu>
+);
 
+const HANDLE_POSITION: Record<Side, string> = {
+	left: "-left-[5px] -translate-y-1/2",
+	right: "-right-[5px] -translate-y-1/2",
+	top: "-top-[5px] -translate-x-1/2",
+	bottom: "-bottom-[5px] -translate-x-1/2",
+};
+
+const Handle = ({ port }: { port: string }) => {
+	const [side, at] = port.split(":") as [Side, string];
 	return (
-		<ContextMenu>
-			<ContextMenuTrigger asChild>
-				<button
-					type="button"
-					aria-pressed={selected}
-					onClick={() => onOpen()}
-					className={cn(
-						"flex w-[220px] flex-col gap-3 border border-input bg-card p-3.5 text-left transition-[border-color,box-shadow] hover:border-muted-foreground/40 rounded-lg",
-						selected &&
-							"border-foreground shadow-[0_0_0_4px_color-mix(in_srgb,var(--foreground)_8%,transparent)] hover:border-foreground",
-					)}
-				>
-					<span className="flex items-center gap-2.5">
-						<ServiceBadge service={service} />
-						<span className="flex min-w-0 flex-col gap-0.5">
-							<span className="truncate text-sm font-semibold">
-								{service.name}
-							</span>
-							<span className="text-xs text-muted-foreground">{kind}</span>
-						</span>
-					</span>
-					<ServiceStatus
-						status={service.status}
-						className="text-xs text-foreground/85"
-					/>
-					{service.domain && (
-						<span className="flex items-center gap-1.5 truncate border-t border-border pt-2.5 font-sans text-[11px] text-muted-foreground">
-							<GlobeIcon className="size-3 flex-none" />
-							<span className="truncate">{service.domain}</span>
-						</span>
-					)}
-				</button>
-			</ContextMenuTrigger>
-			<ContextMenuContent className="w-56">
-				<ContextMenuLabel className="app-label">
-					{service.name}
-				</ContextMenuLabel>
-				<ContextMenuSeparator />
-				{canDeploy && (
-					<ContextMenuItem onSelect={() => onAction("deploy")}>
-						<Rocket className="text-muted-foreground" />
-						Deploy
-					</ContextMenuItem>
-				)}
-				{canDeploy && (
-					<ContextMenuItem onSelect={() => onAction("start")}>
-						<Play className="text-muted-foreground" />
-						Start
-					</ContextMenuItem>
-				)}
-				{permissions?.logs.read && (
-					<ContextMenuItem onSelect={() => onOpen("logs")}>
-						<Eye className="text-muted-foreground" />
-						View logs
-					</ContextMenuItem>
-				)}
-				{permissions?.envVars.read && (
-					<ContextMenuItem onSelect={() => onOpen("environment")}>
-						<Variable className="text-muted-foreground" />
-						Variables
-					</ContextMenuItem>
-				)}
-				<ContextMenuItem onSelect={() => onOpen("general")}>
-					<Eye className="text-muted-foreground" />
-					Open expanded
-				</ContextMenuItem>
-				{canDeploy && (
-					<>
-						<ContextMenuSeparator />
-						<ContextMenuItem
-							variant="destructive"
-							onSelect={() => onAction("stop")}
-						>
-							<Ban />
-							Stop
-						</ContextMenuItem>
-					</>
-				)}
-			</ContextMenuContent>
-		</ContextMenu>
+		<span
+			aria-hidden
+			style={{
+				[side === "left" || side === "right" ? "top" : "left"]: Number(at),
+			}}
+			className={cn(
+				"pointer-events-none absolute size-2.5 rounded-full border-2 border-card bg-muted-foreground",
+				HANDLE_POSITION[side],
+			)}
+		/>
 	);
 };

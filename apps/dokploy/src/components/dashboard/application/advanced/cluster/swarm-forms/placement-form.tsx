@@ -211,7 +211,7 @@ export const PlacementForm = ({ id, type }: PlacementFormProps) => {
 						<Button
 							type="button"
 							variant="ghost"
-							size="xs"
+							size="sm"
 							className="text-muted-foreground"
 							onClick={addConstraint}
 						>
@@ -246,7 +246,7 @@ export const PlacementForm = ({ id, type }: PlacementFormProps) => {
 						<Button
 							type="button"
 							variant="ghost"
-							size="xs"
+							size="sm"
 							className="text-muted-foreground"
 							onClick={addPreference}
 						>
@@ -300,7 +300,7 @@ export const PlacementForm = ({ id, type }: PlacementFormProps) => {
 						<Button
 							type="button"
 							variant="ghost"
-							size="xs"
+							size="sm"
 							className="text-muted-foreground"
 							onClick={addPlatform}
 						>

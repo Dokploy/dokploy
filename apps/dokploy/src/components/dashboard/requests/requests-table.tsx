@@ -133,8 +133,8 @@ export const RequestsTable = ({ dateRange }: Props) => {
 			) : rows.length === 0 ? (
 				<EmptyState icon={Inbox} title="No requests in this range" />
 			) : (
-				<div className="overflow-x-auto rounded-lg border border-border">
-					<table className="w-full text-left text-[13px]">
+				<div className="overflow-x-auto app-sheet">
+					<table className="w-full text-left text-[14px]">
 						<thead>
 							<tr>
 								<th className={cn(LIST_TH, "w-16")}>Status</th>
@@ -226,7 +226,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 					</span>
 					<Button
 						variant="outline"
-						size="xs"
+						size="sm"
 						onClick={() => setPageIndex((p) => p - 1)}
 						disabled={pageIndex === 0}
 					>
@@ -235,7 +235,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 					</Button>
 					<Button
 						variant="outline"
-						size="xs"
+						size="sm"
 						onClick={() => setPageIndex((p) => p + 1)}
 						disabled={pageIndex >= lastPage}
 					>
@@ -249,7 +249,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 				onOpenChange={(open) => !open && setSelected(undefined)}
 			>
 				<SheetContent className="flex w-full flex-col gap-0 sm:max-w-[640px]!">
-					<SheetHeader className="gap-1 border-b border-border pr-12">
+					<SheetHeader className="gap-1 border-b border-border pr-16">
 						<SheetTitle className="flex min-w-0 items-baseline gap-2 text-base">
 							<span
 								className={cn(
