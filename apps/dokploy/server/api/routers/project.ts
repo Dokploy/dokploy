@@ -993,7 +993,8 @@ export const projectRouter = createTRPCRouter({
 
 								for (const domain of domains) {
 									if (!isDomainAllowed(restriction, domain)) continue;
-									const { domainId, ...rest } = domain;
+									// An enabled copy would take the original's traffic right away.
+									const { domainId, ...rest } = { ...domain, enabled: false };
 									await createDomain({
 										...rest,
 										applicationId: newApplication.applicationId,
@@ -1080,7 +1081,8 @@ export const projectRouter = createTRPCRouter({
 
 								for (const domain of domains) {
 									if (!isDomainAllowed(restriction, domain)) continue;
-									const { domainId, ...rest } = domain;
+									// An enabled copy would take the original's traffic right away.
+									const { domainId, ...rest } = { ...domain, enabled: false };
 									await createDomain({
 										...rest,
 										composeId: newCompose.composeId,
