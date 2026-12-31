@@ -6,6 +6,7 @@ import { resolveServiceNetworks } from "@dokploy/server/services/network";
 import { findRegistryByIdWithCredentials } from "@dokploy/server/services/registry";
 import { calculateServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import type { InferResultType } from "@dokploy/server/types/with";
+import type Dockerode from "dockerode";
 import type { CreateServiceOptions } from "dockerode";
 import { getRegistryTag, uploadImageRemoteCommand } from "../cluster/upload";
 import { buildDokployLabels } from "../docker/dokploy-labels";
@@ -158,9 +159,9 @@ export const mechanizeDockerContainer = async (
 		application.environment.env,
 	);
 
-	const image = await getImageName(application);
-	const authConfig = await getAuthConfig(application);
 	const docker = await getRemoteDocker(application.serverId);
+	const image = await getImageName(application, docker);
+	const authConfig = await getAuthConfig(application);
 
 	const settings: CreateServiceOptions = {
 		authconfig: authConfig,
@@ -324,7 +325,10 @@ export const mechanizeDockerContainer = async (
 	});
 };
 
-const getImageName = async (application: ApplicationNested) => {
+const getImageName = async (
+	application: ApplicationNested,
+	docker: Dockerode,
+) => {
 	const { appName, sourceType, dockerImage, registry, buildRegistry } =
 		application;
 	const imageName = `${appName}:latest`;
@@ -341,7 +345,11 @@ const getImageName = async (application: ApplicationNested) => {
 		return getRegistryTag(r, imageName);
 	}
 
-	return imageName;
+	// The next build moves :latest and a cleanup can remove tags, so a rollback or a restart needs the ID.
+	const { Id } = await docker.getImage(imageName).inspect();
+	// Docker's containerd store deletes an image as soon as its last tag moves.
+	await docker.getImage(Id).tag({ repo: appName, tag: Id.slice(7, 19) });
+	return Id;
 };
 
 export const getAuthConfig = async (application: ApplicationNested) => {
