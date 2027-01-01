@@ -8,6 +8,7 @@ import { api } from "~/utils/api";
 import {
 	type CanvasService,
 	getEnvironmentServices,
+	isInQueue,
 	isStillQueued,
 } from "./services";
 
@@ -21,6 +22,7 @@ const PENDING_STATUS: Record<string, string> = {
 };
 
 const QUEUED_ACTIONS = ["deploy", "redeploy"];
+const QUEUE_REFRESH_MS = 3000;
 const CANCEL_ACTIONS = ["cleanQueues", "cancelDeployment", "killBuild"];
 
 /** Works for every button in the app, as tRPC keys a mutation by its path: [["redis", "stop"]]. */
@@ -65,6 +67,14 @@ export const useLiveServices = (environmentId: string) => {
 					: 5000,
 		},
 	);
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: queue, dataUpdatedAt: queueUpdatedAt } =
+		api.deployment.queueList.useQuery(undefined, {
+			enabled:
+				!!permissions?.deployment.read &&
+				Object.values(held).some(({ queued }) => queued),
+			refetchInterval: QUEUE_REFRESH_MS,
+		});
 	const fetched = useMemo(
 		() => getEnvironmentServices(environment),
 		[environment],
@@ -110,17 +120,21 @@ export const useLiveServices = (environmentId: string) => {
 			const waiting = Object.entries(current).filter(
 				([id, { since, queued }]) => {
 					if (!queued) return dataUpdatedAt < since;
-					return isStillQueued(
+					const isWaiting = isStillQueued(
 						queued,
 						fetched.find((s) => s.id === id),
 					);
+					if (!queue || queueUpdatedAt < since + QUEUE_REFRESH_MS) {
+						return isWaiting;
+					}
+					return isWaiting && isInQueue(queue, id);
 				},
 			);
 			return waiting.length === Object.keys(current).length
 				? current
 				: Object.fromEntries(waiting);
 		});
-	}, [fetched, dataUpdatedAt]);
+	}, [fetched, dataUpdatedAt, queue, queueUpdatedAt]);
 
 	const services = useMemo(() => {
 		const statuses = new Map(

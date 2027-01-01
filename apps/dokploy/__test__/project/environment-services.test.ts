@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	describeResult,
 	getEnvironmentServices,
+	isInQueue,
 	isStillQueued,
 } from "@/components/dashboard/project/services";
 import { getHealth } from "@/components/dashboard/projects/project-services";
@@ -172,6 +173,21 @@ describe("isStillQueued", () => {
 
 	it("ends when the service is gone", () => {
 		expect(isStillQueued(before, undefined)).toBe(false);
+	});
+});
+
+describe("isInQueue", () => {
+	const jobs = [
+		{ data: { applicationId: "app" } },
+		{ data: { composeId: "stack" } },
+	] as unknown as Parameters<typeof isInQueue>[0];
+
+	it.each(["app", "stack"])("finds the waiting job of %s", (id) => {
+		expect(isInQueue(jobs, id)).toBe(true);
+	});
+
+	it("misses a service whose job was cancelled", () => {
+		expect(isInQueue(jobs, "cancelled")).toBe(false);
 	});
 });
 

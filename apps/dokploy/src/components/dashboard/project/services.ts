@@ -48,6 +48,15 @@ export const isStillQueued = (
 	now?.status === atClick.status &&
 	now?.latestDeploymentAt === atClick.latestDeploymentAt;
 
+export const isInQueue = (
+	jobs: RouterOutputs["deployment"]["queueList"],
+	serviceId: string,
+) =>
+	jobs.some(
+		({ data }) =>
+			data?.applicationId === serviceId || data?.composeId === serviceId,
+	);
+
 interface Mount {
 	type: ServiceVolume["type"];
 	volumeName: string | null;
