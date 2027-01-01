@@ -209,6 +209,31 @@ export async function deleteDigitalOceanVpc(id: string): Promise<void> {
 	});
 }
 
+// A VPC created seconds ago has no usable subnet yet: DO rejects droplets in it until it does.
+const VPC_READY_ATTEMPTS = 8;
+
+const isVpcNotReady = (err: unknown) => {
+	const response = (
+		err as { response?: { status?: number; data?: { message?: string } } }
+	)?.response;
+	return (
+		response?.status === 404 &&
+		/subnet status is not available/i.test(response.data?.message ?? "")
+	);
+};
+
+async function retryWhileVpcNotReady<T>(request: () => Promise<{ data?: T }>) {
+	for (let attempt = 1; ; attempt++) {
+		try {
+			const { data } = await request();
+			return data;
+		} catch (err) {
+			if (!isVpcNotReady(err) || attempt >= VPC_READY_ATTEMPTS) throw err;
+			await new Promise((r) => setTimeout(r, attempt * 2000));
+		}
+	}
+}
+
 export async function createDigitalOceanDroplet(params: {
 	name: string;
 	size: string;
@@ -218,22 +243,24 @@ export async function createDigitalOceanDroplet(params: {
 	organizationId: string;
 	cloudServerId: string;
 }): Promise<DigitalOceanDroplet> {
-	const { data } = await digitalOcean.POST("/v2/droplets", {
-		body: {
-			name: params.name,
-			region: params.region,
-			size: params.size,
-			image: DROPLET_IMAGE,
-			vpc_uuid: params.vpcId,
-			ssh_keys: [params.sshKeyId],
-			monitoring: true,
-			tags: [
-				"dokploy-managed",
-				`org:${params.organizationId}`,
-				getCloudServerTag(params.cloudServerId),
-			],
-		},
-	});
+	const data = await retryWhileVpcNotReady(() =>
+		digitalOcean.POST("/v2/droplets", {
+			body: {
+				name: params.name,
+				region: params.region,
+				size: params.size,
+				image: DROPLET_IMAGE,
+				vpc_uuid: params.vpcId,
+				ssh_keys: [params.sshKeyId],
+				monitoring: true,
+				tags: [
+					"dokploy-managed",
+					`org:${params.organizationId}`,
+					getCloudServerTag(params.cloudServerId),
+				],
+			},
+		}),
+	);
 	const { droplet } = data as { droplet: DigitalOceanDroplet };
 	await assignDropletToProject(droplet.id);
 	return droplet;
