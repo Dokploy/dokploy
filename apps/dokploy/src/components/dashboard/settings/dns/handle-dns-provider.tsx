@@ -44,6 +44,7 @@ const providerLabels = {
 	porkbun: "Porkbun",
 	infomaniak: "Infomaniak",
 	ovh: "OVHcloud",
+	parspack: "Parspack",
 } as const;
 
 const ovhEndpointLabels = {
@@ -76,6 +77,8 @@ const providerHints: Record<ProviderType, ReactNode> = {
 			<code>dns:read</code> and <code>dns:write</code>.
 		</>
 	),
+	parspack:
+		"Use a Parspack API token with access to CDN zones and DNS records.",
 	ovh: (
 		<>
 			Create all three keys on api.ovh.com/createToken with{" "}
@@ -98,6 +101,7 @@ const DnsProviderSchema = z.object({
 		"porkbun",
 		"infomaniak",
 		"ovh",
+		"parspack",
 	]),
 	apiToken: z.string(),
 	accessKeyId: z.string(),
@@ -152,9 +156,10 @@ const buildConfig = (data: DnsProviderForm) => {
 				apiKey: data.apiKey,
 				secretApiKey: data.secretApiKey,
 			};
+		case "parspack":
 		case "infomaniak":
 			return {
-				providerType: "infomaniak" as const,
+				providerType: data.providerType,
 				apiToken: data.apiToken,
 			};
 		case "ovh":
@@ -209,6 +214,10 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 	});
 
 	const providerType = form.watch("providerType");
+	const usesApiToken =
+		providerType === "cloudflare" ||
+		providerType === "infomaniak" ||
+		providerType === "parspack";
 
 	useEffect(() => {
 		if (provider) {
@@ -227,7 +236,8 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					apiKey: provider.config.apiKey,
 					secretApiKey: provider.config.secretApiKey,
 				}),
-				...(provider.config.providerType === "infomaniak" && {
+				...((provider.config.providerType === "infomaniak" ||
+					provider.config.providerType === "parspack") && {
 					apiToken: provider.config.apiToken,
 				}),
 				...(provider.config.providerType === "ovh" && {
@@ -380,13 +390,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 								control={form.control}
 								name="name"
 								render={({ field }) => (
-									<FormItem
-										className={cn(
-											providerType !== "cloudflare" &&
-												providerType !== "infomaniak" &&
-												"sm:col-span-2",
-										)}
-									>
+									<FormItem className={cn(!usesApiToken && "sm:col-span-2")}>
 										<FormLabel>Name</FormLabel>
 										<FormControl>
 											<Input placeholder={`prod-${providerType}`} {...field} />
@@ -395,9 +399,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 									</FormItem>
 								)}
 							/>
-							{(providerType === "cloudflare" ||
-								providerType === "infomaniak") &&
-								textField("apiToken", "API token", true)}
+							{usesApiToken && textField("apiToken", "API token", true)}
 							{providerType === "route53" && (
 								<>
 									{textField("accessKeyId", "Access key ID")}

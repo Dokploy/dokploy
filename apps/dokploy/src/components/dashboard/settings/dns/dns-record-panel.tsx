@@ -1,3 +1,7 @@
+import {
+	parspackRecordTypes,
+	parspackTtls,
+} from "@dokploy/server/utils/dns/parspack-options";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Cloud, CloudOff, Plus, XIcon } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -143,6 +147,8 @@ export const DnsRecordPanel = ({
 	const { data: panelPublicIp } = api.server.publicIp.useQuery();
 	const { data: panelStoredIp } = api.settings.getIp.useQuery();
 
+	const isParspack = provider?.providerType === "parspack";
+	const fixedHostAndType = isParspack && !!record;
 	const panelIp = panelPublicIp || panelStoredIp;
 	const ipSuggestions = [
 		...(panelIp ? [{ ip: panelIp, label: "This Dokploy server" }] : []),
@@ -163,7 +169,10 @@ export const DnsRecordPanel = ({
 						: "A") as RecordType,
 					name: record.name,
 					content: record.content,
-					ttl: record.ttl && record.ttl !== 1 ? String(record.ttl) : "",
+					ttl:
+						record.ttl && (isParspack || record.ttl !== 1)
+							? String(record.ttl)
+							: "",
 					proxied: record.proxied ?? false,
 				}
 			: { type: "A", name: "", content: "", ttl: "", proxied: false },
@@ -231,18 +240,24 @@ export const DnsRecordPanel = ({
 						render={({ field }) => (
 							<FormItem>
 								<FormLabel>Type</FormLabel>
-								<Select onValueChange={field.onChange} value={field.value}>
+								<Select
+									onValueChange={field.onChange}
+									value={field.value}
+									disabled={fixedHostAndType}
+								>
 									<FormControl>
 										<SelectTrigger>
 											<SelectValue />
 										</SelectTrigger>
 									</FormControl>
 									<SelectContent>
-										{DNS_RECORD_TYPES.map((recordType) => (
-											<SelectItem key={recordType} value={recordType}>
-												{recordType}
-											</SelectItem>
-										))}
+										{(isParspack ? parspackRecordTypes : DNS_RECORD_TYPES).map(
+											(recordType) => (
+												<SelectItem key={recordType} value={recordType}>
+													{recordType}
+												</SelectItem>
+											),
+										)}
 									</SelectContent>
 								</Select>
 								<FormMessage />
@@ -256,7 +271,11 @@ export const DnsRecordPanel = ({
 							<FormItem>
 								<FormLabel>Name</FormLabel>
 								<FormControl>
-									<Input placeholder="app.example.com" {...field} />
+									<Input
+										disabled={fixedHostAndType}
+										placeholder="app.example.com"
+										{...field}
+									/>
 								</FormControl>
 								<FormDescription>
 									Use <code>@</code> for the root domain.
@@ -388,15 +407,45 @@ export const DnsRecordPanel = ({
 						render={({ field }) => (
 							<FormItem>
 								<FormLabel>TTL (optional)</FormLabel>
-								<FormControl>
-									<Input
-										type="number"
-										placeholder="Auto"
-										className="tabular-nums"
-										disabled={usesAutomaticTtl}
-										{...field}
-									/>
-								</FormControl>
+								{isParspack ? (
+									<Select
+										value={field.value || "default"}
+										onValueChange={(value) =>
+											field.onChange(value === "default" ? "" : value)
+										}
+									>
+										<FormControl>
+											<SelectTrigger>
+												<SelectValue />
+											</SelectTrigger>
+										</FormControl>
+										<SelectContent>
+											<SelectItem value="default">
+												Use record set TTL (3600 for new sets)
+											</SelectItem>
+											{parspackTtls.map((seconds) => (
+												<SelectItem key={seconds} value={String(seconds)}>
+													{seconds} seconds
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								) : (
+									<FormControl>
+										<Input
+											type="number"
+											placeholder="Auto"
+											className="tabular-nums"
+											disabled={usesAutomaticTtl}
+											{...field}
+										/>
+									</FormControl>
+								)}
+								{isParspack && (
+									<FormDescription>
+										TTL applies to all values with this name and type.
+									</FormDescription>
+								)}
 								{usesAutomaticTtl && (
 									<FormDescription>
 										Proxied records always use automatic TTL.
