@@ -71,13 +71,6 @@ export const ServicesGrid = ({
 	);
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const [sortField, sortDirection] = sort.split("-");
-	const { data: lastDeployments } = api.deployment.lastByEnvironment.useQuery(
-		{ environmentId },
-		{
-			enabled: sortField === "lastDeploy" && !!permissions?.deployment.read,
-			refetchInterval: 5000,
-		},
-	);
 
 	if (loading) return <ServicesGridSkeleton />;
 
@@ -99,14 +92,11 @@ export const ServicesGrid = ({
 				s.domain?.toLowerCase().includes(q)),
 	);
 
-	const lastDeployedAt = new Map(
-		lastDeployments?.map((d) => [d.serviceId, d.createdAt ?? ""]),
-	);
 	visible.sort((a, b) => {
 		if (sortField === "lastDeploy") {
 			return (
-				(lastDeployedAt.get(b.id) ?? "").localeCompare(
-					lastDeployedAt.get(a.id) ?? "",
+				(b.latestDeploymentAt ?? "").localeCompare(
+					a.latestDeploymentAt ?? "",
 				) || compareServices(b, a)
 			);
 		}

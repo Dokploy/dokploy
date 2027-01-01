@@ -921,7 +921,6 @@ export const projectRouter = createTRPCRouter({
 									ports,
 									registry,
 									redirects,
-									previewDeployments,
 									mounts,
 									appName,
 									refreshToken,

@@ -1,9 +1,18 @@
-import { Ban, Eye, Play, Rocket, Trash2, Variable } from "lucide-react";
+import {
+	Ban,
+	Eye,
+	Play,
+	Rocket,
+	SquareCheck,
+	Trash2,
+	Variable,
+} from "lucide-react";
 import {
 	ContextMenuContent,
 	ContextMenuItem,
 	ContextMenuLabel,
 	ContextMenuSeparator,
+	ContextMenuShortcut,
 } from "~/components/ui/context-menu";
 import { api } from "~/utils/api";
 import type { NodeAction } from "./use-node-actions";
@@ -11,6 +20,9 @@ import type { NodeAction } from "./use-node-actions";
 interface Props {
 	name: string;
 	canDeploy: boolean;
+	checked?: boolean;
+	/** Leaves out the select item when missing. */
+	onToggleChecked?: () => void;
 	onOpen: (tab?: string) => void;
 	onAction: (action: NodeAction) => void;
 }
@@ -18,6 +30,8 @@ interface Props {
 export const ServiceContextMenu = ({
 	name,
 	canDeploy,
+	checked,
+	onToggleChecked,
 	onOpen,
 	onAction,
 }: Props) => {
@@ -55,6 +69,15 @@ export const ServiceContextMenu = ({
 				<Eye className="text-muted-foreground" />
 				Open
 			</ContextMenuItem>
+			{onToggleChecked && (
+				<ContextMenuItem onSelect={onToggleChecked}>
+					<SquareCheck className="text-muted-foreground" />
+					{checked ? "Deselect" : "Select"}
+					<ContextMenuShortcut className="tracking-normal">
+						⇧ Click
+					</ContextMenuShortcut>
+				</ContextMenuItem>
+			)}
 			{(canDeploy || permissions?.service.delete) && <ContextMenuSeparator />}
 			{canDeploy && (
 				<ContextMenuItem

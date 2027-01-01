@@ -953,7 +953,7 @@ export const getServiceContainer = async (
 };
 
 export const getComposeContainer = async (
-	compose: Compose,
+	compose: Pick<Compose, "appName" | "composeType" | "serverId">,
 	serviceName: string,
 ) => {
 	try {

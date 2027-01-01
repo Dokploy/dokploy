@@ -33,7 +33,6 @@ export const ServiceTypesCard = ({ projects }: ServiceTypesProps) => {
 			value: count("postgres", "mysql", "mariadb", "mongo", "redis", "libsql"),
 		},
 	];
-	const total = types.reduce((sum, type) => sum + type.value, 0);
 
 	return (
 		<StackedCard title="Services by type" icon={Layers}>
@@ -46,15 +45,6 @@ export const ServiceTypesCard = ({ projects }: ServiceTypesProps) => {
 						<span className="text-xl leading-7 font-semibold tracking-wide tabular-nums">
 							{type.value}
 						</span>
-						<div
-							aria-hidden
-							className="h-1.5 overflow-hidden rounded-full bg-border"
-						>
-							<div
-								className="h-full rounded-full bg-foreground"
-								style={{ width: `${total ? (type.value / total) * 100 : 0}%` }}
-							/>
-						</div>
 					</div>
 				))}
 			</div>

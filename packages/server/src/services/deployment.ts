@@ -658,27 +658,6 @@ export const removeDeploymentsByApplicationId = async (
 		.returning();
 };
 
-const getDeploymentsByType = async (
-	id: string,
-	type:
-		| "application"
-		| "compose"
-		| "server"
-		| "schedule"
-		| "previewDeployment"
-		| "backup"
-		| "volumeBackup",
-) => {
-	const deploymentList = await db.query.deployments.findMany({
-		where: eq(deployments[`${type}Id`], id),
-		orderBy: desc(deployments.createdAt),
-		with: {
-			rollback: { columns: { fullContext: false } },
-		},
-	});
-	return deploymentList;
-};
-
 export const removeDeployments = async (application: Application) => {
 	const { appName, applicationId } = application;
 	const { LOGS_PATH } = paths(!!application.serverId);
@@ -703,9 +682,18 @@ const removeLastTenDeployments = async (
 		| "volumeBackup",
 	serverId?: string | null,
 ) => {
-	const deploymentList = await getDeploymentsByType(id, type);
-	if (deploymentList.length > 10) {
-		const deploymentsToDelete = deploymentList.slice(10);
+	const deploymentsToDelete = await db.query.deployments.findMany({
+		columns: {
+			deploymentId: true,
+			logPath: true,
+			rollbackId: true,
+			errorMessage: true,
+		},
+		where: eq(deployments[`${type}Id`], id),
+		orderBy: desc(deployments.createdAt),
+		offset: 10,
+	});
+	if (deploymentsToDelete.length > 0) {
 		if (serverId) {
 			let command = "";
 			for (const oldDeployment of deploymentsToDelete) {
@@ -996,6 +984,23 @@ export const updateDeployment = async (
 		.returning();
 
 	return application;
+};
+
+export const finishRunningDeployment = async (
+	id: string,
+	type: "application" | "compose",
+) => {
+	const running = await db.query.deployments.findFirst({
+		columns: { deploymentId: true },
+		where: and(
+			eq(deployments[`${type}Id`], id),
+			eq(deployments.status, "running"),
+		),
+		orderBy: desc(deployments.createdAt),
+	});
+	if (running) {
+		await updateDeploymentStatus(running.deploymentId, "done");
+	}
 };
 
 export const updateDeploymentStatus = async (

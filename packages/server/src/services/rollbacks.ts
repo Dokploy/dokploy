@@ -53,15 +53,8 @@ export const createRollback = async (
 			throw new Error("Deployment not found");
 		}
 
-		const {
-			deployments: _,
-			bitbucket,
-			github,
-			gitlab,
-			gitea,
-			azureDevops,
-			...rest
-		} = await findApplicationById(deployment.applicationId);
+		const { bitbucket, github, gitlab, gitea, azureDevops, ...rest } =
+			await findApplicationById(deployment.applicationId);
 
 		const registry = rest.registryId
 			? await findRegistryByIdWithCredentials(rest.registryId)

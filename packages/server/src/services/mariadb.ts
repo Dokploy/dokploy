@@ -81,7 +81,6 @@ export const findMariadbById = async (mariadbId: string) => {
 							encryptionKey: false,
 						},
 					},
-					deployments: true,
 				},
 			},
 		},

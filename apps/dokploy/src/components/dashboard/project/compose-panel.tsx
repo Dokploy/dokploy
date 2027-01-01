@@ -68,6 +68,7 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 							refreshToken={data?.refreshToken || ""}
 							openId={deployment}
 							onOpenIdChange={setDeployment}
+							isDeploying={service.status === "running"}
 						/>
 					),
 				},

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { SaveAzureDevopsProvider } from "~/components/dashboard/application/general/generic/save-azure-devops-provider";
 import { UnauthorizedGitProvider } from "~/components/dashboard/application/general/generic/unauthorized-git-provider";
 import { GitIcon } from "~/components/icons/data-tools-icons";
+import { getRepositoryUrl } from "~/components/shared/repository-url";
 import {
 	CancelSourceContext,
 	isRepoProvider,
@@ -96,6 +97,7 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 				icon={REPO_PROVIDERS[sourceType].icon}
 				label={REPO_PROVIDERS[sourceType].label}
 				detail={summary}
+				repositoryUrl={getRepositoryUrl(compose)}
 				onChange={canEdit ? () => setEditing(true) : undefined}
 			>
 				{canEdit && <ShowConvertedCompose composeId={composeId} />}

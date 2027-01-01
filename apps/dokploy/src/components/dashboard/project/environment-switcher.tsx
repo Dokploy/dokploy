@@ -67,9 +67,7 @@ export const EnvironmentSwitcher = ({
 										value={`${environment.name} ${environment.environmentId}`}
 										onSelect={() => {
 											setOpen(false);
-											if (environment.environmentId !== currentId) {
-												onSelect(environment.environmentId);
-											}
+											onSelect(environment.environmentId);
 										}}
 										className="h-9 gap-2.5"
 									>
