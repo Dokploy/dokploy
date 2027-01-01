@@ -38,6 +38,22 @@ export type ValidationState = {
 
 export type ValidationStates = Record<string, ValidationState>;
 
+export const toValidationState = (result: {
+	isValid: boolean;
+	error?: string;
+	resolvedIp?: string;
+	cdnProvider?: string;
+	ipMismatch?: boolean;
+}): ValidationState => ({
+	isLoading: false,
+	isValid: result.isValid,
+	error: result.error,
+	resolvedIp: result.resolvedIp,
+	cdnProvider: result.cdnProvider,
+	ipMismatch: result.ipMismatch,
+	message: result.error && result.isValid ? result.error : undefined,
+});
+
 interface Props {
 	id: string;
 	type: "application" | "compose";
@@ -145,15 +161,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 
 			setValidationStates((prev) => ({
 				...prev,
-				[host]: {
-					isLoading: false,
-					isValid: result.isValid,
-					error: result.error,
-					resolvedIp: result.resolvedIp,
-					cdnProvider: result.cdnProvider,
-					ipMismatch: result.ipMismatch,
-					message: result.error && result.isValid ? result.error : undefined,
-				},
+				[host]: toValidationState(result),
 			}));
 		} catch (err) {
 			const error = err as Error;
@@ -330,7 +338,7 @@ const DomainRow = ({
 	);
 };
 
-const DnsStatus = ({
+export const DnsStatus = ({
 	validation,
 	onValidate,
 }: {
