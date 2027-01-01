@@ -118,8 +118,9 @@ describe("web-server restore validates before it wipes", () => {
 			if (command.startsWith("docker ps")) return "abc123\n";
 			if (command.startsWith("ls ") && command.includes("database.sql"))
 				return "/tmp/x/database.sql\n";
-			if (command.includes("filesystem"))
-				return "-rw-r--r-- 1 root root 123 Jan 1 00:00 /tmp/x/filesystem\n";
+			// A regular file has no entries, so the guard prints nothing.
+			if (command.startsWith("find ") && command.includes("/filesystem"))
+				return "";
 			return "";
 		});
 

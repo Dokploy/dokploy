@@ -77,11 +77,15 @@ export const restoreWebServerBackup = async (
 				throw new Error("Database file not found after extraction");
 			}
 
-			const { stdout: hasFilesystem } = await execAsync(
-				`ls -ld ${tempDir}/filesystem || true`,
+			// The install directory is wiped below, so make sure the archive really
+			// has something to copy back. `ls -ld` would accept a regular file called
+			// filesystem, and an empty directory would wipe the install directory and
+			// copy nothing over it.
+			const { stdout: filesystemEntry } = await execAsync(
+				`find ${quote([`${tempDir}/filesystem`])} -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null || true`,
 			);
-			if (!hasFilesystem.startsWith("d")) {
-				throw new Error("Filesystem backup not found after extraction");
+			if (!filesystemEntry.trim()) {
+				throw new Error("Backup does not contain a filesystem directory");
 			}
 
 			const { stdout: postgresContainer } = await execAsync(
