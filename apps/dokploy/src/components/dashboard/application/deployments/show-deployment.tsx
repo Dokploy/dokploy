@@ -159,16 +159,19 @@ export const DeploymentDrawer = ({
 	deployment,
 	serverId,
 	duration,
+	open,
 	onClose,
 }: {
 	deployment: RouterOutputs["deployment"]["all"][number];
 	serverId?: string;
 	duration: string | null;
+	open?: boolean;
 	onClose: () => void;
 }) => {
 	const state = useDeploymentLogs(deployment.logPath, serverId, true);
 	return (
 		<StackedLogsPanel
+			open={open}
 			title={deployment.title?.trim() || "Deployment"}
 			subtitle={
 				/^[0-9a-f]{7,40}$/i.test(deployment.description?.trim() ?? "")
@@ -236,6 +239,7 @@ export const StackedLogsPanel = ({
 };
 
 type StackedPanelProps = {
+	open?: boolean;
 	title: string;
 	subtitle?: string;
 	status?: ReactNode;
@@ -245,6 +249,7 @@ type StackedPanelProps = {
 };
 
 let openStackedPanels = 0;
+export const STACKED_PANEL_CLOSE_MS = 250;
 
 /** A dialog that shows stacked panels has to hold them itself: outside of it they sit behind it and can't get focus. */
 export const StackedPanelHost = createContext<HTMLElement | null>(null);
@@ -282,15 +287,18 @@ export const StackedPanel = ({
 	subtitle,
 	status,
 	meta,
+	open,
 	onClose,
 	children,
 }: StackedPanelProps) => {
-	const [closing, setClosing] = useState(false);
+	const [localClosing, setClosing] = useState(false);
+	const closing = open === undefined ? localClosing : !open;
 	const close = () => {
 		if (closing) return;
+		if (open) return onClose();
 		setClosing(true);
 		if (openStackedPanels === 1) delete document.body.dataset.drawerStacked;
-		setTimeout(onClose, 250);
+		setTimeout(onClose, STACKED_PANEL_CLOSE_MS);
 	};
 	const host = useContext(StackedPanelHost);
 	const [frame, setFrame] = useState(measureFrame);

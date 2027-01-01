@@ -33,7 +33,11 @@ import { CancelQueues } from "./cancel-queues";
 import { ClearDeployments } from "./clear-deployments";
 import { KillBuild } from "./kill-build";
 import { RefreshToken } from "./refresh-token";
-import { DeploymentDrawer, DeploymentStatusPill } from "./show-deployment";
+import {
+	DeploymentDrawer,
+	DeploymentStatusPill,
+	STACKED_PANEL_CLOSE_MS,
+} from "./show-deployment";
 
 interface Props {
 	id: string;
@@ -47,7 +51,8 @@ interface Props {
 		| "volumeBackup";
 	refreshToken?: string;
 	serverId?: string;
-	initialOpenId?: string;
+	openId?: string;
+	onOpenIdChange?: (id?: string) => void;
 }
 
 type Deployment = RouterOutputs["deployment"]["allByType"][number];
@@ -64,9 +69,23 @@ export const ShowDeployments = ({
 	type,
 	refreshToken,
 	serverId,
-	initialOpenId,
+	openId,
+	onOpenIdChange,
 }: Props) => {
-	const [activeLogId, setActiveLogId] = useState(initialOpenId);
+	const [activeLogId, setShownId] = useState(openId);
+	const setActiveLogId = onOpenIdChange ?? setShownId;
+	if (openId && openId !== activeLogId) setShownId(openId);
+
+	const closing = !!onOpenIdChange && !openId && !!activeLogId;
+	useEffect(() => {
+		if (!closing) return;
+		const timer = setTimeout(
+			() => setShownId(undefined),
+			STACKED_PANEL_CLOSE_MS,
+		);
+		return () => clearTimeout(timer);
+	}, [closing]);
+
 	const [historyOpen, setHistoryOpen] = useState(true);
 	const [removingDeploymentIds, setRemovingDeploymentIds] = useState<
 		Set<string>
@@ -459,6 +478,7 @@ export const ShowDeployments = ({
 					deployment={activeLog}
 					serverId={activeLog.buildServerId || serverId}
 					duration={durationOf(activeLog)}
+					open={onOpenIdChange ? !!openId : undefined}
 					onClose={() => setActiveLogId(undefined)}
 				/>
 			)}
