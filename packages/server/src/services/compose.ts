@@ -133,7 +133,6 @@ export const findComposeById = async (composeId: string) => {
 					project: true,
 				},
 			},
-			deployments: true,
 			mounts: true,
 			domains: true,
 			github: {
@@ -165,7 +164,6 @@ export const findComposeById = async (composeId: string) => {
 							encryptionKey: false,
 						},
 					},
-					deployments: true,
 				},
 			},
 		},
