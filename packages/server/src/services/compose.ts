@@ -252,6 +252,26 @@ const runWithComposeLimits = async (
 	return enforceComposeResourceLimits(compose);
 };
 
+const saveCommitInfo = async (
+	compose: Compose,
+	deploymentId: string,
+	descriptionLog: string,
+) => {
+	if (compose.sourceType === "raw") return;
+	const commitInfo = await getGitCommitInfo({
+		...compose,
+		type: "compose",
+	});
+	if (commitInfo) {
+		await updateDeployment(deploymentId, {
+			title: commitInfo.message,
+			description: descriptionLog.startsWith("Tag: ")
+				? `${descriptionLog}\nCommit: ${commitInfo.hash}`
+				: `Commit: ${commitInfo.hash}`,
+		});
+	}
+};
+
 export const deployCompose = async ({
 	composeId,
 	titleLog = "Manual deployment",
@@ -341,6 +361,8 @@ export const deployCompose = async ({
 		);
 		await appendDeploymentLog(deployment, compose.serverId, applied);
 
+		// API clients stop reading the deployment once it has a final status.
+		await saveCommitInfo(compose, deployment.deploymentId, descriptionLog);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateCompose(composeId, {
 			composeStatus: "done",
@@ -363,6 +385,7 @@ export const deployCompose = async ({
 			compose.serverId,
 		);
 		await writeDeploymentErrorLog(deployment, compose.serverId, error);
+		await saveCommitInfo(compose, deployment.deploymentId, descriptionLog);
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updateCompose(composeId, {
 			composeStatus: "error",
@@ -377,21 +400,6 @@ export const deployCompose = async ({
 			projectId: compose.environment.project.projectId,
 		});
 		throw error;
-	} finally {
-		if (compose.sourceType !== "raw") {
-			const commitInfo = await getGitCommitInfo({
-				...compose,
-				type: "compose",
-			});
-			if (commitInfo) {
-				await updateDeployment(deployment.deploymentId, {
-					title: commitInfo.message,
-					description: descriptionLog.startsWith("Tag: ")
-						? `${descriptionLog}\nCommit: ${commitInfo.hash}`
-						: `Commit: ${commitInfo.hash}`,
-				});
-			}
-		}
 	}
 };
 

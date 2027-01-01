@@ -200,6 +200,32 @@ const getCloneCommand = async (
 	}
 };
 
+const saveCommitInfo = async (
+	application: Application,
+	deploymentId: string,
+	descriptionLog: string,
+) => {
+	if (
+		application.sourceType === "docker" ||
+		application.sourceType === "drop"
+	) {
+		return;
+	}
+	const commitInfo = await getGitCommitInfo({
+		appName: application.appName,
+		type: "application",
+		serverId: application.serverId,
+	});
+	if (commitInfo) {
+		await updateDeployment(deploymentId, {
+			title: commitInfo.message,
+			description: descriptionLog.startsWith("Tag: ")
+				? `${descriptionLog}\nCommit: ${commitInfo.hash}`
+				: `Commit: ${commitInfo.hash}`,
+		});
+	}
+};
+
 export const deployApplication = async ({
 	applicationId,
 	titleLog = "Manual deployment",
@@ -260,6 +286,12 @@ export const deployApplication = async ({
 			serverId,
 			(await resolveServiceResources(application, "application")).adjustments,
 		);
+		// API clients stop reading the deployment once it has a final status.
+		await saveCommitInfo(
+			applicationEntity,
+			deployment.deploymentId,
+			descriptionLog,
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");
 
@@ -280,6 +312,11 @@ export const deployApplication = async ({
 			serverId,
 		);
 		await writeDeploymentErrorLog(deployment, serverId, error);
+		await saveCommitInfo(
+			applicationEntity,
+			deployment.deploymentId,
+			descriptionLog,
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updateApplicationStatus(applicationId, "error");
 
@@ -294,25 +331,6 @@ export const deployApplication = async ({
 		});
 
 		throw error;
-	} finally {
-		if (
-			application.sourceType !== "docker" &&
-			application.sourceType !== "drop"
-		) {
-			const commitInfo = await getGitCommitInfo({
-				appName: application.appName,
-				type: "application",
-				serverId: serverId,
-			});
-			if (commitInfo) {
-				await updateDeployment(deployment.deploymentId, {
-					title: commitInfo.message,
-					description: descriptionLog.startsWith("Tag: ")
-						? `${descriptionLog}\nCommit: ${commitInfo.hash}`
-						: `Commit: ${commitInfo.hash}`,
-				});
-			}
-		}
 	}
 	return true;
 };
