@@ -30,12 +30,18 @@ export const portsRelations = relations(ports, ({ one }) => ({
 	}),
 }));
 
+const portNumber = z
+	.number()
+	.int({ message: "Port must be an integer" })
+	.min(1, { message: "Port must be at least 1" })
+	.max(65535, { message: "Port must be 65535 or below" });
+
 const createSchema = createInsertSchema(ports, {
 	portId: z.string().min(1),
 	applicationId: z.string().min(1),
-	publishedPort: z.number(),
+	publishedPort: portNumber,
 	publishMode: z.enum(["ingress", "host"]).default("ingress"),
-	targetPort: z.number(),
+	targetPort: portNumber,
 	protocol: z.enum(["tcp", "udp"]).default("tcp"),
 });
 
