@@ -1,3 +1,4 @@
+import { DATABASE_PASSWORD_REGEX } from "@dokploy/server/db/schema/utils";
 import { parse } from "dotenv";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appRouter } from "@/server/api/root";
@@ -27,6 +28,19 @@ describe("tool list", () => {
 			for (const field of inputSchema.required ?? []) {
 				expect(fields).toContain(field);
 			}
+		}
+	});
+
+	it("escapes [ inside character classes", () => {
+		const patterns: string[] = [];
+		JSON.stringify(toolDefinitions, (key, value) => {
+			if (key === "pattern") patterns.push(value);
+			return value;
+		});
+		expect(patterns).toContain(DATABASE_PASSWORD_REGEX.source);
+		for (const pattern of patterns) {
+			const unescaped = pattern.replace(/\\./g, "");
+			expect(unescaped, pattern).not.toMatch(/\[[^\]]*\[/);
 		}
 	});
 });
