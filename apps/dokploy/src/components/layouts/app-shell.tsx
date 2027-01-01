@@ -3,6 +3,7 @@ import { Header } from "~/components/layouts/header";
 import { SidebarContent } from "~/components/layouts/sidebar";
 import { Sheet, SheetContent, SheetTitle } from "~/components/ui/sheet";
 import { SIDEBAR_STORAGE_KEY } from "~/lib/sidebar";
+import { cn } from "~/lib/utils";
 
 interface Props {
 	banner?: ReactNode;
@@ -55,6 +56,18 @@ export const AppShell = ({ banner, children }: Props) => {
 					<SidebarContent collapsed={collapsed} onToggle={toggle} />
 				</aside>
 				<div className="relative flex min-w-0 flex-1 flex-col border-t border-border bg-background md:rounded-tl-xl md:border-l">
+					{/* Mostly over the sidebar's empty margin, so it doesn't cover the page. Skipped by Tab, as the sidebar has its own button. */}
+					<button
+						type="button"
+						tabIndex={-1}
+						aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+						title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+						onClick={toggle}
+						className={cn(
+							"absolute inset-y-0 -left-3 z-10 w-4 after:absolute after:inset-y-3 after:right-[3px] after:w-0.5 after:rounded-full after:transition-colors hover:after:bg-muted-foreground/50 max-md:hidden",
+							collapsed ? "cursor-e-resize" : "cursor-w-resize",
+						)}
+					/>
 					<div className="pointer-events-none absolute inset-x-0 top-0 z-20">
 						{banner}
 					</div>
