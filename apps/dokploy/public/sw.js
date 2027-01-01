@@ -42,6 +42,10 @@ function isImmutablePublicResponse(response, request) {
 			(contentType.startsWith("font/") ||
 				["application/font-woff", "application/font-woff2"].includes(contentType)));
 
+	const maxAges = directives.filter((directive) =>
+		directive.startsWith("max-age="),
+	);
+
 	return (
 		response.status === 200 &&
 		response.type === "basic" &&
@@ -50,9 +54,11 @@ function isImmutablePublicResponse(response, request) {
 		correctType &&
 		directives.includes("public") &&
 		directives.includes("immutable") &&
-		directives.some((directive) => /^max-age=[1-9]\d*$/.test(directive)) &&
+		maxAges.length > 0 &&
+		maxAges.every((directive) => /^max-age=[1-9]\d*$/.test(directive)) &&
 		!directives.some((directive) => /^(?:private|no-store|no-cache)(?:=|$)/.test(directive)) &&
-		!response.headers.has("vary")
+		!response.headers.has("vary") &&
+		!response.headers.has("set-cookie")
 	);
 }
 
@@ -64,7 +70,16 @@ async function assetFirst(request) {
 	try {
 		cache = await caches.open(CACHE_NAME);
 		const cached = await cache.match(publicRequest);
-		if (cached && isImmutablePublicResponse(cached, request)) return cached;
+		if (cached) {
+			if (isImmutablePublicResponse(cached, request)) return cached;
+			// Drop entries that no longer satisfy the policy so they cannot
+			// linger or be served after a later validation change.
+			try {
+				await cache.delete(publicRequest);
+			} catch {
+				// Eviction failures are non-blocking.
+			}
+		}
 	} catch {
 		// Browser storage is optional; the dashboard must still work online.
 	}

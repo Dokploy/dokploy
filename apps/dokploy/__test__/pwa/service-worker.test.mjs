@@ -31,7 +31,7 @@ function response(url = asset, { body = "const fixture = true;", status = 200, r
 	return res;
 }
 
-function harness({ network = (req) => response(req.url), failOpen = false, failRead = false, failWrite = false, failKeys = false, keys = [cacheName, "dokploy-shell-v1", "other-app-cache"] } = {}) {
+function harness({ network = (req) => response(req.url), failOpen = false, failRead = false, failWrite = false, failDelete = false, failKeys = false, failKeyDelete = false, keys = [cacheName, "dokploy-shell-v1", "other-app-cache"] } = {}) {
 	const listeners = new Map();
 	const entries = new Map();
 	const writes = [];
@@ -51,6 +51,10 @@ function harness({ network = (req) => response(req.url), failOpen = false, failR
 			writes.push(key);
 			entries.set(key, res);
 		},
+		async delete(req) {
+			if (failDelete) throw new Error("storage delete failed");
+			return entries.delete(typeof req === "string" ? req : req.url);
+		},
 	};
 	const ctx = {
 		self: {
@@ -68,7 +72,11 @@ function harness({ network = (req) => response(req.url), failOpen = false, failR
 				if (failKeys) throw new Error("storage disabled");
 				return keys;
 			},
-			async delete(key) { removed.push(key); return true; },
+			async delete(key) {
+				if (failKeyDelete) throw new Error("storage delete failed");
+				removed.push(key);
+				return true;
+			},
 		},
 		fetch: async (req) => {
 			requests.push(req);
@@ -110,6 +118,11 @@ test("activation remains successful when Cache Storage is disabled", async () =>
 	await h.lifecycle("activate");
 });
 
+test("activation remains successful when old cache removal fails", async () => {
+	const h = harness({ failKeyDelete: true });
+	await h.lifecycle("activate");
+});
+
 test("versioned public script is fetched anonymously and subsequently served from cache", async () => {
 	const h = harness();
 	assert.equal((await h.fetch(request())).status, 200);
@@ -132,6 +145,8 @@ for (const [name, req] of [
 	["authorized request", request(asset, { headers: { authorization: "Bearer fixture" } })],
 	["range request", request(asset, { headers: { range: "bytes=0-9" } })],
 	["forced refresh", request(asset, { cache: "reload" })],
+	["no-store request", request(asset, { cache: "no-store" })],
+	["no-cache request", request(asset, { cache: "no-cache" })],
 	["mutation", request(asset, { method: "POST" })],
 ]) {
 	test("does not intercept " + name, () => {
@@ -145,7 +160,10 @@ for (const [name, opts] of [
 	["no-store response", { responseHeaders: { ...headers, "cache-control": "public, max-age=31536000, immutable, no-store" } }],
 	["private response", { responseHeaders: { ...headers, "cache-control": "private, max-age=3600, immutable" } }],
 	["non-immutable response", { responseHeaders: { ...headers, "cache-control": "public, max-age=0, must-revalidate" } }],
+	["conflicting max-age response", { responseHeaders: { ...headers, "cache-control": "public, max-age=31536000, max-age=0, immutable" } }],
 	["cookie-varying response", { responseHeaders: { ...headers, vary: "Cookie" } }],
+	["response with Set-Cookie", { responseHeaders: { ...headers, "set-cookie": "session=fixture; HttpOnly" } }],
+	["mismatched content type", { responseHeaders: { ...headers, "content-type": "text/css" } }],
 	["SSR HTML fallback", { responseHeaders: { ...headers, "content-type": "text/html" } }],
 	["redirect", { redirected: true }],
 	["partial content", { status: 206 }],
@@ -158,7 +176,7 @@ for (const [name, opts] of [
 	});
 }
 
-for (const storageFailure of ["failOpen", "failRead", "failWrite"]) {
+for (const storageFailure of ["failOpen", "failRead", "failWrite", "failDelete"]) {
 	test("returns network response despite " + storageFailure, async () => {
 		const h = harness({ [storageFailure]: true });
 		const res = await h.fetch(request());
@@ -166,6 +184,56 @@ for (const storageFailure of ["failOpen", "failRead", "failWrite"]) {
 		assert.equal(await res.text(), "const fixture = true;");
 	});
 }
+
+test("evicts a cached response that violates the current asset policy", async () => {
+	const h = harness();
+	h.entries.set(asset, response(asset, {
+		body: "stale",
+		responseHeaders: { ...headers, "content-type": "text/html" },
+	}));
+	const res = await h.fetch(request());
+	assert.equal(await res.text(), "const fixture = true;");
+	assert.equal(h.entries.get(asset).headers.get("content-type"), headers["content-type"]);
+});
+
+test("evicts a cached response carrying Set-Cookie before refetching", async () => {
+	const h = harness();
+	h.entries.set(asset, response(asset, {
+		body: "stale",
+		responseHeaders: { ...headers, "set-cookie": "session=fixture; HttpOnly" },
+	}));
+	const res = await h.fetch(request());
+	assert.equal(await res.text(), "const fixture = true;");
+	assert.equal(h.entries.get(asset).headers.has("set-cookie"), false);
+});
+
+test("removes an invalid cached entry even when the refetch fails", async () => {
+	const h = harness({ network: () => { throw new Error("offline"); } });
+	h.entries.set(asset, response(asset, {
+		body: "stale",
+		responseHeaders: { ...headers, "content-type": "text/html" },
+	}));
+	await assert.rejects(h.fetch(request()), /offline/);
+	assert.equal(h.entries.has(asset), false);
+});
+
+test("never serves or writes an invalid response when cache eviction fails", async () => {
+	const h = harness({
+		failDelete: true,
+		network: () => response(asset, {
+			body: "fresh",
+			responseHeaders: { ...headers, "content-type": "text/html" },
+		}),
+	});
+	h.entries.set(asset, response(asset, {
+		body: "stale",
+		responseHeaders: { ...headers, "content-type": "text/html" },
+	}));
+	const res = await h.fetch(request());
+	// Invalid network responses are never served from or written to the cache.
+	assert.equal(await res.text(), "fresh");
+	assert.deepEqual(h.writes, []);
+});
 
 test("does not disguise an uncached network failure as an empty successful asset", async () => {
 	const h = harness({ network: () => { throw new Error("offline"); } });

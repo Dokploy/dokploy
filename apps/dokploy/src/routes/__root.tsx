@@ -64,7 +64,7 @@ const RootDocument = ({ children }: { children: ReactNode }) => (
 						if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
 							window.addEventListener("load", () => {
 								navigator.serviceWorker
-									.register("/sw.js", { scope: "/" })
+									.register("/sw.js", { scope: "/", updateViaCache: "none" })
 									.catch((error) => {
 										console.warn("PWA: service worker registration failed:", error);
 									});
