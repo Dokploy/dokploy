@@ -217,8 +217,13 @@ export default async function handler(
 		case "customer.subscription.updated": {
 			const newSubscription = event.data.object as Stripe.Subscription;
 
+			// Events can arrive out of order, so read the current state for access.
+			const subscription = await stripe.subscriptions.retrieve(
+				newSubscription.id,
+			);
+
 			const admin = await findUserByStripeCustomerId(
-				newSubscription.customer as string,
+				subscription.customer as string,
 			);
 
 			if (!admin) {
@@ -227,18 +232,18 @@ export default async function handler(
 
 			if (
 				admin.isEnterpriseCloud ||
-				isReplacedSubscription(admin, newSubscription.id)
+				isReplacedSubscription(admin, subscription.id)
 			) {
 				break;
 			}
 
-			if (newSubscription.status === "active") {
+			if (subscription.status === "active") {
 				const serversQuantity = getSubscriptionServersQuantity(
-					newSubscription?.items?.data ?? [],
+					subscription?.items?.data ?? [],
 				);
 				await db
 					.update(user)
-					.set({ serversQuantity, stripeSubscriptionId: newSubscription.id })
+					.set({ serversQuantity, stripeSubscriptionId: subscription.id })
 					.where(eq(user.id, admin.id));
 
 				await updateServersBasedOnQuantity(admin.id, serversQuantity);
