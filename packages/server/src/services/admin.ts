@@ -7,7 +7,7 @@ import {
 	webServerSettings,
 } from "@dokploy/server/db/schema";
 import { TRPCError } from "@trpc/server";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { IS_CLOUD } from "../constants";
 import { getWebServerSettings } from "./web-server-settings";
 
@@ -46,6 +46,32 @@ export const isAdminPresent = async () => {
 		return false;
 	}
 	return true;
+};
+
+// A damaged or partial database restore can lose the owner's member row, which
+// locks the owner out and reopens the public setup page.
+export const restoreOwnerMemberships = async () => {
+	const orphans = await db
+		.select({ organizationId: organization.id, userId: organization.ownerId })
+		.from(organization)
+		.leftJoin(
+			member,
+			and(
+				eq(member.organizationId, organization.id),
+				or(eq(member.role, "owner"), eq(member.userId, organization.ownerId)),
+			),
+		)
+		.where(isNull(member.id));
+	if (orphans.length === 0) return;
+
+	await db.insert(member).values(
+		orphans.map((orphan) => ({
+			...orphan,
+			role: "owner",
+			createdAt: new Date(),
+		})),
+	);
+	console.log(`Restored the owner of ${orphans.length} organization(s)`);
 };
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
