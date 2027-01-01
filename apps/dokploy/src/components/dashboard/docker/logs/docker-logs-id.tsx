@@ -8,7 +8,7 @@ import {
 	Play,
 	Search,
 } from "lucide-react";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -16,7 +16,7 @@ import { AnalyzeLogs } from "./analyze-logs";
 import { LineCountFilter } from "./line-count-filter";
 import { SinceLogsFilter, type TimeFilter } from "./since-logs-filter";
 import { StatusLogsFilter } from "./status-logs-filter";
-import { getLogType, type LogLine, parseLogs } from "./utils";
+import { createLogBuffer, getLogType, type LogLine } from "./utils";
 import { VirtualLogList } from "./virtual-log-list";
 
 interface Props {
@@ -32,6 +32,9 @@ interface Props {
 // is selected/auto-selected — querying logs for it just surfaces Docker's
 // raw "No such container: select-a-container" daemon error.
 const PLACEHOLDER_CONTAINER_ID = "select-a-container";
+
+// A busy container sends many messages per second; group them into one render.
+const FLUSH_INTERVAL_MS = 100;
 
 export const priorities = [
 	{
@@ -78,15 +81,15 @@ export const DockerLogsId: React.FC<Props> = ({
 		},
 	);
 
-	const [rawLogs, setRawLogs] = React.useState("");
-	const [filteredLogs, setFilteredLogs] = React.useState<LogLine[]>([]);
+	const [logs, setLogs] = React.useState<LogLine[]>([]);
+	const latestLogsRef = useRef<LogLine[]>([]);
 	const [lines, setLines] = React.useState<number>(100);
 	const [search, setSearch] = React.useState<string>("");
 	const [showTimestamp, setShowTimestamp] = React.useState(true);
 	const [since, setSince] = React.useState<TimeFilter>("all");
 	const [typeFilter, setTypeFilter] = React.useState<string[]>([]);
 	const [isPaused, setIsPaused] = React.useState(false);
-	const [messageBuffer, setMessageBuffer] = React.useState<string[]>([]);
+	const [bufferedCount, setBufferedCount] = React.useState(0);
 	const isPausedRef = useRef(false);
 	const [isLoading, setIsLoading] = React.useState(false);
 	const [copied, setCopied] = React.useState(false);
@@ -95,50 +98,26 @@ export const DockerLogsId: React.FC<Props> = ({
 		setSearch(e.target.value || "");
 	};
 
-	const handleLines = (lines: number) => {
-		setRawLogs("");
-		setFilteredLogs([]);
-		setMessageBuffer([]);
-		setLines(lines);
-	};
-
-	const handleSince = (value: TimeFilter) => {
-		setRawLogs("");
-		setFilteredLogs([]);
-		setMessageBuffer([]);
-		setSince(value);
-	};
-
 	const handlePauseResume = () => {
-		if (isPaused) {
-			// Resume: Apply all buffered messages
-			if (messageBuffer.length > 0) {
-				const bufferedContent = messageBuffer.join("");
-				setRawLogs((prev) => {
-					const updated = prev + bufferedContent;
-					const splitLines = updated.split("\n");
-					if (splitLines.length > lines) {
-						return splitLines.slice(-lines).join("\n");
-					}
-					return updated;
-				});
-				setMessageBuffer([]);
-			}
-		}
 		const newPausedState = !isPaused;
+		if (!newPausedState) setLogs(latestLogsRef.current);
+		setBufferedCount(0);
 		setIsPaused(newPausedState);
 		isPausedRef.current = newPausedState;
 	};
 
 	useEffect(() => {
+		latestLogsRef.current = [];
+		setLogs([]);
+		setBufferedCount(0);
 		if (!hasContainer) return;
 
 		let isCurrentConnection = true;
+		let pending = "";
+		const appendLogs = createLogBuffer(lines);
+		let flushTimeout: NodeJS.Timeout | undefined;
 		let noDataTimeout: NodeJS.Timeout;
 		setIsLoading(true);
-		setRawLogs("");
-		setFilteredLogs([]);
-		setMessageBuffer([]);
 		// Reset pause state when container changes
 		setIsPaused(false);
 		isPausedRef.current = false;
@@ -174,6 +153,19 @@ export const DockerLogsId: React.FC<Props> = ({
 			}, 2000); // Wait 2 seconds for data before showing "No logs found"
 		};
 
+		const flush = () => {
+			flushTimeout = undefined;
+			const { logs, added } = appendLogs(pending);
+			pending = "";
+			latestLogsRef.current = logs;
+
+			if (isPausedRef.current) {
+				setBufferedCount((count) => Math.min(count + added, lines));
+			} else {
+				setLogs(logs);
+			}
+		};
+
 		ws.onopen = () => {
 			if (!isCurrentConnection) {
 				ws.close();
@@ -185,20 +177,8 @@ export const DockerLogsId: React.FC<Props> = ({
 		ws.onmessage = (e) => {
 			if (!isCurrentConnection) return;
 
-			if (isPausedRef.current) {
-				// When paused, buffer the messages instead of displaying them
-				setMessageBuffer((prev) => [...prev, e.data]);
-			} else {
-				// When not paused, display messages normally
-				setRawLogs((prev) => {
-					const updated = prev + e.data;
-					const splitLines = updated.split("\n");
-					if (splitLines.length > lines) {
-						return splitLines.slice(-lines).join("\n");
-					}
-					return updated;
-				});
-			}
+			pending += e.data;
+			flushTimeout ??= setTimeout(flush, FLUSH_INTERVAL_MS);
 
 			setIsLoading(false);
 			if (noDataTimeout) clearTimeout(noDataTimeout);
@@ -220,6 +200,7 @@ export const DockerLogsId: React.FC<Props> = ({
 
 		return () => {
 			isCurrentConnection = false;
+			clearTimeout(flushTimeout);
 			if (noDataTimeout) clearTimeout(noDataTimeout);
 			if (ws.readyState === WebSocket.OPEN) {
 				ws.close();
@@ -273,34 +254,20 @@ export const DockerLogsId: React.FC<Props> = ({
 		}
 	};
 
-	const handleFilter = (logs: LogLine[]) => {
-		return logs.filter((log) => {
-			const logType = getLogType(log.message).type;
-
-			if (typeFilter.length === 0) {
-				return true;
-			}
-
-			return typeFilter.includes(logType);
-		});
-	};
+	const filteredLogs = useMemo(
+		() =>
+			typeFilter.length === 0
+				? logs
+				: logs.filter((log) =>
+						typeFilter.includes(getLogType(log.message).type),
+					),
+		[logs, typeFilter],
+	);
 
 	// Sync isPausedRef with isPaused state
 	useEffect(() => {
 		isPausedRef.current = isPaused;
 	}, [isPaused]);
-
-	useEffect(() => {
-		setRawLogs("");
-		setFilteredLogs([]);
-		setMessageBuffer([]);
-	}, [containerId]);
-
-	useEffect(() => {
-		const logs = parseLogs(rawLogs);
-		const filtered = handleFilter(logs);
-		setFilteredLogs(filtered);
-	}, [rawLogs, search, lines, since, typeFilter]);
 
 	return (
 		<div className={cn("flex flex-col gap-3", fill && "min-h-0 flex-1")}>
@@ -315,10 +282,10 @@ export const DockerLogsId: React.FC<Props> = ({
 						className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>
-				<LineCountFilter value={lines} onValueChange={handleLines} />
+				<LineCountFilter value={lines} onValueChange={setLines} />
 				<SinceLogsFilter
 					value={since}
-					onValueChange={handleSince}
+					onValueChange={setSince}
 					showTimestamp={showTimestamp}
 					onTimestampChange={setShowTimestamp}
 				/>
@@ -379,8 +346,7 @@ export const DockerLogsId: React.FC<Props> = ({
 				<p className="flex items-center gap-2 text-xs text-yellow-600 dark:text-yellow-500">
 					<Pause className="size-3" />
 					Paused
-					{messageBuffer.length > 0 &&
-						` · ${messageBuffer.length} new lines buffered`}
+					{bufferedCount > 0 && ` · ${bufferedCount} new lines buffered`}
 				</p>
 			)}
 			<VirtualLogList
