@@ -11,12 +11,13 @@ import {
 	getWebServerSettings,
 	updateWebServerSettings,
 } from "@dokploy/server/services/web-server-settings";
+import type Dockerode from "dockerode";
 import type { CreateServiceOptions } from "dockerode";
 import { Client } from "ssh2";
 import { IS_CLOUD } from "../constants";
 import { getDokployImageTag } from "../services/settings";
 import { pullImage, pullRemoteImage } from "../utils/docker/utils";
-import { execAsync, execAsyncRemote } from "../utils/process/execAsync";
+import { execAsync, execAsyncRemote, sleep } from "../utils/process/execAsync";
 import { sshKeepalive } from "../utils/process/sshPool";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 
@@ -105,21 +106,81 @@ const removeOldMonitoring = async (
 	}
 };
 
+type AgentTask = {
+	Spec?: { ForceUpdate?: number };
+	Status?: { State?: string; Err?: string; Message?: string };
+};
+
+const failedTaskStates = new Set(["failed", "rejected", "orphaned"]);
+
+// Swarm accepts a service before its task starts, so a task rejected later
+// (for example over a missing bind mount) would otherwise look like a success.
+// Tasks of this deploy are the ones carrying its ForceUpdate value.
+export const waitForAgentTask = async (
+	docker: Pick<Dockerode, "listTasks">,
+	forceUpdate: number,
+	{
+		timeoutMs = 30_000,
+		pollIntervalMs = 1_000,
+		sleepFn = sleep,
+		nowFn = Date.now,
+	}: {
+		timeoutMs?: number;
+		pollIntervalMs?: number;
+		sleepFn?: (ms: number) => Promise<unknown>;
+		nowFn?: () => number;
+	} = {},
+) => {
+	const deadline = nowFn() + timeoutMs;
+	let lastTask: AgentTask | undefined;
+
+	while (true) {
+		const tasks = (
+			(await docker.listTasks({
+				filters: JSON.stringify({ service: [SERVICE_NAME] }),
+			})) as AgentTask[]
+		).filter((task) => (task.Spec?.ForceUpdate ?? 0) === forceUpdate);
+
+		if (tasks.some((task) => task.Status?.State === "running")) return;
+
+		const failed = tasks.find((task) =>
+			failedTaskStates.has(task.Status?.State ?? ""),
+		);
+		if (failed) {
+			throw new Error(
+				`The monitoring agent could not start: ${failed.Status?.Err || failed.Status?.Message || failed.Status?.State}`,
+			);
+		}
+
+		lastTask = tasks[0] ?? lastTask;
+		if (nowFn() >= deadline) {
+			const state = lastTask?.Status?.State ?? "no task";
+			const detail = lastTask?.Status?.Err || lastTask?.Status?.Message;
+			throw new Error(
+				`The monitoring agent did not start within ${Math.round(timeoutMs / 1_000)} seconds (last state: ${state}${detail ? `, ${detail}` : ""})`,
+			);
+		}
+		await sleepFn(pollIntervalMs);
+	}
+};
+
 const deployAgentService = async (
 	docker: Awaited<ReturnType<typeof getRemoteDocker>>,
 	settings: CreateServiceOptions,
 ) => {
 	await removeOldMonitoring(docker);
 
+	let forceUpdate = 0;
 	try {
 		const service = docker.getService(SERVICE_NAME);
 		const inspect = await service.inspect();
+		forceUpdate = (inspect.Spec.TaskTemplate.ForceUpdate ?? 0) + 1;
 		await service.update({
 			version: Number.parseInt(inspect.Version.Index),
 			...settings,
 			TaskTemplate: {
 				...settings.TaskTemplate,
-				ForceUpdate: (inspect.Spec.TaskTemplate.ForceUpdate ?? 0) + 1,
+				ForceUpdate: forceUpdate,
 			},
 		});
 		console.log("Agent Updated ✅");
@@ -127,9 +188,12 @@ const deployAgentService = async (
 		if (error?.statusCode && error.statusCode !== 404) {
 			throw error;
 		}
+		forceUpdate = 0;
 		await docker.createService(settings);
 		console.log("Agent Started ✅");
 	}
+
+	await waitForAgentTask(docker, forceUpdate);
 };
 
 const pullAgentImage = async (
