@@ -1,6 +1,9 @@
+import copy from "copy-to-clipboard";
+import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { ShowProviderForm } from "~/components/dashboard/application/general/generic/show";
 import { SwitchRow } from "~/components/shared/switch-row";
+import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -44,11 +47,31 @@ export const ShowGeneralApplication = ({ applicationId }: Props) => {
 							description={
 								data?.sourceType === "docker"
 									? "Deploy when the registry webhook reports a new image."
-									: "Deploy on every push to the branch."
+									: data?.sourceType === "git"
+										? "Deploy when your repository's webhook reports a push. Requires manual webhook setup."
+										: "Deploy on every push to the branch."
 							}
 							checked={data?.autoDeploy ?? false}
 							onCheckedChange={(value) =>
 								toggle("autoDeploy", value, "Autodeploy")
+							}
+							action={
+								data?.sourceType === "git" && data?.refreshToken ? (
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										onClick={() => {
+											copy(
+												`${window.location.origin}/api/deploy/${data.refreshToken}`,
+											);
+											toast.success("Webhook URL copied");
+										}}
+									>
+										<Copy className="size-4" />
+										Copy webhook URL
+									</Button>
+								) : undefined
 							}
 						/>
 					)}
