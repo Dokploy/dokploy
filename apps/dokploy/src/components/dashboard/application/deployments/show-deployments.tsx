@@ -48,6 +48,7 @@ interface Props {
 	refreshToken?: string;
 	serverId?: string;
 	initialOpenId?: string;
+	isDeploying?: boolean;
 }
 
 type Deployment = RouterOutputs["deployment"]["allByType"][number];
@@ -65,6 +66,7 @@ export const ShowDeployments = ({
 	refreshToken,
 	serverId,
 	initialOpenId,
+	isDeploying = false,
 }: Props) => {
 	const [activeLogId, setActiveLogId] = useState(initialOpenId);
 	const [historyOpen, setHistoryOpen] = useState(true);
@@ -79,7 +81,12 @@ export const ShowDeployments = ({
 			},
 			{
 				enabled: !!id,
-				refetchInterval: (query) => (query.state.error ? false : 1000),
+				refetchInterval: ({ state }) => {
+					if (state.error) return false;
+					return isDeploying || state.data?.some((d) => d.status === "running")
+						? 1000
+						: 5000;
+				},
 			},
 		);
 
