@@ -3,7 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), "dokploy-mount-basepath-"));
+const baseDir = fs.mkdtempSync(
+	path.join(os.tmpdir(), "dokploy-mount-basepath-"),
+);
 
 vi.mock("@dokploy/server/constants", async () => {
 	const actual = await vi.importActual<
@@ -111,8 +113,8 @@ describe("getServerId", () => {
 			compose: { serverId: "server-1", appName: "my-app" },
 		});
 
-		expect(await getServerId((await db.query.mounts.findFirst()) as never)).toBe(
-			"server-1",
-		);
+		expect(
+			await getServerId((await db.query.mounts.findFirst()) as never),
+		).toBe("server-1");
 	});
 });
