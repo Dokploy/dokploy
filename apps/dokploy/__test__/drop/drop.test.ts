@@ -53,7 +53,6 @@ const baseApp: ApplicationNested = {
 	watchPaths: [],
 	rollbackRegistryId: "",
 	rollbackRegistry: null,
-	deployments: [],
 	enableSubmodules: false,
 	applicationStatus: "done",
 	triggerTags: null,
@@ -91,6 +90,7 @@ const baseApp: ApplicationNested = {
 		description: "",
 		projectId: "",
 		project: {
+			icon: null,
 			env: "",
 			organizationId: "",
 			assignedTo: null,

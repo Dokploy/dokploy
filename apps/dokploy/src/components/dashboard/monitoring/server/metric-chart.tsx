@@ -62,12 +62,7 @@ export function MetricChart({
 	const gradientId = `fill-${title.replace(/\W/g, "")}`;
 
 	return (
-		<div
-			className={cn(
-				"flex flex-col gap-3 rounded-lg border border-border p-4",
-				className,
-			)}
-		>
+		<div className={cn("flex flex-col gap-3 app-sheet p-4", className)}>
 			<div className="flex h-8 items-center justify-between gap-4">
 				<p className="text-sm font-medium">{title}</p>
 				{action}
@@ -115,7 +110,7 @@ export function MetricChart({
 						tickFormatter={(value) => formatChartTick(value, domain)}
 					/>
 					<YAxis
-						width={68}
+						width="auto"
 						tickLine={false}
 						axisLine={false}
 						fontSize={10}

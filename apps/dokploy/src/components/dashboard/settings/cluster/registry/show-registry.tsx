@@ -8,6 +8,7 @@ import {
 	Row,
 	RowList,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 import { HandleRegistry } from "./handle-registry";
@@ -24,17 +25,19 @@ export const ShowRegistry = () => {
 
 	if (!data?.length) {
 		return (
-			<EmptyState
-				icon={Package}
-				title="No registries yet"
-				description="Add a registry to pull private images and push your builds."
-				action={addButton}
-			/>
+			<StackedCard title="Registries" className="p-0">
+				<EmptyState
+					icon={Package}
+					title="No registries yet"
+					description="Add a registry to pull private images and push your builds."
+					action={addButton}
+				/>
+			</StackedCard>
 		);
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-3">
 			<ListToolbar count={data.length} noun="registry" plural="registries">
 				{addButton}
 			</ListToolbar>

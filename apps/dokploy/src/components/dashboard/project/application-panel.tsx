@@ -39,10 +39,7 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 
 	return (
 		<ServicePanel
-			service={{
-				...service,
-				status: data?.applicationStatus ?? service.status,
-			}}
+			service={service}
 			appName={data?.appName}
 			serverId={data?.serverId}
 			description={data?.description}
@@ -70,6 +67,7 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 							serverId={serverId}
 							refreshToken={data?.refreshToken || ""}
 							initialOpenId={deployment}
+							isDeploying={service.status === "running"}
 						/>
 					),
 				},

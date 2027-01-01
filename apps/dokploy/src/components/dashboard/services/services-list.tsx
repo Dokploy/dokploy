@@ -1,10 +1,12 @@
 import { sortOverviewServices } from "@dokploy/server/services/overview-shared";
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
-import { Boxes, MoreHorizontal, SearchX } from "lucide-react";
+import { Boxes, MoreVertical, Rocket, SearchX, Square } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ServiceIcon } from "~/components/dashboard/project/service-badge";
 import { ServiceStatus } from "~/components/dashboard/project/service-status";
+import { getSource } from "~/components/dashboard/project/services";
 import {
 	EmptyState,
 	LIST_ROW,
@@ -12,10 +14,7 @@ import {
 	ListLoader,
 	ListTable,
 } from "~/components/shared/list-states";
-import {
-	SERVICE_TYPE_OPTIONS,
-	ServiceTypeIcon,
-} from "~/components/shared/service-type-icon";
+import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -237,6 +236,7 @@ export const ServicesList = ({ search, onSearchChange }: ListProps) => {
 				/>
 			) : (
 				<ListTable
+					className="max-lg:[&_:is(th,td):nth-child(3)]:hidden max-md:[&_:is(th,td):nth-child(4)]:hidden"
 					columns={[
 						...COLUMNS.map((column) => (
 							<SortHeader
@@ -255,9 +255,14 @@ export const ServicesList = ({ search, onSearchChange }: ListProps) => {
 						<tr key={service.id} className={cn(LIST_ROW, "relative")}>
 							<td className={LIST_TD}>
 								<div className="flex items-center gap-3">
-									<ServiceTypeIcon
-										type={service.type}
-										icon={service.icon}
+									<ServiceIcon
+										service={{
+											type: service.type,
+											icon: service.icon,
+											source: service.source
+												? getSource(service.type, service.source)
+												: undefined,
+										}}
 										className="size-5 shrink-0"
 									/>
 									<div className="flex min-w-0 flex-col gap-0.5">
@@ -301,12 +306,12 @@ export const ServicesList = ({ search, onSearchChange }: ListProps) => {
 									<DropdownMenu>
 										<DropdownMenuTrigger asChild>
 											<Button
-												variant="ghost"
+												variant="outline"
 												size="icon-sm"
 												className="relative z-10 text-muted-foreground"
 												aria-label={`Actions for ${service.name}`}
 											>
-												<MoreHorizontal className="size-4" />
+												<MoreVertical className="size-4" />
 											</Button>
 										</DropdownMenuTrigger>
 										<DropdownMenuContent align="end">
@@ -315,12 +320,14 @@ export const ServicesList = ({ search, onSearchChange }: ListProps) => {
 													setConfirm({ service, action: "deploy" })
 												}
 											>
+												<Rocket />
 												Deploy
 											</DropdownMenuItem>
 											<DropdownMenuItem
-												className="text-destructive focus:text-destructive"
+												variant="destructive"
 												onSelect={() => setConfirm({ service, action: "stop" })}
 											>
+												<Square />
 												Stop
 											</DropdownMenuItem>
 										</DropdownMenuContent>

@@ -1,5 +1,5 @@
 import { scheduledJobs } from "node-schedule";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
 	cloud: false,
@@ -28,9 +28,16 @@ const { startBackupSchedules } = await import(
 const enabled = { backupId: "on", schedule: "0 3 * * *", enabled: true };
 const disabled = { backupId: "off", schedule: "0 4 * * *", enabled: false };
 
+const cancelJobs = () => {
+	for (const job of Object.values(scheduledJobs)) job.cancel();
+};
+
 describe("startBackupSchedules", () => {
+	// Test files share one process, so jobs from another file can still be scheduled.
+	beforeEach(cancelJobs);
+
 	afterEach(() => {
-		for (const job of Object.values(scheduledJobs)) job.cancel();
+		cancelJobs();
 		mocks.cloud = false;
 		vi.clearAllMocks();
 	});

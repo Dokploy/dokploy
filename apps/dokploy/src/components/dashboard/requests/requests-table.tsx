@@ -133,7 +133,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 			) : rows.length === 0 ? (
 				<EmptyState icon={Inbox} title="No requests in this range" />
 			) : (
-				<div className="overflow-x-auto rounded-lg border border-border">
+				<div className="overflow-x-auto app-sheet">
 					<table className="w-full text-left text-[14px]">
 						<thead>
 							<tr>
@@ -249,7 +249,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 				onOpenChange={(open) => !open && setSelected(undefined)}
 			>
 				<SheetContent className="flex w-full flex-col gap-0 sm:max-w-[640px]!">
-					<SheetHeader className="gap-1 border-b border-border pr-12">
+					<SheetHeader className="gap-1 border-b border-border pr-16">
 						<SheetTitle className="flex min-w-0 items-baseline gap-2 text-base">
 							<span
 								className={cn(

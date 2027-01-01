@@ -4,7 +4,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 
 export const EMPTY_STATE_CLASS =
-	"flex flex-col items-center gap-4 rounded-lg border border-dashed border-border px-6 py-12 text-center";
+	"app-empty flex flex-col items-center gap-4 rounded-xl border border-dashed border-border px-6 py-12 text-center";
 
 export function EmptyStateContent({
 	icon: Icon,
@@ -23,7 +23,7 @@ export function EmptyStateContent({
 			<div className="flex max-w-sm flex-col items-center gap-1">
 				<span className="text-sm font-medium text-foreground">{title}</span>
 				{description && (
-					<span className="text-[14px] leading-relaxed text-muted-foreground">
+					<span className="text-[13px] leading-relaxed text-muted-foreground">
 						{description}
 					</span>
 				)}
@@ -69,7 +69,7 @@ export function ListToolbar({
 	children?: ReactNode;
 }) {
 	return (
-		<div className="flex flex-wrap items-center justify-between gap-3">
+		<div className="app-toolbar flex flex-wrap items-center justify-between gap-3">
 			<p className="text-sm text-muted-foreground">
 				{count} {count === 1 ? noun : plural}
 			</p>
@@ -86,7 +86,7 @@ const META_WIDTHS = ["22%", "28%", "18%", "24%", "20%"];
 export function ListLoader({ rows = 4 }: { rows?: number }) {
 	return (
 		<div
-			className="overflow-hidden rounded-lg border border-border"
+			className="app-sheet overflow-hidden"
 			aria-busy="true"
 			aria-label="Loading"
 		>
@@ -107,21 +107,24 @@ export function ListLoader({ rows = 4 }: { rows?: number }) {
 	);
 }
 
-export const LIST_TH = "app-label border-b px-[18px] py-3 font-normal";
-export const LIST_TD = "border-b border-accent px-[18px] py-3 align-middle";
+export const LIST_TH = "app-label border-b px-3 py-3 lg:px-[18px] font-normal";
+export const LIST_TD =
+	"border-b border-accent px-3 py-3 lg:px-[18px] align-middle";
 export const LIST_ROW =
 	"transition-colors hover:bg-muted [&:last-child>td]:border-b-0";
 
 export function ListTable({
 	columns,
+	className,
 	children,
 }: {
 	columns: ReactNode[];
+	className?: string;
 	children: ReactNode;
 }) {
 	return (
-		<div className="relative overflow-x-auto rounded-lg border">
-			<table className="w-full text-left text-[14px]">
+		<div className={cn("app-sheet overflow-x-auto", className)}>
+			<table className="w-full text-left text-[13px]">
 				<thead>
 					<tr>
 						{columns.map((column, i) => (
@@ -141,11 +144,7 @@ export function ListTable({
 }
 
 export function RowList({ children }: { children: ReactNode }) {
-	return (
-		<div className="overflow-hidden rounded-lg border border-border">
-			{children}
-		</div>
-	);
+	return <div className="app-sheet @container overflow-hidden">{children}</div>;
 }
 
 export function Row({
@@ -154,18 +153,29 @@ export function Row({
 	status,
 	actions,
 	dimmed,
+	nowrap,
+	stackActions,
 }: {
 	title: ReactNode;
 	meta?: ReactNode;
 	status?: ReactNode;
 	actions?: ReactNode;
 	dimmed?: boolean;
+	nowrap?: boolean;
+	/** In a narrow list, puts the actions in their own row of equal buttons. */
+	stackActions?: boolean;
 }) {
 	return (
-		<div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-muted">
+		<div
+			className={cn(
+				"relative flex items-center gap-3 border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-muted",
+				!nowrap && "flex-wrap",
+			)}
+		>
 			<div
 				className={cn(
 					"flex min-w-0 flex-1 basis-48 flex-col gap-0.5",
+					stackActions && "@max-[30rem]:basis-0",
 					dimmed && "opacity-50",
 				)}
 			>
@@ -177,10 +187,24 @@ export function Row({
 				)}
 			</div>
 			{(status || actions) && (
-				<div className="flex shrink-0 items-center gap-3">
+				<div
+					className={cn(
+						"ml-auto flex shrink-0 items-center gap-3",
+						stackActions &&
+							"@max-[30rem]:contents @max-[30rem]:[&>span]:h-9 @max-[30rem]:[&>span]:px-3 @max-[30rem]:[&>span]:text-[13px]",
+					)}
+				>
 					{status}
 					{actions && (
-						<div className="flex shrink-0 items-center gap-0.5">{actions}</div>
+						<div
+							className={cn(
+								"app-row-actions relative flex shrink-0 items-center",
+								stackActions &&
+									"@max-[30rem]:w-full @max-[30rem]:gap-2 @max-[30rem]:*:flex-1 @max-[30rem]:*:border-border @max-[30rem]:*:bg-input/30",
+							)}
+						>
+							{actions}
+						</div>
 					)}
 				</div>
 			)}

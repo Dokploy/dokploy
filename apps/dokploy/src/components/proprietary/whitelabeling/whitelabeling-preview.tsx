@@ -19,7 +19,7 @@ export function WhitelabelingPreview({ config }: WhitelabelingPreviewProps) {
 			: config.logoUrl;
 
 	return (
-		<div className="overflow-hidden rounded-xl border border-input bg-card">
+		<div>
 			<div className="flex items-center gap-2.5 border-border border-b px-4 py-3">
 				{effectiveLogoUrl ? (
 					<img

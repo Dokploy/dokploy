@@ -50,7 +50,6 @@ export const findServerById = async (serverId: string) => {
 	const currentServer = await db.query.server.findFirst({
 		where: eq(server.serverId, serverId),
 		with: {
-			deployments: true,
 			sshKey: true,
 		},
 	});

@@ -284,7 +284,7 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 
 	return (
 		<div className="flex w-full flex-col gap-4">
-			<div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border p-4 lg:grid-cols-4">
+			<div className="grid grid-cols-2 gap-x-6 gap-y-4 app-sheet p-4 lg:grid-cols-4">
 				{STAT_CARDS.map((stat) => (
 					<StatCard
 						key={stat.type}

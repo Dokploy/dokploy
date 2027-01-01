@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Variable } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -121,6 +122,7 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
+						<Variable />
 						<span>Project variables</span>
 					</DropdownMenuItem>
 				)}
@@ -182,11 +184,11 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 													lineWrapping
 													language="properties"
 													readOnly={!canWrite}
-													wrapperClassName="h-140 font-mono"
+													minHeight="18rem"
+													maxHeight="min(60vh, 35rem)"
+													wrapperClassName="font-mono"
 													placeholder={`NODE_ENV=production
-PORT=3000
-
-                                                    `}
+PORT=3000`}
 													{...field}
 												/>
 											</FormControl>

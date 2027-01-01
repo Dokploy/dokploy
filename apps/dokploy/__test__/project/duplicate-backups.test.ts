@@ -4,6 +4,8 @@ const mocks = vi.hoisted(() => ({
 	createBackup: vi.fn(),
 	source: vi.fn(),
 	create: vi.fn(),
+	checkProjectAccess: vi.fn(),
+	checkServiceCreationAccess: vi.fn(),
 }));
 
 vi.mock("@dokploy/server/db", () => ({ db: {} }));
@@ -28,7 +30,8 @@ vi.mock("@dokploy/server/services/permission", async (importOriginal) => ({
 		typeof import("@dokploy/server/services/permission")
 	>()),
 	addNewService: vi.fn(),
-	checkProjectAccess: vi.fn(),
+	checkProjectAccess: mocks.checkProjectAccess,
+	checkServiceCreationAccess: mocks.checkServiceCreationAccess,
 	checkServicePermissionAndAccess: vi.fn(),
 	getDomainRestriction: async () => null,
 	hasPermission: async () => true,
@@ -88,4 +91,18 @@ describe("project.duplicate backups", () => {
 			});
 		},
 	);
+});
+
+it("only needs permission to create services when copying in the same project", async () => {
+	vi.clearAllMocks();
+
+	await caller.duplicate({
+		sourceEnvironmentId: "env-1",
+		name: "copy",
+		duplicateInSameProject: true,
+		selectedServices: [],
+	});
+
+	expect(mocks.checkServiceCreationAccess).toHaveBeenCalledOnce();
+	expect(mocks.checkProjectAccess).not.toHaveBeenCalled();
 });

@@ -196,7 +196,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 						action={addButton}
 					/>
 				) : (
-					<div className="overflow-hidden rounded-lg border border-border">
+					<div className="overflow-hidden app-sheet">
 						{data.map((item) => (
 							<DomainRow
 								key={item.domainId}
@@ -304,11 +304,11 @@ const DomainRow = ({
 	return (
 		<div
 			className={cn(
-				"flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0",
+				"flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 last:border-b-0",
 				!item.enabled && "opacity-50",
 			)}
 		>
-			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+			<div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
 				<a
 					href={url}
 					target="_blank"
@@ -323,7 +323,9 @@ const DomainRow = ({
 				</span>
 			</div>
 			<DnsStatus validation={validation} onValidate={onValidate} />
-			<div className="flex shrink-0 items-center gap-0.5">{actions}</div>
+			<div className="app-row-actions ml-auto flex shrink-0 items-center">
+				{actions}
+			</div>
 		</div>
 	);
 };

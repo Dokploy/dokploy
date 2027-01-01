@@ -20,6 +20,8 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SendResetPasswordRouteImport } from './routes/send-reset-password'
 import { Route as SignInRequirementRouteImport } from './routes/sign-in-requirement'
 import { Route as SwaggerRouteImport } from './routes/swagger'
+import { Route as AppHomeRouteImport } from './routes/_app/home'
+import { Route as AppInfrastructureRouteRouteImport } from './routes/_app/infrastructure/route'
 import { Route as AppProjectsRouteImport } from './routes/_app/projects'
 import { Route as AppServicesRouteImport } from './routes/_app/services'
 import { Route as AcceptInvitationAcceptInvitationRouteImport } from './routes/accept-invitation/$acceptInvitation'
@@ -27,6 +29,9 @@ import { Route as DashboardSplatRouteImport } from './routes/dashboard/$'
 import { Route as DashboardHomeRouteImport } from './routes/dashboard/home'
 import { Route as AppInfrastructureIndexRouteImport } from './routes/_app/infrastructure/index'
 import { Route as AppInfrastructureServerIdRouteRouteImport } from './routes/_app/infrastructure/$serverId/route'
+import { Route as AppProfileIndexRouteImport } from './routes/_app/profile/index'
+import { Route as AppProfileSessionsRouteImport } from './routes/_app/profile/sessions'
+import { Route as AppProfileSettingRouteImport } from './routes/_app/profile/setting'
 import { Route as AppProjectProjectIdRouteImport } from './routes/_app/project/$projectId'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsSectionRouteImport } from './routes/_app/settings/$section'
@@ -97,6 +102,16 @@ const SwaggerRoute = SwaggerRouteImport.update({
   path: '/swagger',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppHomeRoute = AppHomeRouteImport.update({
+  id: '/home',
+  path: '/home',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppInfrastructureRouteRoute = AppInfrastructureRouteRouteImport.update({
+  id: '/infrastructure',
+  path: '/infrastructure',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppProjectsRoute = AppProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
@@ -124,16 +139,31 @@ const DashboardHomeRoute = DashboardHomeRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppInfrastructureIndexRoute = AppInfrastructureIndexRouteImport.update({
-  id: '/infrastructure/',
-  path: '/infrastructure/',
-  getParentRoute: () => AppRouteRoute,
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppInfrastructureRouteRoute,
 } as any)
 const AppInfrastructureServerIdRouteRoute =
   AppInfrastructureServerIdRouteRouteImport.update({
-    id: '/infrastructure/$serverId',
-    path: '/infrastructure/$serverId',
-    getParentRoute: () => AppRouteRoute,
+    id: '/$serverId',
+    path: '/$serverId',
+    getParentRoute: () => AppInfrastructureRouteRoute,
   } as any)
+const AppProfileIndexRoute = AppProfileIndexRouteImport.update({
+  id: '/profile/',
+  path: '/profile/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppProfileSessionsRoute = AppProfileSessionsRouteImport.update({
+  id: '/profile/sessions',
+  path: '/profile/sessions',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppProfileSettingRoute = AppProfileSettingRouteImport.update({
+  id: '/profile/setting',
+  path: '/profile/setting',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppProjectProjectIdRoute = AppProjectProjectIdRouteImport.update({
   id: '/project/$projectId',
   path: '/project/$projectId',
@@ -232,15 +262,20 @@ export interface FileRoutesByFullPath {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
+  '/infrastructure': typeof AppInfrastructureRouteRouteWithChildren
+  '/home': typeof AppHomeRoute
   '/projects': typeof AppProjectsRoute
   '/services': typeof AppServicesRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
   '/infrastructure/$serverId': typeof AppInfrastructureServerIdRouteRouteWithChildren
+  '/profile/sessions': typeof AppProfileSessionsRoute
+  '/profile/setting': typeof AppProfileSettingRoute
   '/project/$projectId': typeof AppProjectProjectIdRoute
   '/settings/$section': typeof AppSettingsSectionRoute
   '/infrastructure/': typeof AppInfrastructureIndexRoute
+  '/profile/': typeof AppProfileIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/infrastructure/$serverId/docker': typeof AppInfrastructureServerIdDockerRoute
   '/infrastructure/$serverId/monitoring': typeof AppInfrastructureServerIdMonitoringRoute
@@ -266,14 +301,18 @@ export interface FileRoutesByTo {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
+  '/home': typeof AppHomeRoute
   '/projects': typeof AppProjectsRoute
   '/services': typeof AppServicesRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
+  '/profile/sessions': typeof AppProfileSessionsRoute
+  '/profile/setting': typeof AppProfileSettingRoute
   '/project/$projectId': typeof AppProjectProjectIdRoute
   '/settings/$section': typeof AppSettingsSectionRoute
   '/infrastructure': typeof AppInfrastructureIndexRoute
+  '/profile': typeof AppProfileIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/infrastructure/$serverId/docker': typeof AppInfrastructureServerIdDockerRoute
   '/infrastructure/$serverId/monitoring': typeof AppInfrastructureServerIdMonitoringRoute
@@ -301,15 +340,20 @@ export interface FileRoutesById {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
+  '/_app/infrastructure': typeof AppInfrastructureRouteRouteWithChildren
+  '/_app/home': typeof AppHomeRoute
   '/_app/projects': typeof AppProjectsRoute
   '/_app/services': typeof AppServicesRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
   '/_app/infrastructure/$serverId': typeof AppInfrastructureServerIdRouteRouteWithChildren
+  '/_app/profile/sessions': typeof AppProfileSessionsRoute
+  '/_app/profile/setting': typeof AppProfileSettingRoute
   '/_app/project/$projectId': typeof AppProjectProjectIdRoute
   '/_app/settings/$section': typeof AppSettingsSectionRoute
   '/_app/infrastructure/': typeof AppInfrastructureIndexRoute
+  '/_app/profile/': typeof AppProfileIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/infrastructure/$serverId/docker': typeof AppInfrastructureServerIdDockerRoute
   '/_app/infrastructure/$serverId/monitoring': typeof AppInfrastructureServerIdMonitoringRoute
@@ -337,15 +381,20 @@ export interface FileRouteTypes {
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
+    | '/infrastructure'
+    | '/home'
     | '/projects'
     | '/services'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
     | '/infrastructure/$serverId'
+    | '/profile/sessions'
+    | '/profile/setting'
     | '/project/$projectId'
     | '/settings/$section'
     | '/infrastructure/'
+    | '/profile/'
     | '/settings/'
     | '/infrastructure/$serverId/docker'
     | '/infrastructure/$serverId/monitoring'
@@ -371,14 +420,18 @@ export interface FileRouteTypes {
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
+    | '/home'
     | '/projects'
     | '/services'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
+    | '/profile/sessions'
+    | '/profile/setting'
     | '/project/$projectId'
     | '/settings/$section'
     | '/infrastructure'
+    | '/profile'
     | '/settings'
     | '/infrastructure/$serverId/docker'
     | '/infrastructure/$serverId/monitoring'
@@ -405,15 +458,20 @@ export interface FileRouteTypes {
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
+    | '/_app/infrastructure'
+    | '/_app/home'
     | '/_app/projects'
     | '/_app/services'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
     | '/_app/infrastructure/$serverId'
+    | '/_app/profile/sessions'
+    | '/_app/profile/setting'
     | '/_app/project/$projectId'
     | '/_app/settings/$section'
     | '/_app/infrastructure/'
+    | '/_app/profile/'
     | '/_app/settings/'
     | '/_app/infrastructure/$serverId/docker'
     | '/_app/infrastructure/$serverId/monitoring'
@@ -525,6 +583,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SwaggerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/home': {
+      id: '/_app/home'
+      path: '/home'
+      fullPath: '/home'
+      preLoaderRoute: typeof AppHomeRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/infrastructure': {
+      id: '/_app/infrastructure'
+      path: '/infrastructure'
+      fullPath: '/infrastructure'
+      preLoaderRoute: typeof AppInfrastructureRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/projects': {
       id: '/_app/projects'
       path: '/projects'
@@ -562,16 +634,37 @@ declare module '@tanstack/react-router' {
     }
     '/_app/infrastructure/': {
       id: '/_app/infrastructure/'
-      path: '/infrastructure'
+      path: '/'
       fullPath: '/infrastructure/'
       preLoaderRoute: typeof AppInfrastructureIndexRouteImport
-      parentRoute: typeof AppRouteRoute
+      parentRoute: typeof AppInfrastructureRouteRoute
     }
     '/_app/infrastructure/$serverId': {
       id: '/_app/infrastructure/$serverId'
-      path: '/infrastructure/$serverId'
+      path: '/$serverId'
       fullPath: '/infrastructure/$serverId'
       preLoaderRoute: typeof AppInfrastructureServerIdRouteRouteImport
+      parentRoute: typeof AppInfrastructureRouteRoute
+    }
+    '/_app/profile/': {
+      id: '/_app/profile/'
+      path: '/profile'
+      fullPath: '/profile/'
+      preLoaderRoute: typeof AppProfileIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/profile/sessions': {
+      id: '/_app/profile/sessions'
+      path: '/profile/sessions'
+      fullPath: '/profile/sessions'
+      preLoaderRoute: typeof AppProfileSessionsRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/profile/setting': {
+      id: '/_app/profile/setting'
+      path: '/profile/setting'
+      fullPath: '/profile/setting'
+      preLoaderRoute: typeof AppProfileSettingRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/project/$projectId': {
@@ -719,13 +812,33 @@ const AppInfrastructureServerIdRouteRouteWithChildren =
     AppInfrastructureServerIdRouteRouteChildren,
   )
 
+interface AppInfrastructureRouteRouteChildren {
+  AppInfrastructureServerIdRouteRoute: typeof AppInfrastructureServerIdRouteRouteWithChildren
+  AppInfrastructureIndexRoute: typeof AppInfrastructureIndexRoute
+}
+
+const AppInfrastructureRouteRouteChildren: AppInfrastructureRouteRouteChildren =
+  {
+    AppInfrastructureServerIdRouteRoute:
+      AppInfrastructureServerIdRouteRouteWithChildren,
+    AppInfrastructureIndexRoute: AppInfrastructureIndexRoute,
+  }
+
+const AppInfrastructureRouteRouteWithChildren =
+  AppInfrastructureRouteRoute._addFileChildren(
+    AppInfrastructureRouteRouteChildren,
+  )
+
 interface AppRouteRouteChildren {
+  AppInfrastructureRouteRoute: typeof AppInfrastructureRouteRouteWithChildren
+  AppHomeRoute: typeof AppHomeRoute
   AppProjectsRoute: typeof AppProjectsRoute
   AppServicesRoute: typeof AppServicesRoute
-  AppInfrastructureServerIdRouteRoute: typeof AppInfrastructureServerIdRouteRouteWithChildren
+  AppProfileSessionsRoute: typeof AppProfileSessionsRoute
+  AppProfileSettingRoute: typeof AppProfileSettingRoute
   AppProjectProjectIdRoute: typeof AppProjectProjectIdRoute
   AppSettingsSectionRoute: typeof AppSettingsSectionRoute
-  AppInfrastructureIndexRoute: typeof AppInfrastructureIndexRoute
+  AppProfileIndexRoute: typeof AppProfileIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppSettingsUsersTabRoute: typeof AppSettingsUsersTabRoute
   AppSettingsDnsDnsProviderIdZoneIdRoute: typeof AppSettingsDnsDnsProviderIdZoneIdRoute
@@ -733,13 +846,15 @@ interface AppRouteRouteChildren {
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppInfrastructureRouteRoute: AppInfrastructureRouteRouteWithChildren,
+  AppHomeRoute: AppHomeRoute,
   AppProjectsRoute: AppProjectsRoute,
   AppServicesRoute: AppServicesRoute,
-  AppInfrastructureServerIdRouteRoute:
-    AppInfrastructureServerIdRouteRouteWithChildren,
+  AppProfileSessionsRoute: AppProfileSessionsRoute,
+  AppProfileSettingRoute: AppProfileSettingRoute,
   AppProjectProjectIdRoute: AppProjectProjectIdRoute,
   AppSettingsSectionRoute: AppSettingsSectionRoute,
-  AppInfrastructureIndexRoute: AppInfrastructureIndexRoute,
+  AppProfileIndexRoute: AppProfileIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppSettingsUsersTabRoute: AppSettingsUsersTabRoute,
   AppSettingsDnsDnsProviderIdZoneIdRoute:

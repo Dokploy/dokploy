@@ -24,6 +24,7 @@ export const VirtualLogList = ({
 	children,
 }: Props) => {
 	const scrollRef = useRef<HTMLDivElement>(null);
+	const lastScrollTop = useRef(0);
 	const [autoScroll, setAutoScroll] = useState(true);
 	const virtualize = logs.length > VIRTUALIZE_THRESHOLD;
 
@@ -44,7 +45,10 @@ export const VirtualLogList = ({
 
 		const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
 		const isAtBottom = Math.abs(scrollHeight - scrollTop - clientHeight) < 10;
-		setAutoScroll(isAtBottom);
+		// New lines can arrive before this event, so being off the bottom doesn't mean the user scrolled.
+		if (isAtBottom) setAutoScroll(true);
+		else if (scrollTop < lastScrollTop.current) setAutoScroll(false);
+		lastScrollTop.current = scrollTop;
 	};
 
 	useEffect(() => {

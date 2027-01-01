@@ -9,6 +9,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 import { HandleAi } from "./handle-ai";
@@ -34,12 +35,14 @@ export const AiForm = () => {
 
 	if (!aiConfigs?.length) {
 		return (
-			<EmptyState
-				icon={BotIcon}
-				title="No AI providers yet"
-				description="Connect a model provider to use the AI assistant."
-				action={actions}
-			/>
+			<StackedCard title="Providers" className="p-0">
+				<EmptyState
+					icon={BotIcon}
+					title="No AI providers yet"
+					description="Connect a model provider to use the AI assistant."
+					action={actions}
+				/>
+			</StackedCard>
 		);
 	}
 

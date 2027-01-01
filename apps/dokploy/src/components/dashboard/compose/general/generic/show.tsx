@@ -4,7 +4,9 @@ import { toast } from "sonner";
 import { SaveAzureDevopsProvider } from "~/components/dashboard/application/general/generic/save-azure-devops-provider";
 import { UnauthorizedGitProvider } from "~/components/dashboard/application/general/generic/unauthorized-git-provider";
 import { GitIcon } from "~/components/icons/data-tools-icons";
+import { getRepositoryUrl } from "~/components/shared/repository-url";
 import {
+	CancelSourceContext,
 	isRepoProvider,
 	REPO_PROVIDERS,
 	type RepoProvider,
@@ -95,6 +97,7 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 				icon={REPO_PROVIDERS[sourceType].icon}
 				label={REPO_PROVIDERS[sourceType].label}
 				detail={summary}
+				repositoryUrl={getRepositoryUrl(compose)}
 				onChange={canEdit ? () => setEditing(true) : undefined}
 			>
 				{canEdit && <ShowConvertedCompose composeId={composeId} />}
@@ -111,50 +114,43 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 	}
 
 	return (
-		<div className="flex flex-col gap-4 rounded-lg border p-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<SourceKindTabs value={kind} options={KINDS} onChange={setKind} />
-				<div className="flex items-center gap-3">
+		<CancelSourceContext.Provider
+			value={summary ? () => setEditing(false) : undefined}
+		>
+			<div className="flex flex-col gap-4 rounded-lg border p-4">
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					<SourceKindTabs value={kind} options={KINDS} onChange={setKind} />
 					<ShowConvertedCompose composeId={composeId} />
-					{summary && (
-						<button
-							type="button"
-							onClick={() => setEditing(false)}
-							className="text-sm text-muted-foreground hover:text-foreground"
-						>
-							Cancel
-						</button>
-					)}
 				</div>
+				{kind === "repository" && (
+					<>
+						<RepoProviderSelect
+							value={activeProvider}
+							connected={connected}
+							onChange={setProvider}
+						/>
+						{activeProvider === "github" && (
+							<SaveGithubProviderCompose composeId={composeId} />
+						)}
+						{activeProvider === "gitlab" && (
+							<SaveGitlabProviderCompose composeId={composeId} />
+						)}
+						{activeProvider === "bitbucket" && (
+							<SaveBitbucketProviderCompose composeId={composeId} />
+						)}
+						{activeProvider === "gitea" && (
+							<SaveGiteaProviderCompose composeId={composeId} />
+						)}
+						{activeProvider === "azure-devops" && (
+							<SaveAzureDevopsProvider id={composeId} type="compose" />
+						)}
+						{activeProvider === "git" && (
+							<SaveGitProviderCompose composeId={composeId} />
+						)}
+					</>
+				)}
+				{kind === "raw" && <ComposeFileEditor composeId={composeId} />}
 			</div>
-			{kind === "repository" && (
-				<>
-					<RepoProviderSelect
-						value={activeProvider}
-						connected={connected}
-						onChange={setProvider}
-					/>
-					{activeProvider === "github" && (
-						<SaveGithubProviderCompose composeId={composeId} />
-					)}
-					{activeProvider === "gitlab" && (
-						<SaveGitlabProviderCompose composeId={composeId} />
-					)}
-					{activeProvider === "bitbucket" && (
-						<SaveBitbucketProviderCompose composeId={composeId} />
-					)}
-					{activeProvider === "gitea" && (
-						<SaveGiteaProviderCompose composeId={composeId} />
-					)}
-					{activeProvider === "azure-devops" && (
-						<SaveAzureDevopsProvider id={composeId} type="compose" />
-					)}
-					{activeProvider === "git" && (
-						<SaveGitProviderCompose composeId={composeId} />
-					)}
-				</>
-			)}
-			{kind === "raw" && <ComposeFileEditor composeId={composeId} />}
-		</div>
+		</CancelSourceContext.Provider>
 	);
 };

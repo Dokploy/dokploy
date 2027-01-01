@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Pencil } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import {
 	AzureDevopsIcon,
 	BitbucketIcon,
@@ -141,21 +141,34 @@ export const SourceSummary = ({
 	icon,
 	label,
 	detail,
+	repositoryUrl,
 	onChange,
 	children,
 }: {
 	icon: ReactNode;
 	label: string;
 	detail: string;
+	repositoryUrl?: string;
 	onChange?: () => void;
 	children?: ReactNode;
 }) => (
-	<div className="flex items-center gap-3 rounded-lg border px-4 py-3">
+	<div className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3">
 		<span className="text-muted-foreground">{icon}</span>
 		<div className="flex min-w-0 flex-1 items-baseline gap-2">
 			<span className="shrink-0 text-sm font-medium">{label}</span>
 			<span className="truncate text-sm text-muted-foreground">{detail}</span>
 		</div>
+		{repositoryUrl && (
+			<a
+				href={repositoryUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				className="flex shrink-0 items-center gap-1 rounded-sm text-sm text-muted-foreground outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+			>
+				{icon}
+				<span className="@max-xl:sr-only">View Repository</span>
+			</a>
+		)}
 		{children}
 		{onChange && (
 			<Button variant="outline" size="sm" onClick={onChange}>
@@ -229,3 +242,18 @@ export const RepoProviderSelect = ({
 		</Link>
 	</div>
 );
+
+/** Set while an already configured source is being changed, so its form can offer to go back. */
+export const CancelSourceContext = createContext<(() => void) | undefined>(
+	undefined,
+);
+
+export const CancelSourceButton = () => {
+	const cancel = useContext(CancelSourceContext);
+	if (!cancel) return null;
+	return (
+		<Button type="button" variant="secondary" onClick={cancel}>
+			Cancel
+		</Button>
+	);
+};

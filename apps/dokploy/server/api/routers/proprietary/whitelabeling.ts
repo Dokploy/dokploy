@@ -99,6 +99,10 @@ export const whitelabelingRouter = createTRPCRouter({
 				loginLogoLightUrl: null,
 				faviconLightUrl: null,
 				dualModeBranding: false,
+				loginHeading: null,
+				loginDescription: null,
+				loginTagline: null,
+				loginLogos: [],
 			},
 		});
 

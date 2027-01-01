@@ -104,6 +104,7 @@ export const ShowSchedules = ({ id, scheduleType = "application" }: Props) => {
 								<Row
 									key={schedule.scheduleId}
 									dimmed={!schedule.enabled}
+									stackActions
 									title={<span className="truncate">{schedule.name}</span>}
 									meta={
 										<>
@@ -111,7 +112,7 @@ export const ShowSchedules = ({ id, scheduleType = "application" }: Props) => {
 												{schedule.cronExpression}
 											</span>
 											{schedule.command && (
-												<span className="font-mono">
+												<span className="font-mono @max-[30rem]:hidden">
 													{" · "}
 													{schedule.command}
 												</span>

@@ -1608,8 +1608,15 @@
     {
       "idx": 229,
       "version": "7",
-      "when": 1798406151746,
-      "tag": "0229_application_gpu_count",
+      "when": 1798629392513,
+      "tag": "0229_project_icon",
+      "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1798819789840,
+      "tag": "0230_application_gpu_count",
       "breakpoints": true
     }
   ]

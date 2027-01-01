@@ -4,7 +4,11 @@ import {
 	duplicateEnvironment,
 	filterEnvironmentServices,
 	findEnvironmentById,
+	findEnvironmentConnections,
 	findEnvironmentsByProjectId,
+	findEnvironmentUsage,
+	findEnvironmentVolumeSizes,
+	findEnvironmentWithLastDeployments,
 	IS_CLOUD,
 	updateEnvironmentById,
 } from "@dokploy/server";
@@ -15,16 +19,19 @@ import {
 	checkEnvironmentCreationPermission,
 	checkEnvironmentDeletionPermission,
 	checkPermission,
+	checkServiceCreationAccess,
 	findMemberByUserId,
 	hasPermission,
 } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { projectRouter } from "@/server/api/routers/project";
 import {
 	createTRPCRouter,
 	protectedProcedure,
 	requireSensitiveVerification,
+	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import { assertEnvironmentLimit } from "@/server/api/utils/plan-limits";
@@ -37,6 +44,35 @@ import {
 	environments,
 	projects,
 } from "@/server/db/schema";
+
+/** Which services of an environment the user may see. Throws when that is none of them. */
+const getServiceFilter = async (
+	ctx: {
+		user: { id: string; role: string };
+		session: { activeOrganizationId: string };
+	},
+	environmentId: string,
+) => {
+	const environment = await findEnvironmentById(environmentId);
+	const forbidden = new TRPCError({
+		code: "FORBIDDEN",
+		message: "You are not allowed to access this environment",
+	});
+	if (environment.project.organizationId !== ctx.session.activeOrganizationId) {
+		throw forbidden;
+	}
+	if (ctx.user.role === "owner" || ctx.user.role === "admin") {
+		return () => true;
+	}
+	const { accessedEnvironments, accessedServices } = await findMemberByUserId(
+		ctx.user.id,
+		ctx.session.activeOrganizationId,
+	);
+	if (!accessedEnvironments.includes(environment.environmentId)) {
+		throw forbidden;
+	}
+	return (serviceId: string) => accessedServices.includes(serviceId);
+};
 
 export const environmentRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -84,7 +120,9 @@ export const environmentRouter = createTRPCRouter({
 	one: protectedProcedure
 		.input(apiFindOneEnvironment)
 		.query(async ({ input, ctx }) => {
-			const environment = await findEnvironmentById(input.environmentId);
+			const environment = await findEnvironmentWithLastDeployments(
+				input.environmentId,
+			);
 			if (!(await hasPermission(ctx, { domain: ["read"] }))) {
 				for (const service of [
 					...environment.applications,
@@ -125,6 +163,33 @@ export const environmentRouter = createTRPCRouter({
 			}
 
 			return environment;
+		}),
+
+	connections: protectedProcedure
+		.input(apiFindOneEnvironment)
+		.query(async ({ input, ctx }) => {
+			return findEnvironmentConnections(
+				input.environmentId,
+				await getServiceFilter(ctx, input.environmentId),
+			);
+		}),
+
+	usage: withPermission("monitoring", "read")
+		.input(apiFindOneEnvironment)
+		.query(async ({ input, ctx }) => {
+			return findEnvironmentUsage(
+				input.environmentId,
+				await getServiceFilter(ctx, input.environmentId),
+			);
+		}),
+
+	volumeSizes: withPermission("monitoring", "read")
+		.input(apiFindOneEnvironment)
+		.query(async ({ input, ctx }) => {
+			return findEnvironmentVolumeSizes(
+				input.environmentId,
+				await getServiceFilter(ctx, input.environmentId),
+			);
 		}),
 
 	byProjectId: protectedProcedure
@@ -304,11 +369,13 @@ export const environmentRouter = createTRPCRouter({
 					});
 				}
 
+				let source = environment;
 				if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
-					const { accessedEnvironments } = await findMemberByUserId(
-						ctx.user.id,
-						ctx.session.activeOrganizationId,
-					);
+					const { accessedEnvironments, accessedServices } =
+						await findMemberByUserId(
+							ctx.user.id,
+							ctx.session.activeOrganizationId,
+						);
 
 					if (!accessedEnvironments.includes(environment.environmentId)) {
 						throw new TRPCError({
@@ -316,15 +383,71 @@ export const environmentRouter = createTRPCRouter({
 							message: "You are not allowed to duplicate this environment",
 						});
 					}
+					source = filterEnvironmentServices(environment, accessedServices);
 				}
 
 				await checkEnvironmentCreationPermission(ctx, environment.projectId);
+
+				const selectedServices = [
+					...source.applications.map((s) => ({
+						id: s.applicationId,
+						type: "application" as const,
+					})),
+					...source.compose.map((s) => ({
+						id: s.composeId,
+						type: "compose" as const,
+					})),
+					...source.libsql.map((s) => ({
+						id: s.libsqlId,
+						type: "libsql" as const,
+					})),
+					...source.mariadb.map((s) => ({
+						id: s.mariadbId,
+						type: "mariadb" as const,
+					})),
+					...source.mongo.map((s) => ({
+						id: s.mongoId,
+						type: "mongo" as const,
+					})),
+					...source.mysql.map((s) => ({
+						id: s.mysqlId,
+						type: "mysql" as const,
+					})),
+					...source.postgres.map((s) => ({
+						id: s.postgresId,
+						type: "postgres" as const,
+					})),
+					...source.redis.map((s) => ({
+						id: s.redisId,
+						type: "redis" as const,
+					})),
+				];
+				if (selectedServices.length > 0) {
+					await checkServiceCreationAccess(ctx, environment);
+				}
 
 				const duplicatedEnvironment = await duplicateEnvironment(
 					input,
 					ctx.user.id,
 				);
 				await addNewEnvironment(ctx, duplicatedEnvironment.environmentId);
+				if (selectedServices.length > 0) {
+					await projectRouter
+						.createCaller(ctx)
+						.duplicate({
+							sourceEnvironmentId: duplicatedEnvironment.environmentId,
+							name: duplicatedEnvironment.name,
+							selectedServices,
+							duplicateInSameProject: true,
+						})
+						.catch(async (error) => {
+							// Refuses to delete it if some services were already copied.
+							await deleteEnvironment(
+								duplicatedEnvironment.environmentId,
+							).catch(() => {});
+							throw error;
+						});
+				}
 				await audit(ctx, {
 					action: "create",
 					resourceType: "environment",

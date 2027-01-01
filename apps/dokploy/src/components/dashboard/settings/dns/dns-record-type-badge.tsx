@@ -22,7 +22,7 @@ interface Props {
 export const DnsRecordTypeBadge = ({ type, className }: Props) => (
 	<span
 		className={cn(
-			"inline-flex h-6 min-w-16 shrink-0 items-center justify-center rounded-md px-2 font-mono text-[12px] font-semibold tracking-wide ring-1 ring-inset",
+			"inline-flex h-6 min-w-16 shrink-0 items-center justify-center rounded-md px-2 font-mono text-[11px] font-semibold tracking-wide ring-1 ring-inset",
 			recordTypeStyles[type.toUpperCase()] ??
 				"bg-foreground/5 text-muted-foreground ring-foreground/15",
 			className,

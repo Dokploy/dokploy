@@ -9,6 +9,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Label } from "~/components/ui/label";
@@ -147,14 +148,11 @@ export const ShowServers = () => {
 			);
 
 	return (
-		<section className="flex flex-col gap-3">
-			<div className="flex flex-col gap-0.5">
-				<h3 className="m-0 font-medium text-[16px]">Servers</h3>
-				<p className="m-0 text-xs text-muted-foreground">
-					Pick the providers each server ships to and deploy its agent. Services
-					deployed earlier need a redeploy to ship their logs.
-				</p>
-			</div>
+		<StackedCard
+			title="Servers"
+			description="Pick the providers each server ships to and deploy its agent. Services deployed earlier need a redeploy to ship their logs."
+			className="p-0"
+		>
 			{isPending ? (
 				<ListLoader rows={2} />
 			) : !visibleTargets?.length ? (
@@ -313,6 +311,6 @@ export const ShowServers = () => {
 					})}
 				</RowList>
 			)}
-		</section>
+		</StackedCard>
 	);
 };

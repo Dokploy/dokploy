@@ -46,6 +46,7 @@ func main() {
 		}
 	}
 
+	host.info.OS = docker.OS(ctx)
 	host.Collect()
 	if _, err := docker.Collect(ctx); err != nil {
 		log.Printf("docker: %v", err)

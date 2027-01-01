@@ -9,6 +9,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 import { HandleDestinations } from "./handle-destinations";
@@ -28,18 +29,20 @@ export const ShowDestinations = () => {
 		return (
 			<div className="flex flex-col gap-4">
 				<ToggleS3EnvAuth />
-				<EmptyState
-					icon={FolderUp}
-					title="No S3 destinations yet"
-					description="Add an S3-compatible bucket to store database and volume backups."
-					action={addButton}
-				/>
+				<StackedCard title="Destinations" className="p-0">
+					<EmptyState
+						icon={FolderUp}
+						title="No S3 destinations yet"
+						description="Add an S3-compatible bucket to store database and volume backups."
+						action={addButton}
+					/>
+				</StackedCard>
 			</div>
 		);
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-3">
 			<ToggleS3EnvAuth />
 			<ListToolbar count={data.length} noun="destination">
 				{addButton}

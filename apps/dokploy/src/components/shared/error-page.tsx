@@ -63,7 +63,7 @@ export function ErrorPage({ statusCode, error, onRetry }: Props) {
 										<summary className="cursor-pointer text-xs text-muted-foreground">
 											Stack trace
 										</summary>
-										<pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-all font-mono text-[12px] text-muted-foreground">
+										<pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] text-muted-foreground">
 											{stack}
 										</pre>
 									</details>
@@ -77,7 +77,7 @@ export function ErrorPage({ statusCode, error, onRetry }: Props) {
 								</Button>
 							)}
 							<Link
-								to="/projects"
+								to="/home"
 								className={buttonVariants({
 									variant: "secondary",
 									className: "flex flex-row gap-2",

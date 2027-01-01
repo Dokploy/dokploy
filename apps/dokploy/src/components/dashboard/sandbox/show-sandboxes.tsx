@@ -82,7 +82,7 @@ const ShowSandboxes = ({
 							<button
 								type="button"
 								onClick={() => onOpen(sandbox.sandboxId)}
-								className="truncate text-left hover:underline"
+								className="truncate text-left after:absolute after:inset-0"
 							>
 								{sandbox.name}
 							</button>

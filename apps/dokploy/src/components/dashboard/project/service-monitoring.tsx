@@ -1,5 +1,6 @@
 import { ComposeMonitoring } from "~/components/dashboard/monitoring/container/show-compose-monitoring";
 import { ContainerMonitoring } from "~/components/dashboard/monitoring/container/show-container-monitoring";
+import { ListLoader } from "~/components/shared/list-states";
 
 interface Props {
 	appName: string;
@@ -13,8 +14,9 @@ export const ServiceMonitoring = ({
 	serviceId,
 	serverId,
 	composeType,
-}: Props) =>
-	composeType ? (
+}: Props) => {
+	if (!appName) return <ListLoader rows={4} />;
+	return composeType ? (
 		<ComposeMonitoring
 			appName={appName}
 			appType={composeType}
@@ -28,3 +30,4 @@ export const ServiceMonitoring = ({
 			serverId={serverId || undefined}
 		/>
 	);
+};

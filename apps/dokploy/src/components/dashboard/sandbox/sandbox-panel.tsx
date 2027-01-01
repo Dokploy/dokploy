@@ -101,7 +101,7 @@ export const SandboxPanel = ({ sandboxId, onClose }: Props) => {
 								}}
 							>
 								<Button
-									variant="ghost"
+									variant="outline"
 									size="icon-sm"
 									className="text-muted-foreground hover:text-destructive"
 									aria-label="Delete sandbox"
@@ -113,7 +113,7 @@ export const SandboxPanel = ({ sandboxId, onClose }: Props) => {
 					</div>
 				</div>
 
-				<div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border px-4 py-3 sm:grid-cols-4">
+				<div className="grid grid-cols-2 gap-x-6 gap-y-3 app-sheet px-4 py-3 sm:grid-cols-4">
 					<Field
 						label="Server"
 						value={data?.server?.name ?? "Dokploy Server"}

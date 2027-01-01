@@ -242,7 +242,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 			{isFetching && !health && (
 				<div
 					aria-busy="true"
-					className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border p-4 md:grid-cols-3"
+					className="grid grid-cols-2 gap-x-6 gap-y-4 app-sheet p-4 md:grid-cols-3"
 				>
 					{Array.from({ length: 6 }, (_, i) => (
 						<div key={i} className="flex flex-col gap-2">
@@ -260,7 +260,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 			{stats && !health?.error && (
 				<div
 					className={cn(
-						"grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border p-4 transition-opacity md:grid-cols-3",
+						"grid grid-cols-2 gap-x-6 gap-y-4 app-sheet p-4 transition-opacity md:grid-cols-3",
 						isFetching && "opacity-50",
 					)}
 				>
@@ -344,7 +344,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 						language="shell"
 						disabled
 						lineWrapping
-						wrapperClassName="h-48 rounded-lg border border-border"
+						wrapperClassName="h-48 app-sheet"
 					/>
 				</section>
 			)}

@@ -246,14 +246,12 @@ function SessionRow({
 				</>
 			}
 			meta={
-				<span className="flex min-w-0 items-center gap-1.5">
+				<span className="max-sm:whitespace-normal [&>span+span]:ml-1.5">
 					<span className="font-mono">{session.ipAddress || "Unknown IP"}</span>
 					{showUser && (
 						<>
 							<span className="text-muted-foreground/70">·</span>
-							<span className="truncate" title={session.email}>
-								{name}
-							</span>
+							<span title={session.email}>{name}</span>
 						</>
 					)}
 					<span className="text-muted-foreground/70">·</span>

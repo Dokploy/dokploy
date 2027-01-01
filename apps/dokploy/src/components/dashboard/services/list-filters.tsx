@@ -1,4 +1,4 @@
-import { ListFilter, SearchIcon } from "lucide-react";
+import { ListFilter, SearchIcon, X } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -21,7 +21,7 @@ const CHIP =
 	"flex h-9 items-center gap-1.5 rounded-md border px-3 font-sans text-[11px] uppercase tracking-[0.08em] transition-colors";
 const CHIP_OFF =
 	"border-input text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground";
-const CHIP_ON = "border-border bg-foreground/10 text-foreground";
+const CHIP_ON = "border-muted-foreground/40 bg-foreground/10 text-foreground";
 
 interface Props extends ListProps {
 	placeholder?: string;
@@ -39,7 +39,7 @@ export const SearchBox = ({
 	onSearchChange,
 	placeholder,
 }: ListProps & { placeholder: string }) => (
-	<div className="relative w-full max-w-xs">
+	<div className="relative w-full min-w-0 sm:max-w-xs">
 		<Input
 			value={search.q ?? ""}
 			onChange={(e) => onSearchChange({ q: e.target.value || undefined })}
@@ -59,9 +59,12 @@ export const ListFilters = ({
 	filters = [],
 }: Props) => {
 	const activeCount = filters.filter(({ key }) => search[key]).length;
+	const activeStatus = statuses.find(
+		({ value }) => value && value === search.status,
+	);
 
 	return (
-		<div className="flex flex-wrap items-center gap-2">
+		<div className="flex items-center gap-2 max-sm:flex-wrap">
 			{placeholder && (
 				<SearchBox
 					search={search}
@@ -69,26 +72,51 @@ export const ListFilters = ({
 					placeholder={placeholder}
 				/>
 			)}
-			{statuses.map(({ value, label, count }) => (
-				<button
-					key={label}
-					type="button"
-					aria-pressed={search.status === value}
-					onClick={() => onSearchChange({ status: value })}
-					className={cn(CHIP, search.status === value ? CHIP_ON : CHIP_OFF)}
-				>
-					{label}
-					{count !== undefined && (
-						<span className="tabular-nums opacity-60">{count}</span>
+			<Select
+				value={search.status ?? "all"}
+				onValueChange={(value) =>
+					onSearchChange({ status: value === "all" ? undefined : value })
+				}
+			>
+				<SelectTrigger
+					// Its own slot keeps the form field styles off, so it matches the Filter button.
+					data-slot="status-filter"
+					size="sm"
+					aria-label="Status"
+					className={cn(
+						CHIP,
+						"min-w-0 flex-1 px-3 sm:w-36 sm:flex-none",
+						placeholder && "sm:ml-auto",
+						activeStatus
+							? [CHIP_ON, "dark:bg-foreground/10 dark:hover:bg-foreground/10"]
+							: [CHIP_OFF, "dark:bg-transparent dark:hover:bg-transparent"],
 					)}
-				</button>
-			))}
+				>
+					<span className="truncate">{activeStatus?.label ?? "Status"}</span>
+				</SelectTrigger>
+				<SelectContent>
+					{statuses.map(({ value, label, count }) => (
+						<SelectItem key={label} value={value ?? "all"}>
+							{label}
+							{count !== undefined && (
+								<span className="tabular-nums text-muted-foreground">
+									{count}
+								</span>
+							)}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
 			{filters.length > 0 && (
 				<Popover>
 					<PopoverTrigger asChild>
 						<button
 							type="button"
-							className={cn(CHIP, activeCount > 0 ? CHIP_ON : CHIP_OFF)}
+							className={cn(
+								CHIP,
+								"max-sm:flex-1 sm:flex-none",
+								activeCount > 0 ? CHIP_ON : CHIP_OFF,
+							)}
 						>
 							<ListFilter className="size-3.5" />
 							Filter
@@ -97,7 +125,11 @@ export const ListFilters = ({
 							)}
 						</button>
 					</PopoverTrigger>
-					<PopoverContent className="flex w-72 flex-col gap-4" align="start">
+					<PopoverContent
+						className="flex w-72 flex-col gap-4"
+						align={placeholder ? "end" : "start"}
+						collisionPadding={16}
+					>
 						{filters.map(({ key, label, all, options }) => (
 							<div key={key} className="flex flex-col gap-1.5">
 								<Label htmlFor={`filter-${key}`}>{label}</Label>
@@ -125,8 +157,8 @@ export const ListFilters = ({
 						))}
 						{activeCount > 0 && (
 							<Button
-								variant="ghost"
-								size="sm"
+								variant="outline"
+								className="w-full"
 								onClick={() =>
 									onSearchChange({
 										project: undefined,
@@ -137,6 +169,7 @@ export const ListFilters = ({
 									})
 								}
 							>
+								<X className="size-4" />
 								Clear filters
 							</Button>
 						)}

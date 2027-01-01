@@ -26,7 +26,7 @@ export const ServerConnectionGate = ({
 	if (isPending) return <ConnectingState label="Connecting to the server" />;
 	if (error) {
 		return (
-			<div className="rounded-lg border border-border">
+			<div className="app-sheet">
 				<ErrorState
 					message={error.message}
 					onRetry={() => refetch()}

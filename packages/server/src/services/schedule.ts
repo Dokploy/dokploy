@@ -148,25 +148,26 @@ export const findScheduleById = async (scheduleId: string) => {
 		where: eq(schedules.scheduleId, scheduleId),
 		with: {
 			application: {
-				columns: {
-					applicationId: true,
-					appName: true,
-					serverId: true,
-				},
+				columns: { applicationId: true, appName: true, serverId: true },
 				with: {
 					environment: {
-						with: {
-							project: true,
-						},
+						columns: { environmentId: true },
+						with: { project: { columns: { organizationId: true } } },
 					},
 				},
 			},
 			compose: {
+				columns: {
+					composeId: true,
+					name: true,
+					appName: true,
+					composeType: true,
+					serverId: true,
+				},
 				with: {
 					environment: {
-						with: {
-							project: true,
-						},
+						columns: { environmentId: true },
+						with: { project: { columns: { organizationId: true } } },
 					},
 				},
 			},
@@ -176,11 +177,7 @@ export const findScheduleById = async (scheduleId: string) => {
 			mongo: databaseScheduleRelation,
 			redis: databaseScheduleRelation,
 			libsql: databaseScheduleRelation,
-			server: {
-				with: {
-					organization: true,
-				},
-			},
+			server: { columns: { organizationId: true } },
 		},
 	});
 
@@ -218,7 +215,7 @@ export const findScheduleOrganizationId = async (scheduleId: string) => {
 		return database.environment.project.organizationId;
 	}
 	if (schedule?.server) {
-		return schedule?.server?.organization?.id;
+		return schedule.server.organizationId;
 	}
 	if (schedule?.organizationId) {
 		return schedule.organizationId;

@@ -209,7 +209,7 @@ export const DnsRecordPanel = ({
 					<span className="text-xs text-muted-foreground">{zoneName}</span>
 				</div>
 				<Button
-					variant="ghost"
+					variant="outline"
 					size="icon-sm"
 					onClick={onClose}
 					aria-label="Close panel"

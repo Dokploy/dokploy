@@ -385,10 +385,8 @@ export const userRouter = createTRPCRouter({
 							backups: {
 								with: {
 									destination: { columns: { encryptionKey: false } },
-									deployments: true,
 								},
 							},
-							apiKeys: true,
 						},
 					},
 				},

@@ -39,6 +39,8 @@ export const DatabaseDeploy = ({
 
 	const handlers = {
 		onData(log: string) {
+			// The first line, sent right after the server marks the service as running.
+			if (log.startsWith("Starting ")) utils.environment.one.invalidate();
 			if (log.startsWith("Error:")) {
 				setDeploying(false);
 				setFailed(true);

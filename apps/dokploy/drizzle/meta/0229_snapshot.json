@@ -1,5 +1,5 @@
 {
-  "id": "9d8a5390-7b44-4f9e-ae63-04c03eb8a502",
+  "id": "0c0cf070-7df8-4c09-b229-4b4d57c0faca",
   "prevId": "49115742-cd45-41bc-9374-f0abb49ce390",
   "version": "7",
   "dialect": "postgresql",
@@ -1396,13 +1396,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "gpuCount": {
-          "name": "gpuCount",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "shmSize": {
           "name": "shmSize",
@@ -8262,6 +8255,12 @@
         },
         "description": {
           "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "icon": {
+          "name": "icon",
           "type": "text",
           "primaryKey": false,
           "notNull": false

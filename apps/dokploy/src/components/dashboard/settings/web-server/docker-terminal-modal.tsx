@@ -1,6 +1,7 @@
 import { Loader2, X } from "lucide-react";
 import type React from "react";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { resolveContainerSelection } from "~/components/dashboard/docker/logs/utils";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -38,16 +39,14 @@ interface Props {
 	serviceId?: string;
 }
 
-export const DockerTerminalModal = ({
-	children,
+const ContainerTerminal = ({
 	appName,
 	serverId,
 	appType,
 	serviceId,
-}: Props) => {
+}: Omit<Props, "children">) => {
 	const [containerId, setContainerId] = useState<string | undefined>();
-	const [mainDialogOpen, setMainDialogOpen] = useState(false);
-	const { data, isPending, isFetching } =
+	const { data, isPending, isFetchedAfterMount } =
 		api.docker.getContainersByAppNameMatch.useQuery(
 			{
 				appName,
@@ -55,10 +54,76 @@ export const DockerTerminalModal = ({
 				serverId,
 			},
 			{
-				enabled: !!appName && mainDialogOpen,
+				enabled: !!appName,
 				staleTime: 0,
 			},
 		);
+
+	// The list refetches while the terminal is open (window focus, polling in other views).
+	// Changing the container ends the shell, so only do it when that container is gone.
+	useEffect(() => {
+		if (isFetchedAfterMount && data && data.length > 0) {
+			setContainerId((currentContainerId) =>
+				resolveContainerSelection(currentContainerId, data),
+			);
+		}
+	}, [data, isFetchedAfterMount]);
+
+	return (
+		<>
+			<Select
+				onValueChange={setContainerId}
+				value={containerId}
+				// Until the first fetch ends, the list is cached and may have removed containers.
+				disabled={!isFetchedAfterMount}
+			>
+				<SelectTrigger>
+					{isPending ? (
+						<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground">
+							<span>Loading...</span>
+							<Loader2 className="animate-spin size-4" />
+						</div>
+					) : (
+						<SelectValue placeholder="Select a container" />
+					)}
+				</SelectTrigger>
+				<SelectContent>
+					<SelectGroup>
+						{data?.map((container) => (
+							<SelectItem
+								key={container.containerId}
+								value={container.containerId}
+							>
+								{container.name} ({container.containerId}){" "}
+								<Badge variant={badgeStateColor(container.state)}>
+									{container.state}
+								</Badge>
+							</SelectItem>
+						))}
+						<SelectLabel>Containers ({data?.length})</SelectLabel>
+					</SelectGroup>
+				</SelectContent>
+			</Select>
+			<Suspense>
+				<Terminal
+					serverId={serverId || ""}
+					id="terminal"
+					containerId={containerId || "select-a-container"}
+					serviceId={serviceId}
+				/>
+			</Suspense>
+		</>
+	);
+};
+
+export const DockerTerminalModal = ({
+	children,
+	appName,
+	serverId,
+	appType,
+	serviceId,
+}: Props) => {
+	const [mainDialogOpen, setMainDialogOpen] = useState(false);
 	const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
 	const handleMainDialogOpenChange = (open: boolean) => {
@@ -78,12 +143,6 @@ export const DockerTerminalModal = ({
 		setConfirmDialogOpen(false);
 	};
 
-	useEffect(() => {
-		if (data && data?.length > 0) {
-			setContainerId(data[0]?.containerId);
-		}
-	}, [data]);
-
 	return (
 		<Dialog open={mainDialogOpen} onOpenChange={handleMainDialogOpenChange}>
 			<DialogTrigger asChild>{children}</DialogTrigger>
@@ -97,44 +156,12 @@ export const DockerTerminalModal = ({
 						Open a shell in one of this service's containers.
 					</DialogDescription>
 				</DialogHeader>
-				<Select onValueChange={setContainerId} value={containerId}>
-					<SelectTrigger>
-						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
-						) : (
-							<SelectValue placeholder="Select a container" />
-						)}
-					</SelectTrigger>
-					<SelectContent>
-						<SelectGroup>
-							{data?.map((container) => (
-								<SelectItem
-									key={container.containerId}
-									value={container.containerId}
-								>
-									{container.name} ({container.containerId}){" "}
-									<Badge variant={badgeStateColor(container.state)}>
-										{container.state}
-									</Badge>
-								</SelectItem>
-							))}
-							<SelectLabel>Containers ({data?.length})</SelectLabel>
-						</SelectGroup>
-					</SelectContent>
-				</Select>
-				<Suspense>
-					<Terminal
-						serverId={serverId || ""}
-						id="terminal"
-						containerId={
-							isFetching ? undefined : containerId || "select-a-container"
-						}
-						serviceId={serviceId}
-					/>
-				</Suspense>
+				<ContainerTerminal
+					appName={appName}
+					appType={appType}
+					serverId={serverId}
+					serviceId={serviceId}
+				/>
 				<Dialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
 					<DialogContent onEscapeKeyDown={(event) => event.preventDefault()}>
 						<DialogHeader>

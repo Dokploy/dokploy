@@ -7,7 +7,7 @@ export const Route = createFileRoute("/_app/settings/")({
 	beforeLoad: ({ search }) => {
 		throw redirect({
 			to: "/settings/$section",
-			params: { section: search.section ?? "profile" },
+			params: { section: search.section ?? "users" },
 			replace: true,
 		});
 	},

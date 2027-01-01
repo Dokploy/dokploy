@@ -2,8 +2,9 @@
 
 import { Link } from "@tanstack/react-router";
 import { KeyRound, Loader2, Lock, Mail } from "lucide-react";
+import { EmptyState } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
-import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 interface EnterpriseFeatureLockedProps {
@@ -19,60 +20,51 @@ export function EnterpriseFeatureLocked({
 	ctaLabel = "Add license",
 	compact = false,
 }: EnterpriseFeatureLockedProps) {
-	return (
-		<div
-			className={cn(
-				"flex flex-col items-center rounded-xl border border-dashed text-center",
-				compact ? "gap-3 px-4 py-6" : "gap-4 px-6 py-12",
-			)}
-		>
-			<div
-				className={cn(
-					"flex items-center justify-center rounded-lg border bg-card shadow-xs",
-					compact ? "size-9" : "size-11",
-				)}
-			>
-				<Lock
-					className={cn(
-						"text-muted-foreground",
-						compact ? "size-4" : "size-[18px]",
-					)}
+	const actions = (
+		<>
+			<Button asChild size="sm">
+				<Link to="/settings/$section" params={{ section: "license" }}>
+					<KeyRound />
+					{ctaLabel}
+				</Link>
+			</Button>
+			<Button asChild variant="ghost" size="sm">
+				<a href="https://dokploy.com/contact" target="_blank" rel="noreferrer">
+					<Mail />
+					Contact us ↗
+				</a>
+			</Button>
+		</>
+	);
+
+	if (!compact) {
+		return (
+			<StackedCard title="Enterprise" className="p-0">
+				<EmptyState
+					icon={Lock}
+					title={title}
+					description={description}
+					action={actions}
 				/>
+			</StackedCard>
+		);
+	}
+
+	return (
+		<div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-6 text-center">
+			<div className="flex size-9 items-center justify-center rounded-lg border bg-card shadow-xs">
+				<Lock className="size-4 text-muted-foreground" />
 			</div>
 			<div className="flex max-w-md flex-col items-center gap-1.5">
-				<span className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+				<span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
 					Enterprise
 				</span>
-				<span
-					className={cn(
-						"font-medium text-foreground",
-						compact ? "text-sm" : "text-base",
-					)}
-				>
-					{title}
-				</span>
-				<span className="text-[14px] leading-relaxed text-muted-foreground">
+				<span className="text-sm font-medium text-foreground">{title}</span>
+				<span className="text-[13px] leading-relaxed text-muted-foreground">
 					{description}
 				</span>
 			</div>
-			<div className="flex items-center gap-2 pt-1">
-				<Button asChild size="sm">
-					<Link to="/settings/$section" params={{ section: "license" }}>
-						<KeyRound />
-						{ctaLabel}
-					</Link>
-				</Button>
-				<Button asChild variant="ghost" size="sm">
-					<a
-						href="https://dokploy.com/contact"
-						target="_blank"
-						rel="noreferrer"
-					>
-						<Mail />
-						Contact us ↗
-					</a>
-				</Button>
-			</div>
+			<div className="flex items-center gap-2 pt-1">{actions}</div>
 		</div>
 	);
 }

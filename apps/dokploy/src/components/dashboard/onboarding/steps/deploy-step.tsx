@@ -192,7 +192,7 @@ export const DeployStep = ({ environmentId, onNext }: Props) => {
 				{isDone && deploying.url && (
 					<div className="flex items-center gap-2.5 rounded-lg border border-border bg-background py-1.5 pr-1.5 pl-3.5">
 						<span className="size-2 shrink-0 rounded-full bg-green-600 dark:bg-green-500" />
-						<span className="min-w-0 flex-1 truncate font-sans text-[14px]">
+						<span className="min-w-0 flex-1 truncate font-sans text-[13px]">
 							{deploying.url}
 						</span>
 						<div className="flex shrink-0 items-center gap-1">

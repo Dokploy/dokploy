@@ -6,9 +6,10 @@ import {
 	Database,
 	FolderIcon,
 	GlobeIcon,
+	House,
 	RocketIcon,
 	ServerIcon,
-	SettingsIcon,
+	User,
 } from "lucide-react";
 import React from "react";
 import { SETTINGS_SECTION_META } from "~/components/dashboard/settings/section-meta";
@@ -32,6 +33,7 @@ import {
 	CommandList,
 	CommandSeparator,
 } from "~/components/ui/command";
+import { isSearchShortcut } from "~/lib/search-shortcut";
 import { SIGN_IN_REQUIREMENT_PATH } from "~/lib/sign-in-requirement";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -84,10 +86,9 @@ export const SearchCommand = () => {
 
 	React.useEffect(() => {
 		const down = (e: KeyboardEvent) => {
-			if (e.code === "KeyJ" && (e.metaKey || e.ctrlKey)) {
-				e.preventDefault();
-				setOpen((open) => !open);
-			}
+			if (!isSearchShortcut(e)) return;
+			e.preventDefault();
+			setOpen((open) => !open);
 		};
 
 		document.addEventListener("keydown", down);
@@ -209,6 +210,10 @@ export const SearchCommand = () => {
 				</CommandGroup>
 				<CommandSeparator />
 				<CommandGroup heading="Go to">
+					<CommandItem onSelect={() => go(() => navigate({ to: "/home" }))}>
+						<House className="size-4 shrink-0 text-muted-foreground" />
+						Home
+					</CommandItem>
 					<CommandItem onSelect={() => go(() => navigate({ to: "/projects" }))}>
 						<FolderIcon className="size-4 shrink-0 text-muted-foreground" />
 						Projects
@@ -222,7 +227,7 @@ export const SearchCommand = () => {
 							onSelect={() => go(() => navigate({ to: "/services" }))}
 						>
 							<Boxes className="size-4 shrink-0 text-muted-foreground" />
-							Services
+							Overview
 						</CommandItem>
 					)}
 					{permissions?.deployment.read && (
@@ -255,14 +260,13 @@ export const SearchCommand = () => {
 						onSelect={() =>
 							go(() =>
 								navigate({
-									to: "/settings/$section",
-									params: { section: "profile" },
+									to: "/profile/setting",
 								}),
 							)
 						}
 					>
-						<SettingsIcon className="size-4 shrink-0 text-muted-foreground" />
-						Settings
+						<User className="size-4 shrink-0 text-muted-foreground" />
+						Profile
 					</CommandItem>
 				</CommandGroup>
 			</CommandList>

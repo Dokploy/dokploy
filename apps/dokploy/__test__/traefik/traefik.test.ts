@@ -29,7 +29,6 @@ const baseApp: ApplicationNested = {
 	args: [],
 	rollbackRegistryId: "",
 	rollbackRegistry: null,
-	deployments: [],
 	cleanCache: false,
 	applicationStatus: "done",
 	gpuCount: 0,
@@ -75,6 +74,7 @@ const baseApp: ApplicationNested = {
 		description: "",
 		projectId: "",
 		project: {
+			icon: null,
 			env: "",
 			organizationId: "",
 			assignedTo: null,

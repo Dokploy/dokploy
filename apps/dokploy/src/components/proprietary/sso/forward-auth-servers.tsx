@@ -12,6 +12,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -198,85 +199,83 @@ export const ForwardAuthServers = () => {
 	};
 
 	return (
-		<div className="flex flex-col gap-3">
-			<div className="min-w-0">
-				<p className="text-sm font-medium">Application authentication</p>
-				<p className="text-xs text-muted-foreground">
-					Put apps behind an OIDC login. Deploy the auth proxy on each server
-					that needs it.
-				</p>
-			</div>
-
-			{isPending || !enabled ? (
-				<ListLoader rows={2} />
-			) : (
-				<RowList>
-					{servers?.map((srv) => {
-						const key = keyOf(srv.serverId);
-						const domain = srv.authDomain;
-						return (
-							<Row
-								key={key}
-								title={<span className="truncate">{srv.name}</span>}
-								meta={
-									domain ? (
-										<span className="font-mono">
-											{srv.https ? "https://" : "http://"}
-											{domain}
-										</span>
-									) : (
-										"No auth domain"
-									)
-								}
-								status={
-									srv.status === "running" ? (
-										<StatusPill tone="success">Running</StatusPill>
-									) : srv.status === "stopped" ? (
-										<StatusPill>Not deployed</StatusPill>
-									) : (
-										<StatusPill tone="warning">Unknown</StatusPill>
-									)
-								}
-								actions={
-									<>
-										<Button
-											variant="ghost"
-											size="sm"
-											onClick={() =>
-												setDeployTarget({
-													serverId: srv.serverId,
-													name: srv.name,
-												})
-											}
-										>
-											<Settings />
-											{srv.status === "running" ? "Configure" : "Set up"}
-										</Button>
-										{srv.status === "running" && (
-											<DialogAction
-												title="Remove authentication proxy"
-												description="Domains on this server protected with SSO will stop requiring authentication until re-enabled. Continue?"
-												type="destructive"
-												onClick={() => handleRemove(srv.serverId)}
+		<>
+			<StackedCard
+				title="Application authentication"
+				description="Put apps behind an OIDC login. Deploy the auth proxy on each server that needs it."
+				className="p-0"
+			>
+				{isPending || !enabled ? (
+					<ListLoader rows={2} />
+				) : (
+					<RowList>
+						{servers?.map((srv) => {
+							const key = keyOf(srv.serverId);
+							const domain = srv.authDomain;
+							return (
+								<Row
+									key={key}
+									title={<span className="truncate">{srv.name}</span>}
+									meta={
+										domain ? (
+											<span className="font-mono">
+												{srv.https ? "https://" : "http://"}
+												{domain}
+											</span>
+										) : (
+											"No auth domain"
+										)
+									}
+									status={
+										srv.status === "running" ? (
+											<StatusPill tone="success">Running</StatusPill>
+										) : srv.status === "stopped" ? (
+											<StatusPill>Not deployed</StatusPill>
+										) : (
+											<StatusPill tone="warning">Unknown</StatusPill>
+										)
+									}
+									actions={
+										<>
+											<Button
+												variant="ghost"
+												size="sm"
+												onClick={() =>
+													setDeployTarget({
+														serverId: srv.serverId,
+														name: srv.name,
+													})
+												}
 											>
-												<Button
-													variant="ghost"
-													size="icon-sm"
-													className="text-muted-foreground hover:text-destructive"
-													aria-label="Remove proxy"
-													isLoading={isRemoving}
+												<Settings />
+												{srv.status === "running" ? "Configure" : "Set up"}
+											</Button>
+											{srv.status === "running" && (
+												<DialogAction
+													title="Remove authentication proxy"
+													description="Domains on this server protected with SSO will stop requiring authentication until re-enabled. Continue?"
+													type="destructive"
+													onClick={() => handleRemove(srv.serverId)}
 												>
-													<Trash2 className="size-3.5" />
-												</Button>
-											</DialogAction>
-										)}
-									</>
-								}
-							/>
-						);
-					})}
-				</RowList>
-			)}
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														className="text-muted-foreground hover:text-destructive"
+														aria-label="Remove proxy"
+														isLoading={isRemoving}
+													>
+														<Trash2 className="size-3.5" />
+													</Button>
+												</DialogAction>
+											)}
+										</>
+									}
+								/>
+							);
+						})}
+					</RowList>
+				)}
+			</StackedCard>
 
 			<Dialog
 				open={!!deployTarget}
@@ -476,6 +475,6 @@ export const ForwardAuthServers = () => {
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-		</div>
+		</>
 	);
 };

@@ -5,10 +5,12 @@ import {
 	toServerId,
 } from "~/components/dashboard/infrastructure/sections";
 import { ServerConnectionGate } from "~/components/dashboard/infrastructure/server-connection-gate";
+import { ListLoader } from "~/components/shared/list-states";
 
 export const Route = createFileRoute("/_app/infrastructure/$serverId/docker")({
 	beforeLoad: ({ context, params }) =>
 		guardSection(context.trpc, params.serverId, "docker"),
+	pendingComponent: ListLoader,
 	component: Page,
 });
 

@@ -1,5 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ProjectPage } from "~/components/dashboard/project/project-page";
+import { ProjectSkeleton } from "~/components/layouts/page-skeletons";
+import { readProjectView } from "~/lib/project-view";
 
 export const Route = createFileRoute("/_app/project/$projectId")({
 	validateSearch: (
@@ -37,11 +39,19 @@ export const Route = createFileRoute("/_app/project/$projectId")({
 				?.environmentId ??
 			(environments.find((e) => e.isDefault) ?? environments[0])?.environmentId;
 		if (environmentId) {
-			await context.trpc.environment.one
-				.ensureData({ environmentId })
-				.catch(() => null);
+			await Promise.all([
+				context.trpc.environment.one
+					.ensureData({ environmentId })
+					.catch(() => null),
+				// The canvas can't place its cards without them.
+				readProjectView() === "canvas" &&
+					context.trpc.environment.connections
+						.ensureData({ environmentId })
+						.catch(() => null),
+			]);
 		}
 	},
+	pendingComponent: ProjectSkeleton,
 	component: Page,
 });
 

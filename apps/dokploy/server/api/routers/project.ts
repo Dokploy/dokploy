@@ -39,9 +39,9 @@ import {
 	addNewEnvironment,
 	addNewProject,
 	addNewService,
-	assertEnvironmentAccess,
 	checkPermission,
 	checkProjectAccess,
+	checkServiceCreationAccess,
 	checkServicePermissionAndAccess,
 	findMemberByUserId,
 	getDomainRestriction,
@@ -83,7 +83,6 @@ import {
 	redis,
 	serviceType,
 } from "@/server/db/schema";
-import { cancelDatabaseSchedules } from "@/server/utils/backup";
 import { getBillingStatus, hasPlanAccess } from "@/server/utils/billing";
 
 export const projectRouter = createTRPCRouter({
@@ -759,16 +758,6 @@ export const projectRouter = createTRPCRouter({
 					});
 				}
 				await checkProjectAccess(ctx, "delete", input.projectId);
-				await cancelDatabaseSchedules(
-					currentProject.environments.flatMap((environment) => [
-						...environment.postgres.map(({ postgresId }) => postgresId),
-						...environment.mysql.map(({ mysqlId }) => mysqlId),
-						...environment.mariadb.map(({ mariadbId }) => mariadbId),
-						...environment.mongo.map(({ mongoId }) => mongoId),
-						...environment.redis.map(({ redisId }) => redisId),
-						...environment.libsql.map(({ libsqlId }) => libsqlId),
-					]),
-				);
 				const deletedProject = await deleteProject(input.projectId);
 
 				await audit(ctx, {
@@ -859,7 +848,15 @@ export const projectRouter = createTRPCRouter({
 		)
 		.mutation(async ({ ctx, input }) => {
 			try {
-				await checkProjectAccess(ctx, "create");
+				const sourceEnvironment = input.duplicateInSameProject
+					? await findEnvironmentById(input.sourceEnvironmentId)
+					: null;
+
+				if (sourceEnvironment) {
+					await checkServiceCreationAccess(ctx, sourceEnvironment);
+				} else {
+					await checkProjectAccess(ctx, "create");
+				}
 
 				if (input.includeServices) {
 					for (const service of input.selectedServices || []) {
@@ -867,40 +864,6 @@ export const projectRouter = createTRPCRouter({
 							service: ["read"],
 						});
 					}
-				}
-
-				const sourceEnvironment = input.duplicateInSameProject
-					? await findEnvironmentById(input.sourceEnvironmentId)
-					: null;
-
-				if (
-					input.duplicateInSameProject &&
-					sourceEnvironment?.project.organizationId !==
-						ctx.session.activeOrganizationId
-				) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not authorized to access this project",
-					});
-				}
-
-				if (
-					input.duplicateInSameProject &&
-					sourceEnvironment &&
-					ctx.user.role !== "owner" &&
-					ctx.user.role !== "admin"
-				) {
-					const { accessedProjects } = await findMemberByUserId(
-						ctx.user.id,
-						ctx.session.activeOrganizationId,
-					);
-					if (!accessedProjects.includes(sourceEnvironment.project.projectId)) {
-						throw new TRPCError({
-							code: "UNAUTHORIZED",
-							message: "You don't have access to this project",
-						});
-					}
-					await assertEnvironmentAccess(ctx, sourceEnvironment.environmentId);
 				}
 
 				for (const service of input.includeServices
@@ -958,7 +921,6 @@ export const projectRouter = createTRPCRouter({
 									ports,
 									registry,
 									redirects,
-									previewDeployments,
 									mounts,
 									appName,
 									refreshToken,
@@ -993,7 +955,8 @@ export const projectRouter = createTRPCRouter({
 
 								for (const domain of domains) {
 									if (!isDomainAllowed(restriction, domain)) continue;
-									const { domainId, ...rest } = domain;
+									// An enabled copy would take the original's traffic right away.
+									const { domainId, ...rest } = { ...domain, enabled: false };
 									await createDomain({
 										...rest,
 										applicationId: newApplication.applicationId,
@@ -1080,7 +1043,8 @@ export const projectRouter = createTRPCRouter({
 
 								for (const domain of domains) {
 									if (!isDomainAllowed(restriction, domain)) continue;
-									const { domainId, ...rest } = domain;
+									// An enabled copy would take the original's traffic right away.
+									const { domainId, ...rest } = { ...domain, enabled: false };
 									await createDomain({
 										...rest,
 										composeId: newCompose.composeId,

@@ -45,7 +45,7 @@ export const ShowRedirects = ({ applicationId }: Props) => {
 						action={addButton}
 					/>
 				) : (
-					<div className="overflow-hidden rounded-lg border border-border">
+					<div className="overflow-hidden app-sheet">
 						{data?.redirects.map((redirect) => (
 							<div
 								key={redirect.redirectId}
@@ -62,7 +62,7 @@ export const ShowRedirects = ({ applicationId }: Props) => {
 										{redirect.permanent ? "Permanent" : "Temporary"}
 									</span>
 								</div>
-								<div className="flex shrink-0 items-center gap-0.5">
+								<div className="app-row-actions flex shrink-0 items-center">
 									<HandleRedirect
 										redirectId={redirect.redirectId}
 										applicationId={applicationId}

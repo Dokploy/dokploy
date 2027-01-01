@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { SquareTerminal, X } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { Button } from "~/components/ui/button";
 import {
@@ -55,6 +55,7 @@ export const DockerTerminalModal = ({
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
+					<SquareTerminal />
 					{children}
 				</DropdownMenuItem>
 			</DialogTrigger>

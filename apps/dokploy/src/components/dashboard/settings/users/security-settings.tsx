@@ -28,7 +28,7 @@ export const SecuritySettings = () => {
 	};
 
 	return (
-		<div className="divide-y divide-border rounded-lg border border-border">
+		<div className="divide-y divide-border app-sheet">
 			<div className="flex items-center justify-between gap-6 px-4 py-3">
 				<div className="flex min-w-0 flex-col gap-0.5">
 					<Label htmlFor="sensitive-action-verification">

@@ -23,6 +23,7 @@ export interface HealthCheckSwarm {
 	Interval?: number | undefined;
 	Timeout?: number | undefined;
 	StartPeriod?: number | undefined;
+	StartInterval?: number | undefined;
 	Retries?: number | undefined;
 }
 
@@ -107,6 +108,7 @@ export const HealthCheckSwarmSchema = z
 		Interval: z.number().optional(),
 		Timeout: z.number().optional(),
 		StartPeriod: z.number().optional(),
+		StartInterval: z.number().optional(),
 		Retries: z.number().optional(),
 	})
 	.strict();
@@ -146,7 +148,7 @@ export const PlacementSwarmSchema = z
 
 export const UpdateConfigSwarmSchema = z
 	.object({
-		Parallelism: z.number(),
+		Parallelism: z.number().default(1),
 		Delay: z.number().optional(),
 		FailureAction: z.string().optional(),
 		Monitor: z.number().optional(),

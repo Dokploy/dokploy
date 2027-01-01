@@ -136,7 +136,7 @@ export const SandboxConsole = ({ sandboxId, enabled, workdir }: Props) => {
 						: "sandbox is not running"}
 				</span>
 				<Button
-					variant="ghost"
+					variant="outline"
 					size="icon-sm"
 					className="ml-auto text-muted-foreground"
 					aria-label="Clear"

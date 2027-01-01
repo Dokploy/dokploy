@@ -57,7 +57,7 @@ export const Route = createFileRoute("/onboarding")({
 			!status?.shouldShowOnboarding &&
 			!status?.requiresPlan
 		) {
-			throw redirect({ to: "/projects" });
+			throw redirect({ to: "/home" });
 		}
 	},
 	loader: async ({ context }) => {
@@ -122,7 +122,7 @@ function Onboarding() {
 					: (data.onboardingStep ?? "path"),
 			);
 		} else if (!data.shouldShowOnboarding && !data.requiresPlan) {
-			navigate({ to: "/projects", replace: true });
+			navigate({ to: "/home", replace: true });
 			return;
 		}
 		navigate({ to: "/onboarding", search: {}, replace: true });

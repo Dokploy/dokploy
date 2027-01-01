@@ -25,6 +25,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 type NetworkRow = inferRouterOutputs<AppRouter>["network"]["all"][number];
@@ -131,10 +132,10 @@ export const ShowNetworks = ({ serverId }: Props) => {
 
 	return (
 		<div className="flex w-full flex-col gap-3">
-			<div className="flex flex-wrap items-center gap-2">
+			<div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2">
 				{!!networks?.length && (
 					<>
-						<div className="w-full max-w-xs">
+						<div className="w-full max-w-xs max-sm:col-span-2 max-sm:max-w-none">
 							<Input
 								placeholder="Search by name, subnet or gateway"
 								value={globalFilter}
@@ -142,7 +143,7 @@ export const ShowNetworks = ({ serverId }: Props) => {
 							/>
 						</div>
 						<Select value={driverFilter} onValueChange={setDriverFilter}>
-							<SelectTrigger className="w-[140px]">
+							<SelectTrigger className="w-[140px] max-sm:w-full">
 								<SelectValue placeholder="Driver" />
 							</SelectTrigger>
 							<SelectContent>
@@ -153,12 +154,17 @@ export const ShowNetworks = ({ serverId }: Props) => {
 						</Select>
 					</>
 				)}
-				<div className="ml-auto flex items-center gap-2">
+				<div
+					className={cn(
+						"ml-auto flex items-center gap-2 max-sm:contents max-sm:*:h-10",
+						// On phones the add button sits next to the driver filter, above the other two.
+						!!networks?.length && "max-sm:[&>:not(:last-child)]:order-1",
+					)}
+				>
 					{!!networks?.length && (
 						<Button
-							variant="ghost"
+							variant="outline"
 							size="sm"
-							className="text-muted-foreground"
 							isLoading={isVerifying}
 							onClick={onVerify}
 						>
@@ -180,7 +186,7 @@ export const ShowNetworks = ({ serverId }: Props) => {
 					description="Create a Docker network, or sync the ones that already exist on this server."
 				/>
 			) : !sorted.length ? (
-				<p className="rounded-lg border border-border px-4 py-6 text-center text-sm text-muted-foreground">
+				<p className="app-sheet px-4 py-6 text-center text-sm text-muted-foreground">
 					No networks match your filters.
 				</p>
 			) : (
@@ -191,6 +197,7 @@ export const ShowNetworks = ({ serverId }: Props) => {
 						return (
 							<Row
 								key={network.networkId}
+								nowrap={!missing}
 								title={
 									<>
 										<span className="truncate">{network.name}</span>

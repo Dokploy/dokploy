@@ -37,7 +37,7 @@ export const ShowTraefikSystem = ({ serverId }: Props) => {
 			{isLoading ? (
 				<div
 					aria-busy="true"
-					className="flex min-h-[640px] flex-col overflow-hidden rounded-lg border border-border lg:flex-row"
+					className="flex min-h-[640px] flex-col overflow-hidden app-sheet lg:flex-row"
 				>
 					<div className="flex w-full shrink-0 flex-col gap-3 border-b border-border p-4 lg:w-64 lg:border-r lg:border-b-0">
 						{[28, 20, 24].map((w) => (
@@ -56,7 +56,7 @@ export const ShowTraefikSystem = ({ serverId }: Props) => {
 					description="Traefik's files appear here once the server is set up."
 				/>
 			) : directories?.length ? (
-				<div className="flex min-h-[640px] flex-col overflow-hidden rounded-lg border border-border lg:flex-row">
+				<div className="flex min-h-[640px] flex-col overflow-hidden app-sheet lg:flex-row">
 					<Tree
 						data={directories}
 						className="w-full shrink-0 border-b border-border lg:w-64 lg:border-r lg:border-b-0"

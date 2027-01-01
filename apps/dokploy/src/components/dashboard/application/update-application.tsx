@@ -1,9 +1,12 @@
+import { serviceIconSchema } from "@dokploy/server/utils/project-icon-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { PenBoxIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { AppIdField } from "~/components/dashboard/shared/app-id-field";
+import { ServiceIconField } from "~/components/dashboard/shared/service-icon-field";
 import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
@@ -31,6 +34,7 @@ const updateApplicationSchema = z.object({
 		message: "Name is required",
 	}),
 	description: z.string().optional(),
+	icon: serviceIconSchema,
 });
 
 type UpdateApplication = z.infer<typeof updateApplicationSchema>;
@@ -55,24 +59,28 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 	const form = useForm<UpdateApplication>({
 		defaultValues: {
 			description: data?.description ?? "",
+			icon: data?.icon ?? "",
 			name: data?.name ?? "",
 		},
 		resolver: zodResolver(updateApplicationSchema),
 	});
 	useEffect(() => {
-		if (data) {
+		// Also on opening, so changes that were cancelled don't come back.
+		if (data && isOpen) {
 			form.reset({
 				description: data.description ?? "",
+				icon: data.icon ?? "",
 				name: data.name,
 			});
 		}
-	}, [data, form, form.reset]);
+	}, [data, isOpen, form, form.reset]);
 
 	const onSubmit = async (formData: UpdateApplication) => {
 		await mutateAsync({
 			name: formData.name,
 			applicationId: applicationId,
 			description: formData.description || "",
+			icon: formData.icon === (data?.icon ?? "") ? undefined : formData.icon,
 		})
 			.then(() => {
 				toast.success("Application updated successfully");
@@ -149,6 +157,18 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 										</FormItem>
 									)}
 								/>
+								<FormField
+									control={form.control}
+									name="icon"
+									render={({ field }) => (
+										<ServiceIconField
+											type="application"
+											value={field.value}
+											onChange={field.onChange}
+										/>
+									)}
+								/>
+								<AppIdField appName={data?.appName} />
 								<DialogFooter>
 									<Button
 										type="button"

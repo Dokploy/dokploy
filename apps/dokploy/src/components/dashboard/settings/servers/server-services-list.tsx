@@ -105,7 +105,7 @@ export const ServerServicesList = ({
 						{serviceTypeLabel[service.type]}
 					</Badge>
 				</div>
-				<div className="flex shrink-0 items-center gap-1">
+				<div className="app-row-actions flex shrink-0 items-center">
 					<a href={service.url} target="_blank" rel="noopener">
 						<Button variant="ghost" size="icon" className="h-8 w-8">
 							<ExternalLink className="h-4 w-4" />

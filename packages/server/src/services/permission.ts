@@ -140,9 +140,8 @@ const authorizeMember = async (
 			([resource, actions]) =>
 				(actions as string[]).every(
 					(action) =>
-						!!(overrides[resource] as Record<string, boolean> | undefined)?.[
-							action
-						],
+						role.authorize({ [resource]: [action] }).success ||
+						!!overrides[resource]?.[action],
 				),
 		);
 		if (allGranted) {

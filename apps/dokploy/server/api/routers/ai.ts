@@ -34,6 +34,7 @@ import {
 	templateDomainInput,
 } from "@dokploy/server/services/permission";
 import { findProjectById } from "@dokploy/server/services/project";
+import { generateAnswer } from "@dokploy/server/utils/ai/generate-answer";
 import {
 	getProviderHeaders,
 	getProviderName,
@@ -330,16 +331,12 @@ export const aiRouter = createTRPCRouter({
 					});
 				}
 
-				const provider = await selectAIProvider(aiSettings);
-				const { generateText } = await import("ai");
-				const model = provider(aiSettings.model);
-
 				const contextLabel =
 					input.context === "build" ? "build/deployment" : "runtime/container";
 
-				const result = await generateText({
-					model,
-					prompt: `You are a DevOps engineer analyzing ${contextLabel} logs. Analyze the following logs and provide:
+				const analysis = await generateAnswer(
+					aiSettings,
+					`You are a DevOps engineer analyzing ${contextLabel} logs. Analyze the following logs and provide:
 
 1. **Summary**: A brief summary of what's happening
 2. **Issues Found**: Any errors, warnings, or problems detected
@@ -350,9 +347,9 @@ Be concise and practical. Focus on the most important issues. If the logs look h
 
 Logs:
 ${input.logs}`,
-				});
+				);
 
-				return { analysis: result.text };
+				return { analysis };
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
