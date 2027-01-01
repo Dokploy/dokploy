@@ -17,7 +17,7 @@ import {
 import { hasValidLicense } from "@dokploy/server/services/proprietary/license-key";
 import { execAsyncRemote } from "@dokploy/server/utils/process/execAsync";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNotNull } from "drizzle-orm";
 import type { z } from "zod";
 
 export type Server = typeof server.$inferSelect;
@@ -285,13 +285,14 @@ export const updateServerById = async (
 	serverId: string,
 	serverData: Partial<Server>,
 ) => {
+	const { agentConfig: _, ...columns } = getTableColumns(server);
 	const result = await db
 		.update(server)
 		.set({
 			...serverData,
 		})
 		.where(eq(server.serverId, serverId))
-		.returning()
+		.returning(columns)
 		.then((res) => res[0]);
 
 	return result;

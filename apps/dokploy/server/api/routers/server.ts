@@ -84,7 +84,7 @@ const toServerOptions = async (
 ) => {
 	await findMemberByUserId(ctx.user.id, ctx.session.activeOrganizationId);
 	if (await hasPermission(ctx, { server: ["read"] })) {
-		return servers;
+		return servers.map(({ agentConfig: _, ...rest }) => rest);
 	}
 	return servers.map(({ serverId, name, ipAddress }) => ({
 		serverId,

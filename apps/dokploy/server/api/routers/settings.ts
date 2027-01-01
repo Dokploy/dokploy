@@ -131,6 +131,12 @@ const resolveTraefikFilePath = (
 const traefikUpdateLocks = new Map<string, symbol>();
 const traefikUpdateErrors = new Map<string, string>();
 
+const withoutSecrets = ({
+	sshPrivateKey: _,
+	agentConfig: __,
+	...settings
+}: NonNullable<Awaited<ReturnType<typeof getWebServerSettings>>>) => settings;
+
 export const settingsRouter = createTRPCRouter({
 	getWebServerSettings: protectedProcedure.query(async () => {
 		if (IS_CLOUD) {
@@ -140,8 +146,7 @@ export const settingsRouter = createTRPCRouter({
 		if (!current) {
 			return current;
 		}
-		const { sshPrivateKey: _, agentConfig: __, ...settings } = current;
-		return settings;
+		return withoutSecrets(current);
 	}),
 	reloadServer: adminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {
@@ -406,7 +411,7 @@ export const settingsRouter = createTRPCRouter({
 				resourceName: "assign-domain-server",
 			});
 			return {
-				...settings,
+				...withoutSecrets(settings),
 				certificateConflicts: await findShadowedHostsSafely(null, {
 					host: input.host,
 				}),
@@ -868,7 +873,7 @@ export const settingsRouter = createTRPCRouter({
 				resourceType: "settings",
 				resourceName: "server-ip",
 			});
-			return settings;
+			return settings && withoutSecrets(settings);
 		}),
 
 	getOpenApiDocument: protectedProcedure.query(

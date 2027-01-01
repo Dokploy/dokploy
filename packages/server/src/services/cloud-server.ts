@@ -87,7 +87,7 @@ export const assertCloudServerCapacity = async () => {
 export const findCloudServerById = async (cloudServerId: string) => {
 	const record = await db.query.cloudServer.findFirst({
 		where: eq(cloudServer.cloudServerId, cloudServerId),
-		with: { server: true },
+		with: { server: { columns: { agentConfig: false } } },
 	});
 	if (!record)
 		throw new TRPCError({
@@ -100,7 +100,7 @@ export const findCloudServerById = async (cloudServerId: string) => {
 export const findCloudServersByOrg = async (organizationId: string) => {
 	return db.query.cloudServer.findMany({
 		where: eq(cloudServer.organizationId, organizationId),
-		with: { server: true },
+		with: { server: { columns: { agentConfig: false } } },
 		orderBy: (t, { desc }) => [desc(t.createdAt)],
 	});
 };

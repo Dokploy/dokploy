@@ -1,10 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ findFirst: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	findFirst: vi.fn(),
+	findMany: vi.fn(),
+	returning: vi.fn(),
+}));
 
 vi.mock("@dokploy/server/db", () => ({
 	db: {
-		query: new Proxy({}, { get: () => ({ findFirst: mocks.findFirst }) }),
+		query: new Proxy(
+			{},
+			{ get: () => ({ findFirst: mocks.findFirst, findMany: mocks.findMany }) },
+		),
+		update: () => ({
+			set: () => ({ where: () => ({ returning: mocks.returning }) }),
+		}),
 	},
 }));
 
@@ -25,6 +35,8 @@ const services = {
 		(await import("@dokploy/server/services/redis")).findRedisById,
 	libsql: async () =>
 		(await import("@dokploy/server/services/libsql")).findLibsqlById,
+	"cloud server": async () =>
+		(await import("@dokploy/server/services/cloud-server")).findCloudServerById,
 };
 
 describe("monitoring token of a server", () => {
@@ -40,4 +52,28 @@ describe("monitoring token of a server", () => {
 			expect(query?.with.server).toEqual({ columns: { agentConfig: false } });
 		},
 	);
+
+	it("is not loaded with the cloud servers of an organization", async () => {
+		mocks.findMany.mockResolvedValue([]);
+		const { findCloudServersByOrg } = await import(
+			"@dokploy/server/services/cloud-server"
+		);
+		await findCloudServersByOrg("org");
+
+		expect(mocks.findMany.mock.calls[0]?.[0].with.server).toEqual({
+			columns: { agentConfig: false },
+		});
+	});
+
+	it("is not returned after updating a server", async () => {
+		mocks.returning.mockResolvedValue([{}]);
+		const { updateServerById } = await import(
+			"@dokploy/server/services/server"
+		);
+		await updateServerById("id", { name: "new" });
+
+		const [columns] = mocks.returning.mock.calls[0] ?? [];
+		expect(columns).toHaveProperty("serverId");
+		expect(columns).not.toHaveProperty("agentConfig");
+	});
 });
