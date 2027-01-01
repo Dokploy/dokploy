@@ -3,14 +3,20 @@ import path, { join } from "node:path";
 import { paths } from "@dokploy/server/constants";
 import type { Application } from "@dokploy/server/services/application";
 import { findServerById } from "@dokploy/server/services/server";
-import { readValidDirectory } from "@dokploy/server/wss/utils";
 import AdmZip from "adm-zip";
+import { quote } from "shell-quote";
 import { Client, type SFTPWrapper } from "ssh2";
 import {
 	recreateDirectory,
 	recreateDirectoryRemote,
 } from "../filesystem/directory";
 import { execAsyncRemote } from "../process/execAsync";
+
+// Letters and digits in any script, plus the punctuation common in file names.
+// This only rejects control and unusual characters; it is not shell escaping.
+// Names reach a shell only through shell-quote, and SFTP writes use no shell.
+const VALID_FILE_PATH = /^[\p{L}\p{M}\p{N}_/. :[\]+@~(),=%#&'!-]+$/u;
+const MAX_FILE_PATH_LENGTH = 500;
 
 export const unzipDrop = async (zipFile: File, application: Application) => {
 	let sftp: SFTPWrapper | null = null;
@@ -22,11 +28,6 @@ export const unzipDrop = async (zipFile: File, application: Application) => {
 		const targetServerId = application.buildServerId || application.serverId;
 		const { APPLICATIONS_PATH } = paths(!!targetServerId);
 		const outputPath = join(APPLICATIONS_PATH, appName, "code");
-		if (targetServerId) {
-			await recreateDirectoryRemote(outputPath, targetServerId);
-		} else {
-			await recreateDirectory(outputPath);
-		}
 		const arrayBuffer = await zipFile.arrayBuffer();
 		const buffer = Buffer.from(arrayBuffer);
 
@@ -49,9 +50,9 @@ export const unzipDrop = async (zipFile: File, application: Application) => {
 			? rootEntries[0]?.entryName.split("/")[0]
 			: "";
 
-		if (targetServerId) {
-			sftp = await getSFTPConnection(targetServerId);
-		}
+		// Check every entry before touching the existing code, so a bad ZIP
+		// never leaves the application without its previous files.
+		const files: { entry: AdmZip.IZipEntry; fullPath: string }[] = [];
 		for (const entry of zipEntries) {
 			let filePath = entry.entryName;
 
@@ -71,10 +72,19 @@ export const unzipDrop = async (zipFile: File, application: Application) => {
 			const withinOutput =
 				resolvedFull === resolvedOutput ||
 				resolvedFull.startsWith(resolvedOutput + path.sep);
-			if (!withinOutput || !readValidDirectory(fullPath, targetServerId)) {
+			if (!withinOutput) {
 				throw new Error(
 					`Path traversal detected: resolved path escapes output directory: ${filePath}`,
 				);
+			}
+
+			if (fullPath.length > MAX_FILE_PATH_LENGTH) {
+				throw new Error(`File path is too long: ${filePath}`);
+			}
+
+			// Check the normalized path, so Windows-style "dir\\file" entries pass.
+			if (!VALID_FILE_PATH.test(filePath.replace(/\\/g, "/"))) {
+				throw new Error(`Unsupported character in file name: ${filePath}`);
 			}
 
 			if (isDangerousNode(entry)) {
@@ -83,12 +93,28 @@ export const unzipDrop = async (zipFile: File, application: Application) => {
 				);
 			}
 
+			files.push({ entry, fullPath });
+		}
+
+		if (targetServerId) {
+			await recreateDirectoryRemote(outputPath, targetServerId);
+		} else {
+			await recreateDirectory(outputPath);
+		}
+
+		if (targetServerId) {
+			sftp = await getSFTPConnection(targetServerId);
+		}
+		for (const { entry, fullPath } of files) {
 			if (targetServerId) {
 				if (!entry.isDirectory) {
 					if (sftp === null) throw new Error("No SFTP connection available");
 					try {
 						const dirPath = path.dirname(fullPath);
-						await execAsyncRemote(targetServerId, `mkdir -p "${dirPath}"`);
+						await execAsyncRemote(
+							targetServerId,
+							`mkdir -p ${quote([dirPath])}`,
+						);
 						await uploadFileToServer(sftp, entry.getData(), fullPath);
 					} catch (err) {
 						console.error(`Error uploading file ${fullPath}:`, err);
