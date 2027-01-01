@@ -1,4 +1,7 @@
+import { db } from "@dokploy/server/db";
+import { applications } from "@dokploy/server/db/schema";
 import type { Domain } from "@dokploy/server/services/domain";
+import { eq } from "drizzle-orm";
 import type { ApplicationNested } from "../builders";
 import {
 	createServiceConfig,
@@ -30,6 +33,31 @@ export const removeDomain = (
 	withTraefikConfigLock(application.appName, application.serverId, () =>
 		deleteDomain(application, uniqueKey),
 	);
+
+const inheritSourceRouter = async (
+	previewApp: ApplicationNested,
+	router: HttpRouter,
+) => {
+	const source = await db.query.applications.findFirst({
+		where: eq(applications.applicationId, previewApp.applicationId),
+		columns: { appName: true },
+	});
+	if (!source) return;
+	const config = previewApp.serverId
+		? await loadOrCreateConfigRemote(previewApp.serverId, source.appName)
+		: loadOrCreateConfig(source.appName);
+	const routers = Object.values(config.http?.routers ?? {}).filter((r) =>
+		r.entryPoints?.includes("websecure"),
+	);
+	const middlewares = routers
+		.flatMap((r) => r.middlewares ?? [])
+		.filter((name) => name.endsWith("@file"));
+	router.middlewares = [
+		...new Set([...middlewares, ...(router.middlewares ?? [])]),
+	];
+	const options = routers.find((r) => r.tls?.options)?.tls?.options;
+	if (options) router.tls = { ...router.tls, options };
+};
 
 const applyDomain = async (app: ApplicationNested, domain: Domain) => {
 	const { appName } = app;
@@ -69,6 +97,9 @@ const applyDomain = async (app: ApplicationNested, domain: Domain) => {
 			domain,
 			"websecure",
 		);
+		if (domain.domainType === "preview") {
+			await inheritSourceRouter(app, config.http.routers[routerNameSecure]);
+		}
 	} else {
 		delete config.http.routers[routerNameSecure];
 	}
