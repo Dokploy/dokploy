@@ -68,9 +68,11 @@ export const useLiveServices = (environmentId: string) => {
 		},
 	);
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: queue, dataUpdatedAt: queueUpdatedAt } =
 		api.deployment.queueList.useQuery(undefined, {
 			enabled:
+				isCloud === false &&
 				!!permissions?.deployment.read &&
 				Object.values(held).some(({ queued }) => queued),
 			refetchInterval: QUEUE_REFRESH_MS,
