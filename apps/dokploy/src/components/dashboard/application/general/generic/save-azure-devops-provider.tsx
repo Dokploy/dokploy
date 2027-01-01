@@ -214,11 +214,9 @@ export const SaveAzureDevopsProvider = ({ id, type }: Props) => {
 													!field.value && "text-muted-foreground",
 												)}
 											>
-												{isLoadingRepositories
-													? "Loading...."
-													: field.value
-														? `${project} / ${field.value}`
-														: "Select repository"}
+												{field.value
+													? `${project} / ${field.value}`
+													: "Select repository"}
 												<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 											</Button>
 										</FormControl>
@@ -291,9 +289,7 @@ export const SaveAzureDevopsProvider = ({ id, type }: Props) => {
 													!field.value && "text-muted-foreground",
 												)}
 											>
-												{isLoadingBranches
-													? "Loading...."
-													: field.value || "Select branch"}
+												{field.value || "Select branch"}
 												<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 											</Button>
 										</FormControl>
