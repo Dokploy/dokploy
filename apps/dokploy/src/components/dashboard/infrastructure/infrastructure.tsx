@@ -10,6 +10,8 @@ import {
 	BoxIcon,
 	GlobeIcon,
 	LayersIcon,
+	LayoutGrid,
+	List,
 	Loader2,
 	NetworkIcon,
 	PlusIcon,
@@ -22,9 +24,14 @@ import {
 } from "~/components/dashboard/application/deployments/show-deployment";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
 import { centerInTabBar, TAB_BAR, tabItem } from "~/components/shared/tab-bar";
+import { ViewToggle } from "~/components/shared/view-toggle";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, focusPopup } from "~/components/ui/dialog";
 import { useSoloCard } from "~/hooks/use-solo-card";
+import {
+	readInfrastructureView,
+	saveInfrastructureView,
+} from "~/lib/infrastructure-view";
 import { api } from "~/utils/api";
 import {
 	INFRA_SECTIONS,
@@ -38,6 +45,12 @@ import {
 } from "./sections";
 import { ServerCard } from "./server-card";
 import { ServerHeader } from "./server-header";
+import { ServerList } from "./server-list";
+
+const VIEWS = [
+	{ id: "grid", label: "Grid", icon: LayoutGrid },
+	{ id: "list", label: "List", icon: List },
+] as const;
 
 const sectionOf = (pathname: string) => {
 	const last = pathname.split("/").filter(Boolean).at(-1);
@@ -77,6 +90,7 @@ export const InfrastructurePage = () => {
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { servers } = useInfrastructure(LOCAL_SERVER);
+	const [view, setView] = useState(readInfrastructureView);
 	const { isAddOpen, setIsAddOpen } = useAddServer();
 
 	if (
@@ -100,25 +114,42 @@ export const InfrastructurePage = () => {
 				<h1 className="text-xl font-semibold tracking-[-0.01em]">
 					Infrastructure
 				</h1>
-				{permissions?.server.create && (
-					<>
-						<Button onClick={() => setIsAddOpen(true)}>
-							<PlusIcon className="size-4" />
-							Add Server
-						</Button>
-						<HandleServers open={isAddOpen} onOpenChange={setIsAddOpen} />
-					</>
-				)}
+				<div className="flex items-center gap-3">
+					<ViewToggle
+						label="Servers view"
+						views={VIEWS}
+						value={view}
+						onChange={(next) => {
+							setView(next);
+							saveInfrastructureView(next);
+						}}
+					/>
+					{permissions?.server.create && (
+						<>
+							<Button onClick={() => setIsAddOpen(true)}>
+								<PlusIcon className="size-4" />
+								Add Server
+							</Button>
+							<HandleServers open={isAddOpen} onOpenChange={setIsAddOpen} />
+						</>
+					)}
+				</div>
 			</div>
-			<section
-				aria-label="Servers"
-				className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4"
-			>
-				{!isCloud && <ServerCard />}
-				{servers.map((server) => (
-					<ServerCard key={server.serverId} server={server} />
-				))}
-			</section>
+			{view === "list" ? (
+				<section aria-label="Servers">
+					<ServerList servers={servers} showLocal={!isCloud} />
+				</section>
+			) : (
+				<section
+					aria-label="Servers"
+					className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4"
+				>
+					{!isCloud && <ServerCard />}
+					{servers.map((server) => (
+						<ServerCard key={server.serverId} server={server} />
+					))}
+				</section>
+			)}
 			<Outlet />
 		</div>
 	);
