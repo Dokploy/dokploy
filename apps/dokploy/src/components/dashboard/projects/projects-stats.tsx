@@ -72,7 +72,7 @@ export const ProjectsStats = ({ rows }: Props) => {
 				? "inactive"
 				: checks[i]?.isSuccess
 					? "reachable"
-					: checks[i]?.isError
+					: checks[i]?.errorUpdatedAt
 						? "unreachable"
 						: "checking",
 		),
