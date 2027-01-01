@@ -111,14 +111,20 @@ export const restoreWebServerBackup = async (
 			emit("Restoring filesystem...");
 			emit(`Copying from ${tempDir}/filesystem/* to ${BASE_PATH}/`);
 
-			emit("Cleaning target directory...");
-			await execAsync(`rm -rf "${BASE_PATH}/"*`);
-
+			// The target directory has to exist before it gets cleaned
 			emit("Setting up target directory...");
 			await execAsync(`mkdir -p "${BASE_PATH}"`);
 
+			// Find is used instead of a shell glob so dotfiles are removed too
+			emit("Cleaning target directory...");
+			await execAsync(
+				`find "${BASE_PATH}" -mindepth 1 -maxdepth 1 -exec rm -rf {} +`,
+			);
+
+			// Copy files preserving permissions. The trailing dot copies hidden
+			// files as well, which a glob would skip.
 			emit("Copying files...");
-			await execAsync(`cp -rp "${tempDir}/filesystem/"* "${BASE_PATH}/"`);
+			await execAsync(`cp -rp "${tempDir}/filesystem/." "${BASE_PATH}/"`);
 
 			emit("Starting database restore...");
 

@@ -33,7 +33,7 @@ const destination = {
 } as never;
 
 const isDestructive = (command: string) =>
-	command.startsWith('rm -rf "/etc/dokploy/"') ||
+	command.startsWith('find "/etc/dokploy" ') ||
 	command.includes("DROP DATABASE");
 
 const runRestore = async (respond: (command: string) => string) => {
@@ -139,7 +139,7 @@ describe("web-server restore validates before it wipes", () => {
 
 		expect(outcome).toBe("restored");
 		expect(commands.filter(isDestructive)).toEqual([
-			'rm -rf "/etc/dokploy/"*',
+			'find "/etc/dokploy" -mindepth 1 -maxdepth 1 -exec rm -rf {} +',
 			expect.stringContaining("DROP DATABASE"),
 		]);
 	});
