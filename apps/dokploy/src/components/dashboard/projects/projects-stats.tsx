@@ -15,6 +15,7 @@ import { api } from "~/utils/api";
 import type { ProjectRow } from "./project-services";
 import { summarizeServers } from "./server-summary";
 import { StatusDot } from "./status-dot";
+import { useHomeRefresh } from "./use-home-refresh";
 
 const CARD_LINK =
 	"absolute inset-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -36,10 +37,12 @@ interface Props {
 }
 
 export const ProjectsStats = ({ rows }: Props) => {
+	const refetchInterval = useHomeRefresh();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canReadServers = !!permissions?.server.read;
 	const { data: servers, isError } = api.server.all.useQuery(undefined, {
 		enabled: canReadServers,
+		refetchInterval,
 	});
 
 	const services = rows.flatMap(({ project, services }) =>
@@ -55,7 +58,11 @@ export const ProjectsStats = ({ rows }: Props) => {
 		(servers ?? []).map(({ serverId, serverStatus }) =>
 			t.server.checkConnection(
 				{ serverId },
-				{ ...CONNECTION_CHECK, enabled: serverStatus === "active" },
+				{
+					...CONNECTION_CHECK,
+					enabled: serverStatus === "active",
+					refetchInterval: CONNECTION_CHECK.staleTime,
+				},
 			),
 		),
 	);
