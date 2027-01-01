@@ -54,6 +54,7 @@ export const useResourceActions = () => {
 		Promise.all([
 			utils.project.allForPermissions.invalidate(),
 			utils.project.all.invalidate(),
+			utils.user.all.invalidate(),
 		]);
 
 	const startServices = async (services: ServiceRef[]) => {
