@@ -1,1 +1,1 @@
-ALTER TABLE "application" ADD COLUMN "gpuCount" integer DEFAULT 0 NOT NULL;
+ALTER TABLE "application" ADD COLUMN IF NOT EXISTS "gpuCount" integer DEFAULT 0 NOT NULL;
