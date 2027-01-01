@@ -16,7 +16,9 @@ import {
 	finishRunningDeployment,
 	generateTraefikMeDomain,
 	getAccessibleServerIds,
+	getApplicationGpuAssignments,
 	getContainerLogs,
+	getEligibleSwarmGpuCapacity,
 	getForwardAuthSettings,
 	getHighAvailabilityReplicas,
 	getHighAvailabilityStatus,
@@ -856,6 +858,33 @@ export const applicationRouter = createTRPCRouter({
 				input,
 			);
 
+			if (input.gpuCount !== undefined && input.gpuCount > 0) {
+				const current = await findApplicationById(input.applicationId);
+				if (current.gpuCount !== input.gpuCount) {
+					const placement =
+						input.placementSwarm !== undefined
+							? input.placementSwarm
+							: current.placementSwarm;
+					const capacity = await getEligibleSwarmGpuCapacity(
+						current.serverId || undefined,
+						placement?.Constraints ?? [],
+					);
+					if (capacity.maxGpusPerNode <= 0) {
+						throw new TRPCError({
+							code: "BAD_REQUEST",
+							message:
+								"Enable GPU support on at least one eligible Swarm node before assigning GPUs to an application.",
+						});
+					}
+					if (input.gpuCount > capacity.maxGpusPerNode) {
+						throw new TRPCError({
+							code: "BAD_REQUEST",
+							message: `Requested ${input.gpuCount} GPU${input.gpuCount === 1 ? "" : "s"}, but the eligible Swarm node with the most GPUs advertises ${capacity.maxGpusPerNode}.`,
+						});
+					}
+				}
+			}
+
 			if (
 				input.isPreviewDeploymentsActive !== undefined ||
 				input.previewWildcard !== undefined ||
@@ -1050,6 +1079,15 @@ export const applicationRouter = createTRPCRouter({
 				service: ["read"],
 			});
 			return getHighAvailabilityReplicas(input.applicationId);
+		}),
+
+	gpuAssignments: protectedProcedure
+		.input(apiFindOneApplication)
+		.query(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.applicationId, {
+				service: ["read"],
+			});
+			return getApplicationGpuAssignments(input.applicationId);
 		}),
 
 	setHighAvailability: protectedProcedure

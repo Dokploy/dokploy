@@ -6,6 +6,7 @@ import { resolveServiceNetworks } from "@dokploy/server/services/network";
 import { findRegistryByIdWithCredentials } from "@dokploy/server/services/registry";
 import { calculateServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import type { InferResultType } from "@dokploy/server/types/with";
+import { applyGpuGenericResources } from "@dokploy/server/utils/gpu-setup";
 import type { CreateServiceOptions } from "dockerode";
 import { getRegistryTag, uploadImageRemoteCommand } from "../cluster/upload";
 import { buildDokployLabels } from "../docker/dokploy-labels";
@@ -129,7 +130,14 @@ export const mechanizeDockerContainer = async (
 	const application = await withResolvedVaultRefs(rawApplication);
 	const { appName, env, mounts, shmSize, command, args, ports } = application;
 
-	const resources = await calculateServiceResources(application, "application");
+	const baseResources = await calculateServiceResources(
+		application,
+		"application",
+	);
+	const resources = applyGpuGenericResources(
+		baseResources,
+		application.gpuCount,
+	);
 
 	const volumesMount = generateVolumeMounts(mounts);
 
@@ -288,7 +296,7 @@ export const mechanizeDockerContainer = async (
 		);
 		if (unscheduled) {
 			throw new Error(
-				`Swarm could not start the new version: ${unscheduled.Status.Err}. Lower the memory/CPU reservation or free resources on the server.`,
+				`Swarm could not start the new version: ${unscheduled.Status.Err}. Lower the memory/CPU/GPU reservation or free resources on the server.`,
 			);
 		}
 		const scheduled =

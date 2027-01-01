@@ -5,8 +5,9 @@ export const mechanizePreviewDockerContainer = async (
 	application: ApplicationNested,
 	previewDeploymentId: string,
 ) => {
-	const deployed = await mechanizeDockerContainer(application, (mutate) =>
-		withPreviewDeploymentLock(previewDeploymentId, mutate),
+	const deployed = await mechanizeDockerContainer(
+		{ ...application, gpuCount: 0 },
+		(mutate) => withPreviewDeploymentLock(previewDeploymentId, mutate),
 	);
 	return deployed !== false;
 };

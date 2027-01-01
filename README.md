@@ -60,6 +60,8 @@ curl -sSL https://dokploy.com/install.sh | bash
 
 For detailed documentation, visit [docs.dokploy.com](https://docs.dokploy.com).
 
+For GPU servers, see [GPU support setup and deployment](docs/gpu-support.md).
+
 
 [Github Sponsors](https://github.com/sponsors/Siumauricio)
 

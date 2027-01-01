@@ -5,6 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 type MockCreateServiceOptions = {
 	TaskTemplate?: {
 		LogDriver?: { Name: string; Options?: Record<string, string> };
+		Resources?: {
+			Reservations?: {
+				MemoryBytes?: number;
+				NanoCPUs?: number;
+				GenericResources?: unknown[];
+			};
+		};
 		ContainerSpec?: {
 			HealthCheck?: {
 				Test?: string[];
@@ -168,6 +175,36 @@ describe("mechanizeDockerContainer", () => {
 		expect(settings.TaskTemplate?.ContainerSpec).not.toHaveProperty(
 			"StopGracePeriod",
 		);
+	});
+
+	it("reserves Swarm generic GPU resources when gpuCount is set", async () => {
+		const application = createApplication({ gpuCount: 2 });
+
+		await mechanizeDockerContainer(application);
+
+		const call = createServiceMock.mock.calls[0];
+		if (!call) {
+			throw new Error("createServiceMock should have been called once");
+		}
+		const [settings] = call;
+		expect(
+			settings.TaskTemplate?.Resources?.Reservations?.GenericResources,
+		).toEqual([{ DiscreteResourceSpec: { Kind: "GPU", Value: 2 } }]);
+	});
+
+	it("omits GPU generic resources when gpuCount is zero", async () => {
+		const application = createApplication({ gpuCount: 0 });
+
+		await mechanizeDockerContainer(application);
+
+		const call = createServiceMock.mock.calls[0];
+		if (!call) {
+			throw new Error("createServiceMock should have been called once");
+		}
+		const [settings] = call;
+		expect(
+			settings.TaskTemplate?.Resources?.Reservations?.GenericResources,
+		).toBeUndefined();
 	});
 
 	it("passes ulimits to ContainerSpec when ulimitsSwarm is defined", async () => {

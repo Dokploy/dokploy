@@ -32,6 +32,7 @@ export * from "./services/git-provider";
 export * from "./services/gitea";
 export * from "./services/github";
 export * from "./services/gitlab";
+export * from "./services/gpu-assignments";
 export * from "./services/high-availability";
 export * from "./services/libsql";
 export * from "./services/logs-and-metrics/provider-fetch";

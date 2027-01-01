@@ -8,6 +8,7 @@ const noop = vi.fn();
 
 vi.mock("@dokploy/server", () => ({
 	CLEANUP_CRON_JOB: "0 0 * * *",
+	checkGPUContainerToolkitUpdate: noop,
 	checkGPUStatus: noop,
 	checkPortInUse: noop,
 	checkPostgresHealth: noop,
@@ -27,7 +28,9 @@ vi.mock("@dokploy/server", () => ({
 	getLogCleanupStatus: noop,
 	getUpdateData: mockGetUpdateData,
 	getWebServerSettings: noop,
+	installGPUContainerToolkit: noop,
 	IS_CLOUD: false,
+	listGPUConfigBackups: noop,
 	parseRawConfig: noop,
 	paths: () => ({
 		MAIN_TRAEFIK_PATH: "/tmp",
@@ -45,11 +48,13 @@ vi.mock("@dokploy/server", () => ({
 	readPorts: noop,
 	recreateDirectory: noop,
 	reloadDockerResource: noop,
+	restoreGPUSupport: noop,
 	sendDockerCleanupNotifications: noop,
 	setupGPUSupport: noop,
 	spawnAsync: mockSpawnAsync,
 	startLogCleanup: noop,
 	stopLogCleanup: noop,
+	updateGPUContainerToolkit: noop,
 	updateLetsEncryptEmail: noop,
 	updateServerById: noop,
 	updateServerTraefik: noop,

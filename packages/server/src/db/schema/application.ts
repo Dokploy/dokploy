@@ -141,6 +141,7 @@ export const applications = pgTable("application", {
 		.notNull()
 		.default(false),
 	cpuLimit: text("cpuLimit"),
+	gpuCount: integer("gpuCount").notNull().default(0),
 	shmSize: text("shmSize"),
 	command: text("command"),
 	args: text("args").array(),
@@ -360,6 +361,7 @@ const createSchema = createInsertSchema(applications, {
 	memoryLimit: z.string().optional(),
 	cpuReservation: z.string().optional(),
 	cpuLimit: z.string().optional(),
+	gpuCount: z.number().int().min(0).max(64).optional(),
 	shmSize: optionalShmSizeSchema,
 	dockerImage: z.string().optional(),
 	username: z.string().optional(),
