@@ -58,6 +58,21 @@ const RootDocument = ({ children }: { children: ReactNode }) => (
 		<body className="flex h-full w-full flex-col font-sans">
 			<Providers>{children}</Providers>
 			<Scripts />
+			<script
+				dangerouslySetInnerHTML={{
+					__html: `
+						if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+							window.addEventListener("load", () => {
+								navigator.serviceWorker
+									.register("/sw.js", { scope: "/", updateViaCache: "none" })
+									.catch((error) => {
+										console.warn("PWA: service worker registration failed:", error);
+									});
+							});
+						}
+					`,
+				}}
+			/>
 		</body>
 	</html>
 );
@@ -82,6 +97,7 @@ const documentHead = (props: DocumentProps | undefined) => {
 		],
 		links: [
 			{ rel: "stylesheet", href: appCss },
+			{ rel: "manifest", href: "/manifest.json" },
 			...(props?.faviconLightHref
 				? [
 						{
