@@ -80,6 +80,12 @@ describe("getEnvironmentServices", () => {
 		).toBe("azure-devops");
 	});
 
+	it("names Git URLs and uploads as the source of applications", () => {
+		for (const sourceType of ["git", "drop"]) {
+			expect(services(application({ sourceType }))[0]?.source).toBe(sourceType);
+		}
+	});
+
 	it("reports a build start only while the latest deployment runs", () => {
 		const startedAt = "2026-01-02T10:00:00Z";
 		const buildStart = (status: string) =>

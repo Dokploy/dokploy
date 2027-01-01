@@ -153,7 +153,10 @@ export const getEnvironmentServices = (
 			serverName: s.server?.name,
 			icon: s.icon,
 			domain: s.domains[0]?.host,
-			source: getSource(s),
+			source:
+				s.sourceType === "git" || s.sourceType === "drop"
+					? s.sourceType
+					: getSource(s),
 			volumes: getVolumes(s.mounts),
 			buildStartedAt: getBuildStart(s.deployments[0]),
 			latestDeploymentAt: s.deployments[0]?.startedAt,
