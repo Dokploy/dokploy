@@ -18,7 +18,8 @@ import {
 } from "./utils";
 
 interface ServerThresholdPayload {
-	Type: "CPU" | "Memory";
+	Type: "CPU" | "Memory" | "Disk";
+	Resolved?: boolean;
 	Value: number;
 	Threshold: number;
 	Message: string;
@@ -26,14 +27,8 @@ interface ServerThresholdPayload {
 	ServerName: string;
 }
 
-export const sendServerThresholdNotifications = async (
-	organizationId: string,
-	payload: ServerThresholdPayload,
-) => {
-	const date = new Date(payload.Timestamp);
-	const unixDate = ~~(Number(date) / 1000);
-
-	const notificationList = await db.query.notifications.findMany({
+export const getServerThresholdNotifications = (organizationId: string) =>
+	db.query.notifications.findMany({
 		where: and(
 			eq(notifications.serverThreshold, true),
 			eq(notifications.organizationId, organizationId),
@@ -54,8 +49,23 @@ export const sendServerThresholdNotifications = async (
 		},
 	});
 
+export const sendServerThresholdNotifications = async (
+	recipient:
+		| string
+		| Awaited<ReturnType<typeof getServerThresholdNotifications>>,
+	payload: ServerThresholdPayload,
+) => {
+	const notificationList =
+		typeof recipient === "string"
+			? await getServerThresholdNotifications(recipient)
+			: recipient;
+	const date = new Date(payload.Timestamp);
+	const unixDate = ~~(Number(date) / 1000);
 	const typeEmoji = payload.Type === "CPU" ? "🔲" : "💾";
-	const typeColor = 0xff0000; // Rojo para indicar alerta
+	const resolved = payload.Resolved ?? false;
+	const typeColor = resolved ? 0x16a34a : 0xff0000;
+	const icon = resolved ? "✅" : "⚠️";
+	const title = `Server ${payload.Type} ${resolved ? "Recovered" : "Alert"}`;
 
 	for (const notification of notificationList) {
 		const {
@@ -83,6 +93,7 @@ export const sendServerThresholdNotifications = async (
 					ServerThresholdEmail({
 						serverName: payload.ServerName,
 						type: payload.Type,
+						resolved,
 						value: payload.Value.toFixed(2),
 						threshold: payload.Threshold.toFixed(2),
 						message: payload.Message,
@@ -93,7 +104,7 @@ export const sendServerThresholdNotifications = async (
 				if (email) {
 					await sendEmailNotification(
 						email,
-						`Server ${payload.Type} alert for ${payload.ServerName}`,
+						`${title} for ${payload.ServerName}`,
 						template,
 					);
 				}
@@ -101,7 +112,7 @@ export const sendServerThresholdNotifications = async (
 				if (resend) {
 					await sendResendNotification(
 						resend,
-						`Server ${payload.Type} alert for ${payload.ServerName}`,
+						`${title} for ${payload.ServerName}`,
 						template,
 					);
 				}
@@ -113,10 +124,10 @@ export const sendServerThresholdNotifications = async (
 
 				await sendGotifyNotification(
 					gotify,
-					decorate("⚠️", `Server ${payload.Type} Alert`),
+					decorate(icon, title),
 					`${decorate("🏷️", `Server: ${payload.ServerName}`)}` +
 						`${decorate("📊", `Current Value: ${payload.Value.toFixed(2)}%`)}` +
-						`${decorate("⚠️", `Threshold: ${payload.Threshold.toFixed(2)}%`)}` +
+						`${decorate(icon, `Threshold: ${payload.Threshold.toFixed(2)}%`)}` +
 						`${decorate("📜", `Message: ${payload.Message}`)}` +
 						`${decorate("🕒", `Date: ${date.toLocaleString()}`)}`,
 				);
@@ -125,12 +136,12 @@ export const sendServerThresholdNotifications = async (
 			if (ntfy) {
 				await sendNtfyNotification(
 					ntfy,
-					`Server ${payload.Type} Alert`,
-					"warning",
+					title,
+					resolved ? "white_check_mark" : "warning",
 					"",
 					`🏷️Server: ${payload.ServerName}\n` +
 						`📊Current Value: ${payload.Value.toFixed(2)}%\n` +
-						`⚠️Threshold: ${payload.Threshold.toFixed(2)}%\n` +
+						`${icon}Threshold: ${payload.Threshold.toFixed(2)}%\n` +
 						`📜Message: ${payload.Message}\n` +
 						`🕒Date: ${date.toLocaleString()}`,
 				);
@@ -141,7 +152,7 @@ export const sendServerThresholdNotifications = async (
 					`${discord.decoration ? decoration : ""} ${text}`.trim();
 
 				await sendDiscordNotification(discord, {
-					title: decorate(">", `\`⚠️\` Server ${payload.Type} Alert`),
+					title: decorate(">", `\`${icon}\` ${title}`),
 					color: typeColor,
 					fields: [
 						{
@@ -170,7 +181,7 @@ export const sendServerThresholdNotifications = async (
 							inline: true,
 						},
 						{
-							name: decorate("⚠️", "Threshold"),
+							name: decorate(icon, "Threshold"),
 							value: `${payload.Threshold.toFixed(2)}%`,
 							inline: true,
 						},
@@ -181,7 +192,7 @@ export const sendServerThresholdNotifications = async (
 					],
 					timestamp: date.toISOString(),
 					footer: {
-						text: "Dokploy Server Monitoring Alert",
+						text: "Dokploy Server Monitoring",
 					},
 				});
 			}
@@ -190,7 +201,7 @@ export const sendServerThresholdNotifications = async (
 				await sendTelegramNotification(
 					telegram,
 					`
-				<b>⚠️ Server ${payload.Type} Alert</b>
+				<b>${icon} ${title}</b>
                 <b>Server Name:</b> ${escapeHtml(payload.ServerName)}
 				<b>Type:</b> ${payload.Type}
 				<b>Current Value:</b> ${payload.Value.toFixed(2)}%
@@ -207,8 +218,8 @@ export const sendServerThresholdNotifications = async (
 					channel: channel,
 					attachments: [
 						{
-							color: "#FF0000",
-							pretext: `:warning: *Server ${payload.Type} Alert*`,
+							color: resolved ? "#16A34A" : "#FF0000",
+							pretext: `${resolved ? ":white_check_mark:" : ":warning:"} *${title}*`,
 							fields: [
 								{
 									title: "Server Name",
@@ -247,7 +258,7 @@ export const sendServerThresholdNotifications = async (
 
 			if (mattermost) {
 				await sendMattermostNotification(mattermost, {
-					text: `**⚠️ Server ${payload.Type} Alert**\n\n**Server Name:** ${payload.ServerName}\n**Type:** ${payload.Type}\n**Current Value:** ${payload.Value.toFixed(2)}%\n**Threshold:** ${payload.Threshold.toFixed(2)}%\n**Message:** ${payload.Message}\n**Time:** ${date.toLocaleString()}`,
+					text: `**${icon} ${title}**\n\n**Server Name:** ${payload.ServerName}\n**Type:** ${payload.Type}\n**Current Value:** ${payload.Value.toFixed(2)}%\n**Threshold:** ${payload.Threshold.toFixed(2)}%\n**Message:** ${payload.Message}\n**Time:** ${date.toLocaleString()}`,
 					channel: mattermost.channel,
 					username: mattermost.username || "Dokploy",
 				});
@@ -255,7 +266,7 @@ export const sendServerThresholdNotifications = async (
 
 			if (custom) {
 				await sendCustomNotification(custom, {
-					title: `Server ${payload.Type} Alert`,
+					title,
 					message: payload.Message,
 					serverName: payload.ServerName,
 					type: payload.Type,
@@ -263,7 +274,7 @@ export const sendServerThresholdNotifications = async (
 					threshold: payload.Threshold,
 					timestamp: date.toISOString(),
 					date: date.toLocaleString(),
-					status: "alert",
+					status: resolved ? "resolved" : "alert",
 					alertType: "server-threshold",
 				});
 			}
@@ -288,13 +299,13 @@ export const sendServerThresholdNotifications = async (
 						header: {
 							title: {
 								tag: "plain_text",
-								content: `⚠️ Server ${payload.Type} Alert`,
+								content: `${icon} ${title}`,
 							},
 							subtitle: {
 								tag: "plain_text",
 								content: "",
 							},
-							template: "red",
+							template: resolved ? "green" : "red",
 							padding: "12px 12px 12px 12px",
 						},
 						body: {
@@ -322,7 +333,7 @@ export const sendServerThresholdNotifications = async (
 												},
 												{
 													tag: "markdown",
-													content: `**Alert Message:**\n${payload.Message}`,
+													content: `**Message:**\n${payload.Message}`,
 													text_align: "left",
 													text_size: "normal_v2",
 												},
@@ -348,7 +359,7 @@ export const sendServerThresholdNotifications = async (
 												},
 												{
 													tag: "markdown",
-													content: `**Alert Time:**\n${date.toLocaleString()}`,
+													content: `**Time:**\n${date.toLocaleString()}`,
 													text_align: "left",
 													text_size: "normal_v2",
 												},
@@ -367,14 +378,14 @@ export const sendServerThresholdNotifications = async (
 			if (pushover) {
 				await sendPushoverNotification(
 					pushover,
-					`Server ${payload.Type} Alert`,
+					title,
 					`Server: ${payload.ServerName}\nType: ${payload.Type}\nCurrent: ${payload.Value.toFixed(2)}%\nThreshold: ${payload.Threshold.toFixed(2)}%\nMessage: ${payload.Message}\nTime: ${date.toLocaleString()}`,
 				);
 			}
 
 			if (teams) {
 				await sendTeamsNotification(teams, {
-					title: `⚠️ Server ${payload.Type} Alert`,
+					title: `${icon} ${title}`,
 					facts: [
 						{ name: "Server Name", value: payload.ServerName },
 						{ name: "Type", value: payload.Type },

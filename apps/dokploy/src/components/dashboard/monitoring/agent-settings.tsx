@@ -26,8 +26,22 @@ import {
 import { Input } from "~/components/ui/input";
 import { api } from "~/utils/api";
 
+const thresholdFields = [
+	{ name: "cpu", label: "CPU (%)" },
+	{ name: "memory", label: "Memory (%)" },
+	{ name: "disk", label: "Disk (%)" },
+	{ name: "windowMinutes", label: "Window (min)" },
+] as const;
+
+const percent = z.number().min(0).max(100);
 const schema = z.object({
 	token: z.string().min(1),
+	thresholds: z.object({
+		cpu: percent,
+		memory: percent,
+		disk: percent,
+		windowMinutes: z.number().int().min(1).max(30),
+	}),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -55,6 +69,7 @@ export const AgentSettings = ({ serverId }: Props) => {
 		resolver: zodResolver(schema),
 		defaultValues: {
 			token: "",
+			thresholds: { cpu: 0, memory: 0, disk: 0, windowMinutes: 5 },
 		},
 	});
 
@@ -62,6 +77,12 @@ export const AgentSettings = ({ serverId }: Props) => {
 		if (settings) {
 			form.reset({
 				token: settings.token,
+				thresholds: {
+					cpu: settings.thresholds.cpu,
+					memory: settings.thresholds.memory,
+					disk: settings.thresholds.disk ?? 0,
+					windowMinutes: settings.thresholds.windowMinutes ?? 5,
+				},
 			});
 		}
 	}, [settings, form]);
@@ -75,6 +96,10 @@ export const AgentSettings = ({ serverId }: Props) => {
 			} else {
 				await local.mutateAsync({ agentConfig });
 			}
+			await Promise.all([
+				utils.server.getAgentSettings.invalidate(),
+				utils.admin.getAgentSettings.invalidate(),
+			]);
 			toast.success("Monitoring settings saved and agent redeployed");
 			setTimeout(() => {
 				utils.server.getAgentMetrics.invalidate();
@@ -130,6 +155,44 @@ export const AgentSettings = ({ serverId }: Props) => {
 								</FormItem>
 							)}
 						/>
+						<fieldset className="grid gap-3">
+							<legend className="mb-1 text-sm font-medium">
+								Resource alerts
+							</legend>
+							<p className="text-sm text-muted-foreground">
+								Enable “Server threshold reached” in Notifications to receive
+								alerts when a rolling average exceeds its limit and when it
+								recovers. Set a limit to 0 to disable it.
+							</p>
+							<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+								{thresholdFields.map(({ name, label }) => (
+									<FormField
+										key={name}
+										control={form.control}
+										name={`thresholds.${name}`}
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>{label}</FormLabel>
+												<FormControl>
+													<Input
+														{...field}
+														type="number"
+														min={name === "windowMinutes" ? 1 : 0}
+														max={name === "windowMinutes" ? 30 : 100}
+														step={name === "windowMinutes" ? 1 : "any"}
+														value={Number.isNaN(field.value) ? "" : field.value}
+														onChange={(event) =>
+															field.onChange(event.target.valueAsNumber)
+														}
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								))}
+							</div>
+						</fieldset>
 					</form>
 				</Form>
 				<DialogFooter>

@@ -273,7 +273,7 @@ export const NOTIFICATION_EVENTS = [
 	{
 		name: "serverThreshold",
 		label: "Server threshold reached",
-		scope: "cloud",
+		scope: "all",
 	},
 ] as const;
 
@@ -1629,9 +1629,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 							<span className="app-label">Events</span>
 							<div className="divide-y divide-border rounded-lg border border-border">
 								{NOTIFICATION_EVENTS.filter(
-									(event) =>
-										event.scope === "all" ||
-										(event.scope === "cloud") === !!isCloud,
+									(event) => event.scope === "all" || !isCloud,
 								).map((event) => (
 									<FormField
 										key={event.name}

@@ -1,17 +1,17 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { createServer, type RequestListener, type Server } from "node:http";
 import { db } from "@dokploy/server/db";
-import type { AgentConfig } from "@dokploy/server/db/schema";
+import {
+	type AgentConfig,
+	agentConfigSchema,
+	server,
+	webServerSettings,
+} from "@dokploy/server/db/schema";
 import { getDokployUrl } from "@dokploy/server/services/admin";
-import {
-	findServerById,
-	updateServerById,
-} from "@dokploy/server/services/server";
-import {
-	getWebServerSettings,
-	updateWebServerSettings,
-} from "@dokploy/server/services/web-server-settings";
+import { findServerById } from "@dokploy/server/services/server";
+import { getWebServerSettings } from "@dokploy/server/services/web-server-settings";
 import type { CreateServiceOptions } from "dockerode";
+import { eq } from "drizzle-orm";
 import { Client } from "ssh2";
 import { IS_CLOUD } from "../constants";
 import { getDokployImageTag } from "../services/settings";
@@ -274,10 +274,23 @@ const generateToken = () => {
 	);
 };
 
-const withDefaults = (config: AgentConfig): AgentConfig => ({
-	...config,
-	token: config.token || generateToken(),
-});
+const withDefaults = (
+	current: AgentConfig,
+	settings?: AgentConfig,
+): AgentConfig => {
+	const config = settings ?? current;
+	const active = current.thresholds.active?.filter(
+		(key) => config.thresholds[key],
+	);
+	return {
+		...config,
+		token: config.token || generateToken(),
+		thresholds: {
+			...config.thresholds,
+			...(active?.length && { active }),
+		},
+	};
+};
 
 export const findAgentSettings = async (serverId: string | null) => {
 	const config = serverId
@@ -286,35 +299,41 @@ export const findAgentSettings = async (serverId: string | null) => {
 	if (!config) {
 		throw new Error("Agent config not found");
 	}
-	return withDefaults(config);
+	return agentConfigSchema.parse(withDefaults(config));
 };
 
 export const deployAgent = async (
 	serverId: string | null,
 	settings?: AgentConfig,
 ) => {
-	if (serverId) {
-		const server = await findServerById(serverId);
-		await updateServerById(serverId, {
-			agentConfig: await withDefaults({
-				...server.agentConfig,
-				...settings,
-			}),
-		});
-		await setupMonitoring(serverId);
-		return;
-	}
-	const webSettings = await getWebServerSettings();
-	if (!webSettings) {
-		throw new Error("Web server settings not found");
-	}
-	await updateWebServerSettings({
-		agentConfig: await withDefaults({
-			...webSettings.agentConfig,
-			...settings,
-		}),
+	const id = serverId || (await getWebServerSettings())?.id;
+	if (!id) throw new Error("Web server settings not found");
+	const table = serverId ? server : webServerSettings;
+	const target = eq(serverId ? server.serverId : webServerSettings.id, id);
+
+	// Read active alerts under the same row lock as the settings write.
+	// Release the lock before deploying the agent.
+	await db.transaction(async (tx) => {
+		const [current] = await tx
+			.select({ agentConfig: table.agentConfig })
+			.from(table)
+			.where(target)
+			.for("update");
+		if (!current) throw new Error("Agent config not found");
+
+		const agentConfig = withDefaults(current.agentConfig, settings);
+		if (serverId) {
+			await tx.update(server).set({ agentConfig }).where(target);
+		} else {
+			await tx
+				.update(webServerSettings)
+				.set({ agentConfig, updatedAt: new Date() })
+				.where(target);
+		}
 	});
-	await setupWebMonitoring();
+
+	if (serverId) await setupMonitoring(serverId);
+	else await setupWebMonitoring();
 };
 
 export const getAgentSendError = async (serverId: string | null) => {
