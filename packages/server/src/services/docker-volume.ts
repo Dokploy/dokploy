@@ -19,6 +19,8 @@ export interface DockerVolume {
 }
 
 const VOLUME_MOUNT = "/__volume";
+const PROJECT_LABEL =
+	/(?:^|,)com\.docker\.(?:compose\.project|stack\.namespace)=([^,]+)/;
 
 export const getVolumes = async (serverId?: string) => {
 	try {
@@ -51,6 +53,7 @@ export const getVolumesSize = async (serverId?: string) => {
 			.map((volume) => ({
 				name: volume.Name as string,
 				size: volume.Size ?? null,
+				project: volume.Labels?.match(PROJECT_LABEL)?.[1] ?? null,
 			}));
 	} catch (error) {
 		console.error(error);

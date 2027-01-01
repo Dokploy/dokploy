@@ -18,6 +18,7 @@ interface EnvironmentService {
 	id: string;
 	appName: string;
 	serverId: string | null;
+	isCompose: boolean;
 	volumeNames: string[];
 }
 
@@ -73,20 +74,53 @@ const findEnvironmentServices = async (
 	if (!environment) return [];
 
 	return [
-		...environment.applications.map((s) => ({ ...s, id: s.applicationId })),
-		...environment.compose.map((s) => ({ ...s, id: s.composeId })),
-		...environment.postgres.map((s) => ({ ...s, id: s.postgresId })),
-		...environment.mysql.map((s) => ({ ...s, id: s.mysqlId })),
-		...environment.mariadb.map((s) => ({ ...s, id: s.mariadbId })),
-		...environment.mongo.map((s) => ({ ...s, id: s.mongoId })),
-		...environment.redis.map((s) => ({ ...s, id: s.redisId })),
-		...environment.libsql.map((s) => ({ ...s, id: s.libsqlId })),
+		...environment.applications.map((s) => ({
+			...s,
+			id: s.applicationId,
+			isCompose: false,
+		})),
+		...environment.compose.map((s) => ({
+			...s,
+			id: s.composeId,
+			isCompose: true,
+		})),
+		...environment.postgres.map((s) => ({
+			...s,
+			id: s.postgresId,
+			isCompose: false,
+		})),
+		...environment.mysql.map((s) => ({
+			...s,
+			id: s.mysqlId,
+			isCompose: false,
+		})),
+		...environment.mariadb.map((s) => ({
+			...s,
+			id: s.mariadbId,
+			isCompose: false,
+		})),
+		...environment.mongo.map((s) => ({
+			...s,
+			id: s.mongoId,
+			isCompose: false,
+		})),
+		...environment.redis.map((s) => ({
+			...s,
+			id: s.redisId,
+			isCompose: false,
+		})),
+		...environment.libsql.map((s) => ({
+			...s,
+			id: s.libsqlId,
+			isCompose: false,
+		})),
 	]
 		.filter(({ id, serverId }) => canAccess(id) && (serverId || !IS_CLOUD))
-		.map(({ id, appName, serverId, mounts }) => ({
+		.map(({ id, appName, serverId, isCompose, mounts }) => ({
 			id,
 			appName,
 			serverId,
+			isCompose,
 			// One volume can be mounted at several paths.
 			volumeNames: [
 				...new Set(
@@ -156,7 +190,10 @@ export const parseDockerSize = (size: string | null) => {
 	return value && factor ? Number(value) * factor : undefined;
 };
 
-type VolumeSizes = Map<string, number>;
+interface VolumeSizes {
+	sizes: Map<string, number>;
+	namesByProject: Map<string, string[]>;
+}
 
 const volumeSizes = new Map<
 	string | null,
@@ -171,14 +208,22 @@ const getCachedVolumeSizes = (serverId: string | null) => {
 	const entry = {
 		expiresAt: Number.POSITIVE_INFINITY,
 		sizes: getVolumesSize(serverId ?? undefined).then((volumes) => {
-			const sizes: VolumeSizes = new Map();
-			for (const { name, size } of volumes) {
+			const sizes = new Map<string, number>();
+			const namesByProject = new Map<string, string[]>();
+			for (const { name, size, project } of volumes) {
 				const bytes = parseDockerSize(size);
-				if (bytes !== undefined) sizes.set(name, bytes);
+				if (bytes === undefined) continue;
+				sizes.set(name, bytes);
+				if (project) {
+					namesByProject.set(project, [
+						...(namesByProject.get(project) ?? []),
+						name,
+					]);
+				}
 			}
 			entry.expiresAt =
 				Date.now() + (sizes.size ? VOLUME_SIZES_TTL_MS : EMPTY_SIZES_TTL_MS);
-			return sizes;
+			return { sizes, namesByProject };
 		}),
 	};
 	volumeSizes.set(serverId, entry);
@@ -192,14 +237,25 @@ export const findEnvironmentVolumeSizes = async (
 ) => {
 	const services = (
 		await findEnvironmentServices(environmentId, canAccess)
-	).filter((service) => service.volumeNames.length > 0);
-	const sizes = await loadPerServer(services, getCachedVolumeSizes);
-	return services.flatMap(({ id, serverId, volumeNames }) => {
-		const known = volumeNames.flatMap(
-			(name) => sizes.get(serverId)?.get(name) ?? [],
+	).filter((service) => service.isCompose || service.volumeNames.length > 0);
+	const volumes = await loadPerServer(services, getCachedVolumeSizes);
+	return services.flatMap((service) => {
+		const { id, appName, serverId, isCompose, volumeNames } = service;
+		const onServer = volumes.get(serverId);
+		const projectVolumes = isCompose
+			? (onServer?.namesByProject.get(appName) ?? [])
+			: [];
+		const known = [...new Set([...volumeNames, ...projectVolumes])].flatMap(
+			(name) => onServer?.sizes.get(name) ?? [],
 		);
 		return known.length
-			? [{ id, size: known.reduce((sum, size) => sum + size, 0) }]
+			? [
+					{
+						id,
+						size: known.reduce((sum, size) => sum + size, 0),
+						count: known.length,
+					},
+				]
 			: [];
 	});
 };

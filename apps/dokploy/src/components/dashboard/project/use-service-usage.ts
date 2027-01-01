@@ -9,6 +9,7 @@ export interface ServiceUsage {
 	memUsed?: number;
 	/** Bytes in all Docker volumes of the service. */
 	volumeSize?: number;
+	volumeCount?: number;
 }
 
 /** CPU, memory and volume sizes per service id, for people who can see monitoring. */
@@ -36,8 +37,12 @@ export const useServiceUsage = (environmentId: string) => {
 		for (const { id, cpu, memUsed } of usage ?? []) {
 			result.set(id, { cpu, memUsed });
 		}
-		for (const { id, size } of volumes ?? []) {
-			result.set(id, { ...result.get(id), volumeSize: size });
+		for (const { id, size, count } of volumes ?? []) {
+			result.set(id, {
+				...result.get(id),
+				volumeSize: size,
+				volumeCount: count,
+			});
 		}
 		return result;
 	}, [usage, volumes]);

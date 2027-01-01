@@ -200,11 +200,16 @@ export const Canvas = ({
 		for (const { id, volumes } of services) {
 			const position = positions[id];
 			if (position) {
-				result[id] = { ...position, height: cardHeight(volumes.length > 0) };
+				result[id] = {
+					...position,
+					height: cardHeight(
+						volumes.length > 0 || !!usage.get(id)?.volumeCount,
+					),
+				};
 			}
 		}
 		return result;
-	}, [services, positions]);
+	}, [services, positions, usage]);
 	const lines = useMemo(
 		() => connectionLines(connections, cards),
 		[connections, cards],

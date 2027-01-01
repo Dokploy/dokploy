@@ -116,7 +116,7 @@ export const ServiceCardBody = ({
 				loadingUsage={loadingUsage}
 				onOpen={onOpen}
 			/>
-			<VolumeRow service={service} size={usage?.volumeSize} onOpen={onOpen} />
+			<VolumeRow service={service} usage={usage} onOpen={onOpen} />
 		</div>
 	);
 };
@@ -188,26 +188,30 @@ const Metric = ({
 
 const VolumeRow = ({
 	service,
-	size,
+	usage,
 	onOpen,
 }: {
 	service: CanvasService;
-	size?: number;
+	usage?: ServiceUsage;
 	onOpen: (tab?: string) => void;
 }) => {
-	const [first] = service.volumes;
-	if (!first) return null;
-	const kind = VOLUME_KINDS[first.type];
-	const count = new Set(
-		service.volumes.filter((v) => v.type === first.type).map((v) => v.name),
-	).size;
+	const size = usage?.volumeSize;
+	const type = usage?.volumeCount ? "volume" : service.volumes[0]?.type;
+	if (!type) return null;
+	const kind = VOLUME_KINDS[type];
+	const count = Math.max(
+		new Set(service.volumes.filter((v) => v.type === type).map((v) => v.name))
+			.size,
+		usage?.volumeCount ?? 0,
+	);
 
 	return (
 		<button
 			type="button"
-			title={service.volumes
-				.map((v) => `${v.name} → ${v.mountPath}`)
-				.join("\n")}
+			title={
+				service.volumes.map((v) => `${v.name} → ${v.mountPath}`).join("\n") ||
+				undefined
+			}
 			onClick={() => onOpen("volumes")}
 			style={{ height: VOLUME_HEIGHT }}
 			className={ROW}
