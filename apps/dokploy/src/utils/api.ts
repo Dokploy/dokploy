@@ -20,6 +20,7 @@ import {
 	requestSensitiveVerification,
 	VERIFICATION_CANCELLED_MESSAGE,
 } from "~/lib/sensitive-action";
+import { notifyIfSessionExpired } from "~/lib/session-expired";
 import {
 	isSignInRequirementError,
 	SIGN_IN_REQUIREMENT_PATH,
@@ -110,6 +111,21 @@ const signInRequirementLink: TRPCLink<AppRouter> =
 			}),
 		);
 
+const sessionExpiredLink: TRPCLink<AppRouter> =
+	() =>
+	({ next, op }) =>
+		observable((observer) =>
+			next(op).subscribe({
+				next: (value) => observer.next(value),
+				complete: () => observer.complete(),
+				error: (error) => {
+					if (error.data?.code === "UNAUTHORIZED")
+						void notifyIfSessionExpired();
+					observer.error(error);
+				},
+			}),
+		);
+
 const demoReadOnlyLink: TRPCLink<AppRouter> =
 	() =>
 	({ next, op }) =>
@@ -128,6 +144,7 @@ export const links =
 	typeof window !== "undefined"
 		? [
 				demoReadOnlyLink,
+				sessionExpiredLink,
 				signInRequirementLink,
 				sensitiveActionLink,
 				splitLink({
