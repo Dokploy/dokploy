@@ -26,6 +26,7 @@ import type {
 	OverviewDomain,
 	OverviewDomainOwnerType,
 	OverviewService,
+	OverviewServiceSource,
 	OverviewServiceType,
 } from "./overview-shared";
 
@@ -45,7 +46,7 @@ type TypeQueryConfig = {
 		| typeof libsql;
 	idColumn: { name: string };
 	statusColumn: { name: string };
-	hasIcon: boolean;
+	hasSource: boolean;
 };
 
 async function getServicesOfType(
@@ -60,11 +61,6 @@ async function getServicesOfType(
 	const statusCol = (table as unknown as Record<string, unknown>)[
 		config.statusColumn.name
 	] as typeof applications.applicationStatus;
-	const iconCol = config.hasIcon
-		? ((table as unknown as Record<string, unknown>)
-				.icon as typeof applications.icon)
-		: null;
-
 	const conditions = [
 		eq(projects.organizationId, orgId),
 		...(accessedServices !== null ? [inArray(idCol, accessedServices)] : []),
@@ -84,9 +80,26 @@ async function getServicesOfType(
 		environmentName: environments.name,
 	};
 
-	// Only select icon when the table has that column — other service tables don't.
 	const rows = await db
-		.select(iconCol ? { ...baseSelect, icon: iconCol } : baseSelect)
+		.select(
+			config.hasSource
+				? {
+						...baseSelect,
+						icon: table.icon,
+						source: {
+							sourceType: table.sourceType,
+							repository: table.repository,
+							gitlabRepository: table.gitlabRepository,
+							bitbucketRepository: table.bitbucketRepository,
+							giteaRepository: table.giteaRepository,
+							azureDevopsRepository: table.azureDevopsRepository,
+							...(config.type === "application" && {
+								dockerImage: table.dockerImage,
+							}),
+						},
+					}
+				: baseSelect,
+		)
 		.from(table)
 		.innerJoin(
 			environments,
@@ -99,6 +112,7 @@ async function getServicesOfType(
 	return rows.map((row) => ({
 		...row,
 		icon: "icon" in row ? (row.icon as string | null) : null,
+		source: "source" in row ? (row.source as OverviewServiceSource) : null,
 		type: config.type,
 		lastDeployAt: null,
 	}));
@@ -110,56 +124,56 @@ const SERVICE_TYPE_CONFIGS: TypeQueryConfig[] = [
 		table: applications,
 		idColumn: { name: "applicationId" },
 		statusColumn: { name: "applicationStatus" },
-		hasIcon: true,
+		hasSource: true,
 	},
 	{
 		type: "postgres",
 		table: postgres,
 		idColumn: { name: "postgresId" },
 		statusColumn: { name: "applicationStatus" },
-		hasIcon: false,
+		hasSource: false,
 	},
 	{
 		type: "mysql",
 		table: mysql,
 		idColumn: { name: "mysqlId" },
 		statusColumn: { name: "applicationStatus" },
-		hasIcon: false,
+		hasSource: false,
 	},
 	{
 		type: "mariadb",
 		table: mariadb,
 		idColumn: { name: "mariadbId" },
 		statusColumn: { name: "applicationStatus" },
-		hasIcon: false,
+		hasSource: false,
 	},
 	{
 		type: "mongo",
 		table: mongo,
 		idColumn: { name: "mongoId" },
 		statusColumn: { name: "applicationStatus" },
-		hasIcon: false,
+		hasSource: false,
 	},
 	{
 		type: "redis",
 		table: redis,
 		idColumn: { name: "redisId" },
 		statusColumn: { name: "applicationStatus" },
-		hasIcon: false,
+		hasSource: false,
 	},
 	{
 		type: "compose",
 		table: compose,
 		idColumn: { name: "composeId" },
 		statusColumn: { name: "composeStatus" },
-		hasIcon: true,
+		hasSource: true,
 	},
 	{
 		type: "libsql",
 		table: libsql,
 		idColumn: { name: "libsqlId" },
 		statusColumn: { name: "applicationStatus" },
-		hasIcon: false,
+		hasSource: false,
 	},
 ];
 

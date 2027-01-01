@@ -13,6 +13,7 @@ import {
 	findEnvironmentById,
 	findPreviewDeploymentsByApplicationId,
 	findProjectById,
+	finishRunningDeployment,
 	generateTraefikMeDomain,
 	getAccessibleServerIds,
 	getContainerLogs,
@@ -37,7 +38,6 @@ import {
 	unzipDrop,
 	updateApplication,
 	updateApplicationStatus,
-	updateDeploymentStatus,
 	writeConfig,
 	writeConfigRemote,
 } from "@dokploy/server";
@@ -1253,12 +1253,7 @@ export const applicationRouter = createTRPCRouter({
 				try {
 					await updateApplicationStatus(input.applicationId, "idle");
 
-					if (application.deployments[0]) {
-						await updateDeploymentStatus(
-							application.deployments[0].deploymentId,
-							"done",
-						);
-					}
+					await finishRunningDeployment(input.applicationId, "application");
 
 					await cancelDeployment({
 						applicationId: input.applicationId,

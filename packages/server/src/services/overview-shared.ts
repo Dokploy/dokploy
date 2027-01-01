@@ -10,6 +10,16 @@ export type OverviewServiceType =
 	| "compose"
 	| "libsql";
 
+export interface OverviewServiceSource {
+	sourceType: string;
+	repository: string | null;
+	gitlabRepository: string | null;
+	bitbucketRepository: string | null;
+	giteaRepository: string | null;
+	azureDevopsRepository: string | null;
+	dockerImage?: string | null;
+}
+
 export interface OverviewService {
 	id: string;
 	type: OverviewServiceType;
@@ -20,6 +30,7 @@ export interface OverviewService {
 	serverId: string | null;
 	serverName: string | null;
 	icon: string | null;
+	source: OverviewServiceSource | null;
 	projectId: string;
 	projectName: string;
 	environmentId: string;

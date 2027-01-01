@@ -141,12 +141,14 @@ export const SourceSummary = ({
 	icon,
 	label,
 	detail,
+	repositoryUrl,
 	onChange,
 	children,
 }: {
 	icon: ReactNode;
 	label: string;
 	detail: string;
+	repositoryUrl?: string;
 	onChange?: () => void;
 	children?: ReactNode;
 }) => (
@@ -156,6 +158,17 @@ export const SourceSummary = ({
 			<span className="shrink-0 text-sm font-medium">{label}</span>
 			<span className="truncate text-sm text-muted-foreground">{detail}</span>
 		</div>
+		{repositoryUrl && (
+			<a
+				href={repositoryUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				className="flex shrink-0 items-center gap-1 rounded-sm text-sm text-muted-foreground outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+			>
+				{icon}
+				<span className="@max-xl:sr-only">View Repository</span>
+			</a>
+		)}
 		{children}
 		{onChange && (
 			<Button variant="outline" size="sm" onClick={onChange}>

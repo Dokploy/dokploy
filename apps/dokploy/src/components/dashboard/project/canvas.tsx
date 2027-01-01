@@ -1,10 +1,11 @@
-import { PlusIcon } from "lucide-react";
+import { PlusIcon, X } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CanvasSkeleton } from "~/components/layouts/page-skeletons";
 import { Button } from "~/components/ui/button";
 import { animate, prefersReducedMotion } from "~/lib/motion";
 import { api } from "~/utils/api";
+import { BulkActions } from "./bulk-actions";
 import { CanvasConnections } from "./canvas-connections";
 import { CanvasControls } from "./canvas-controls";
 import {
@@ -23,6 +24,7 @@ import { CreateServiceDialog } from "./create-service-dialog";
 import { EmptyCanvas } from "./empty-canvas";
 import { preloadServicePanel } from "./service-details";
 import { ServiceNode } from "./service-node";
+import { toggleId } from "./service-selection";
 import type { CanvasService } from "./services";
 import { type NodeAction, useNodeActions } from "./use-node-actions";
 import { type ServiceUsage, useServiceUsage } from "./use-service-usage";
@@ -60,8 +62,9 @@ const clampZoom = (zoom: number) => Math.min(2, Math.max(0.4, zoom));
 
 type CanvasNodeHandlers = {
 	startDrag: (e: React.PointerEvent, id: string, origin: Point) => void;
-	clickCapture: (e: React.MouseEvent) => void;
+	clickCapture: (e: React.MouseEvent, id: string) => void;
 	keyDown: (e: React.KeyboardEvent, id: string, origin: Point) => void;
+	toggle: (id: string) => void;
 	hover: (id: string | undefined) => void;
 	open: (service: CanvasService, tab?: string) => void;
 	action: (service: CanvasService, action: NodeAction) => void;
@@ -73,6 +76,8 @@ const CanvasNode = memo(
 		x,
 		y,
 		selected,
+		checked,
+		canSelect,
 		canDeploy,
 		usage,
 		canSeeUsage,
@@ -85,6 +90,8 @@ const CanvasNode = memo(
 		x: number;
 		y: number;
 		selected: boolean;
+		checked: boolean;
+		canSelect: boolean;
 		canDeploy: boolean;
 		usage?: ServiceUsage;
 		canSeeUsage: boolean;
@@ -102,7 +109,7 @@ const CanvasNode = memo(
 				e.stopPropagation();
 				handlers.current.startDrag(e, service.id, { x, y });
 			}}
-			onClickCapture={(e) => handlers.current.clickCapture(e)}
+			onClickCapture={(e) => handlers.current.clickCapture(e, service.id)}
 			onKeyDown={(e) => handlers.current.keyDown(e, service.id, { x, y })}
 			onPointerEnter={() => handlers.current.hover(service.id)}
 			onPointerLeave={() => handlers.current.hover(undefined)}
@@ -110,6 +117,10 @@ const CanvasNode = memo(
 			<ServiceNode
 				service={service}
 				selected={selected}
+				checked={checked}
+				onToggleChecked={
+					canSelect ? () => handlers.current.toggle(service.id) : undefined
+				}
 				canDeploy={canDeploy}
 				usage={usage}
 				canSeeUsage={canSeeUsage}
@@ -133,10 +144,16 @@ export const Canvas = ({
 	onOpen,
 }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { canDeploy, act, dialog } = useNodeActions(environmentId);
+	const { canDeploy, canSelect, act, dialog } = useNodeActions(environmentId);
 	const { usage, canSeeUsage, loadingUsage } = useServiceUsage(environmentId);
 	const canCreate = !!permissions?.service.create;
 	const [creating, setCreating] = useState(false);
+	const [checkedIds, setCheckedIds] = useState<string[]>([]);
+	const checked =
+		canSelect && !selectedId
+			? services.filter((s) => checkedIds.includes(s.id))
+			: [];
+	const hasChecked = checked.length > 0;
 
 	const storageKey = `project-canvas:${environmentId}`;
 	const viewportRef = useRef<HTMLDivElement>(null);
@@ -219,10 +236,21 @@ export const Canvas = ({
 
 	useEffect(() => {
 		setSaved(readPositions(storageKey));
+		setCheckedIds([]);
 		autoPan.current = null;
 		return () => stopCards.current?.();
 	}, [storageKey]);
 	useEffect(() => () => clearTimeout(glideTimer.current ?? undefined), []);
+
+	useEffect(() => {
+		if (!hasChecked) return;
+		const onKeyDown = (e: KeyboardEvent) => {
+			// Radix prevents the Escape that closes an open menu or dialog.
+			if (e.key === "Escape" && !e.defaultPrevented) setCheckedIds([]);
+		};
+		document.addEventListener("keydown", onKeyDown);
+		return () => document.removeEventListener("keydown", onKeyDown);
+	}, [hasChecked]);
 
 	const glide = () => {
 		if (prefersReducedMotion()) return;
@@ -438,7 +466,7 @@ export const Canvas = ({
 				setView((v) => ({ ...v, x: from.x + dx, y: from.y + dy }));
 			}
 		};
-		const onUp = () => {
+		const onUp = (event: PointerEvent) => {
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 			if (id && current.moved) {
@@ -447,7 +475,10 @@ export const Canvas = ({
 					return p;
 				});
 			}
-			if (!id && !current.moved) onOpen(undefined);
+			if (!id && !current.moved && !event.shiftKey) {
+				setCheckedIds([]);
+				onOpen(undefined);
+			}
 		};
 		window.addEventListener("pointermove", onMove);
 		window.addEventListener("pointerup", onUp);
@@ -536,13 +567,33 @@ export const Canvas = ({
 		}
 	};
 
+	const toggleChecked = (id: string) => {
+		if (selectedId) onOpen(undefined);
+		setCheckedIds((ids) => toggleId(ids, id));
+	};
+
 	const handlers = useRef<CanvasNodeHandlers>(null!);
 	handlers.current = {
 		startDrag,
-		clickCapture: (e) => {
-			if (drag.current?.moved) e.stopPropagation();
+		clickCapture: (e, id) => {
+			const moved = drag.current?.moved;
 			drag.current = null;
+			if (moved) {
+				e.stopPropagation();
+				return;
+			}
+			// Clicks in the card's menu, rendered elsewhere, also pass through here.
+			if (
+				!canSelect ||
+				!e.shiftKey ||
+				!e.currentTarget.contains(e.target as Node)
+			) {
+				return;
+			}
+			e.stopPropagation();
+			toggleChecked(id);
 		},
+		toggle: toggleChecked,
 		keyDown: (e, id, origin) => {
 			const arrow = ARROWS[e.key];
 			if (!arrow || !e.currentTarget.contains(e.target as Node)) return;
@@ -560,8 +611,10 @@ export const Canvas = ({
 			const service = services.find((s) => s.id === id);
 			if (service) preloadServicePanel(service);
 		},
-		open: (service, tab) =>
-			onOpen(service.id === selectedId && !tab ? undefined : service.id, tab),
+		open: (service, tab) => {
+			setCheckedIds([]);
+			onOpen(service.id === selectedId && !tab ? undefined : service.id, tab);
+		},
 		action: act,
 	};
 
@@ -626,6 +679,8 @@ export const Canvas = ({
 										x={position.x}
 										y={position.y}
 										selected={service.id === selectedId}
+										checked={checked.includes(service)}
+										canSelect={canSelect}
 										canDeploy={canDeploy}
 										usage={usage.get(service.id)}
 										canSeeUsage={canSeeUsage}
@@ -638,9 +693,34 @@ export const Canvas = ({
 							})}
 						</div>
 					</div>
-					{!selectedId && (
+					{hasChecked && (
+						<div
+							role="toolbar"
+							aria-label="Selected services"
+							className="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-border bg-card py-2 pr-2 pl-4 text-sm whitespace-nowrap shadow-lg"
+						>
+							<span className="tabular-nums">{checked.length} selected</span>
+							<BulkActions
+								services={checked}
+								environmentId={environmentId}
+								onDone={setCheckedIds}
+							/>
+							<Button
+								variant="ghost"
+								size="icon"
+								className="size-8"
+								aria-label="Clear selection"
+								title="Clear selection (Esc)"
+								onClick={() => setCheckedIds([])}
+							>
+								<X />
+							</Button>
+						</div>
+					)}
+					{!selectedId && !hasChecked && (
 						<span className="app-label pointer-events-none absolute right-6 bottom-5 max-sm:hidden">
-							Drag to move · ⌘ scroll to zoom · right-click for actions
+							Drag to move · ⌘ scroll to zoom ·{" "}
+							{canSelect && "shift-click to select · "}right-click for actions
 						</span>
 					)}
 					{canCreate && (

@@ -8,6 +8,7 @@ import {
 	findEnvironmentsByProjectId,
 	findEnvironmentUsage,
 	findEnvironmentVolumeSizes,
+	findEnvironmentWithLastDeployments,
 	IS_CLOUD,
 	updateEnvironmentById,
 } from "@dokploy/server";
@@ -119,7 +120,9 @@ export const environmentRouter = createTRPCRouter({
 	one: protectedProcedure
 		.input(apiFindOneEnvironment)
 		.query(async ({ input, ctx }) => {
-			const environment = await findEnvironmentById(input.environmentId);
+			const environment = await findEnvironmentWithLastDeployments(
+				input.environmentId,
+			);
 			if (!(await hasPermission(ctx, { domain: ["read"] }))) {
 				for (const service of [
 					...environment.applications,

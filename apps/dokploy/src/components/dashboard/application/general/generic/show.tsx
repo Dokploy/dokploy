@@ -6,6 +6,7 @@ import { SaveGitProvider } from "~/components/dashboard/application/general/gene
 import { SaveGiteaProvider } from "~/components/dashboard/application/general/generic/save-gitea-provider";
 import { SaveGithubProvider } from "~/components/dashboard/application/general/generic/save-github-provider";
 import { DockerIcon, GitIcon } from "~/components/icons/data-tools-icons";
+import { getRepositoryUrl } from "~/components/shared/repository-url";
 import {
 	CancelSourceContext,
 	isRepoProvider,
@@ -116,6 +117,7 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 				icon={meta?.icon}
 				label={meta?.label ?? ""}
 				detail={summary}
+				repositoryUrl={getRepositoryUrl(application)}
 				onChange={canEdit ? () => setEditing(true) : undefined}
 			/>
 		);

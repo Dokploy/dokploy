@@ -98,7 +98,6 @@ export const findApplicationById = async (applicationId: string) => {
 		with: {
 			environment: { with: { project: true } },
 			domains: true,
-			deployments: true,
 			mounts: true,
 			redirects: true,
 			security: true,
@@ -123,7 +122,6 @@ export const findApplicationById = async (applicationId: string) => {
 			},
 			azureDevops: { columns: { personalAccessToken: false } },
 			server: true,
-			previewDeployments: true,
 			registry: { columns: { password: false } },
 			buildRegistry: { columns: { password: false } },
 			rollbackRegistry: { columns: { password: false } },
