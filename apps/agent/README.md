@@ -27,7 +27,6 @@ Host metrics come from `/proc` and `/sys`. Container metrics come from the Docke
 | `HOST_PROC` | no | `/proc` | Path to the host's `/proc` |
 | `HOST_SYS` | no | `/sys` | Path to the host's `/sys` |
 | `DISK_PATH` | no | `/` | Filesystem used for disk usage |
-| `OS_RELEASE` | no | `/etc/os-release` | Used to read the OS name |
 | `DOCKER_SOCKET` | no | `/var/run/docker.sock` | Docker API socket |
 
 ### Behind Cloudflare Access or another proxy
@@ -48,7 +47,6 @@ docker run -d --name dokploy-agent \
   -v /var/run/docker.sock:/var/run/docker.sock:ro \
   -v /proc:/host/proc:ro \
   -v /sys:/host/sys:ro \
-  -v /etc/os-release:/etc/os-release:ro \
   -e HOST_PROC=/host/proc \
   -e HOST_SYS=/host/sys \
   -e DOKPLOY_URL=https://dokploy.example.com/api/agent/metrics \

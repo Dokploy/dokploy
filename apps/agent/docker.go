@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -193,6 +194,14 @@ func (d *DockerCollector) fillStats(ctx context.Context, out *ContainerStats, id
 		out.DiskRead = rate(cur.diskRead, prev.diskRead, elapsed)
 		out.DiskWrite = rate(cur.diskWrite, prev.diskWrite, elapsed)
 	}
+}
+
+func (d *DockerCollector) OS(ctx context.Context) string {
+	var info struct{ OperatingSystem string }
+	if err := d.get(ctx, "/info", &info); err != nil {
+		log.Printf("docker: %v", err)
+	}
+	return info.OperatingSystem
 }
 
 func (d *DockerCollector) get(ctx context.Context, path string, v any) error {
