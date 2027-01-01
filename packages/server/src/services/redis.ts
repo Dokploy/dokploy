@@ -64,7 +64,7 @@ export const findRedisById = async (redisId: string) => {
 				},
 			},
 			mounts: true,
-			server: true,
+			server: { columns: { agentConfig: false } },
 		},
 	});
 	if (!result) {

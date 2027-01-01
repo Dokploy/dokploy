@@ -65,7 +65,7 @@ export const findLibsqlById = async (libsqlId: string) => {
 				},
 			},
 			mounts: true,
-			server: true,
+			server: { columns: { agentConfig: false } },
 			backups: {
 				with: {
 					destination: {

@@ -121,7 +121,7 @@ export const findApplicationById = async (applicationId: string) => {
 				},
 			},
 			azureDevops: { columns: { personalAccessToken: false } },
-			server: true,
+			server: { columns: { agentConfig: false } },
 			registry: { columns: { password: false } },
 			buildRegistry: { columns: { password: false } },
 			rollbackRegistry: { columns: { password: false } },

@@ -84,7 +84,7 @@ export const certificateRouter = createTRPCRouter({
 		return await db.query.certificates.findMany({
 			where: eq(certificates.organizationId, ctx.session.activeOrganizationId),
 			with: {
-				server: true,
+				server: { columns: { agentConfig: false } },
 			},
 		});
 	}),

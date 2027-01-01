@@ -275,7 +275,7 @@ export const scheduleRouter = createTRPCRouter({
 							serverId: true,
 						},
 					},
-					server: true,
+					server: { columns: { agentConfig: false } },
 					compose: {
 						columns: {
 							composeId: true,

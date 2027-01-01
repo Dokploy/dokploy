@@ -69,7 +69,7 @@ export const findMySqlById = async (mysqlId: string) => {
 				},
 			},
 			mounts: true,
-			server: true,
+			server: { columns: { agentConfig: false } },
 			backups: {
 				with: {
 					destination: {

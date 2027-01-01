@@ -154,7 +154,7 @@ export const findComposeById = async (composeId: string) => {
 				},
 			},
 			azureDevops: { columns: { personalAccessToken: false } },
-			server: true,
+			server: { columns: { agentConfig: false } },
 			backups: {
 				with: {
 					destination: {

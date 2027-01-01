@@ -66,7 +66,7 @@ export const findMongoById = async (mongoId: string) => {
 				},
 			},
 			mounts: true,
-			server: true,
+			server: { columns: { agentConfig: false } },
 			backups: {
 				with: {
 					destination: {

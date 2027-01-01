@@ -71,7 +71,7 @@ export const findMariadbById = async (mariadbId: string) => {
 				},
 			},
 			mounts: true,
-			server: true,
+			server: { columns: { agentConfig: false } },
 			backups: {
 				with: {
 					destination: {
