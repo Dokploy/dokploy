@@ -156,6 +156,8 @@ export const Canvas = ({
 	const hasChecked = checked.length > 0;
 
 	const storageKey = `project-canvas:${environmentId}`;
+	const storageKeyRef = useRef(storageKey);
+	storageKeyRef.current = storageKey;
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const drag = useRef<{ id?: string; moved: boolean } | null>(null);
 	const pinching = useRef(false);
@@ -541,7 +543,13 @@ export const Canvas = ({
 		moveCards({});
 		if (Object.keys(previous).length === 0) return;
 		toast.success("Cards tidied up", {
-			action: { label: "Undo", onClick: () => moveCards(previous) },
+			action: {
+				label: "Undo",
+				onClick: () => {
+					if (storageKeyRef.current === storageKey) moveCards(previous);
+					else localStorage.setItem(storageKey, JSON.stringify(previous));
+				},
+			},
 		});
 	};
 
