@@ -46,7 +46,7 @@ export const restoreVolume = async (
 		-v ${volumeName}:/volume_data \
 		-v ${volumeBackupPath}:/backup \
 		ubuntu \
-		tar -C /volume_data -xvf ${quote([`/backup/${backupFileName}`])}
+		sh -c 'find /volume_data -mindepth 1 -delete && tar -C /volume_data -xvf "$1"' sh ${quote([`/backup/${backupFileName}`])}
 	echo "Volume restore completed ✅"
 	`;
 
@@ -60,15 +60,12 @@ export const restoreVolume = async (
 		echo "Volume doesn't exist, proceeding with direct restore"
 		${baseRestoreCommand}
 	else
-		echo "Volume exists, checking for containers using it (including stopped ones)..."
+		echo "Volume exists, checking for running containers using it..."
 		
-		# Get ALL containers (running and stopped) using this volume - much simpler with native filter!
-		CONTAINERS_USING_VOLUME=$(docker ps -a --filter "volume=${volumeName}" --format "{{.ID}}|{{.Names}}|{{.State}}|{{.Labels}}")
+		CONTAINERS_USING_VOLUME=$(docker ps --filter "volume=${volumeName}" --format "{{.ID}}|{{.Names}}|{{.State}}|{{.Labels}}")
 		
 		if [ -z "$CONTAINERS_USING_VOLUME" ]; then
-			echo "Volume exists but no containers are using it"
-			echo "Removing existing volume and proceeding with restore"
-			docker volume rm ${volumeName} --force
+			echo "No running containers are using the volume, replacing its content"
 			${baseRestoreCommand}
 		else
 			echo ""
@@ -97,8 +94,7 @@ export const restoreVolume = async (
 			echo ""
 			echo "🔧 To restore this volume, please:"
 			echo "   1. Stop all containers/services using this volume"
-			echo "   2. Remove the existing volume: docker volume rm ${volumeName}"
-			echo "   3. Run the restore operation again"
+			echo "   2. Run the restore operation again"
 			echo ""
 			echo "❌ Volume restore aborted - volume is in use"
 			
