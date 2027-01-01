@@ -139,3 +139,25 @@ describe("migrating off the hardcoded legacy auth secret", () => {
 		expect(() => migrated.decryptValue(encrypted)).toThrow();
 	});
 });
+
+describe("keys restored from another server", () => {
+	afterEach(() => {
+		vi.doUnmock("node:fs");
+		vi.resetModules();
+	});
+
+	it("are included when this server exports its own keys", async () => {
+		const restoredKey = "ab".repeat(32);
+		vi.doMock("node:fs", async (importOriginal) => ({
+			...(await importOriginal<typeof import("node:fs")>()),
+			readFileSync: () => restoredKey,
+		}));
+		vi.resetModules();
+		const server = await import("@dokploy/server/lib/encryption");
+
+		expect(server.exportEncryptionKeys().split("\n")).toEqual([
+			exportEncryptionKeys(),
+			restoredKey,
+		]);
+	});
+});
