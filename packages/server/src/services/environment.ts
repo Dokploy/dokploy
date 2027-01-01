@@ -251,7 +251,6 @@ export const findEnvironmentWithLastDeployments = async (
 	const applicationIds = environment.applications.map((a) => a.applicationId);
 	const composeIds = environment.compose.map((c) => c.composeId);
 
-	// As a relation with a limit, this would scan the deployment table once per service.
 	const lastDeployments =
 		applicationIds.length + composeIds.length === 0
 			? []
