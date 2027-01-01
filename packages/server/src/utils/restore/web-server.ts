@@ -2,6 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { IS_CLOUD, paths } from "@dokploy/server/constants";
+import { ENCRYPTION_KEY_BACKUP_FILE } from "@dokploy/server/lib/encryption";
 import type { Destination } from "@dokploy/server/services/destination";
 import { reloginAllRegistries } from "@dokploy/server/services/registry";
 import { quote } from "shell-quote";
@@ -110,6 +111,11 @@ export const restoreWebServerBackup = async (
 
 			emit("Restoring filesystem...");
 			emit(`Copying from ${tempDir}/filesystem/* to ${BASE_PATH}/`);
+
+			// A backup made without its key may still hold values that only this file can decrypt.
+			await execAsync(
+				`cp -pn "${BASE_PATH}/${ENCRYPTION_KEY_BACKUP_FILE}" "${tempDir}/filesystem/" 2>/dev/null || true`,
+			);
 
 			emit("Cleaning target directory...");
 			await execAsync(`rm -rf "${BASE_PATH}/"*`);
