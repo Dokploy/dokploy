@@ -4,6 +4,7 @@ import {
 	apiUpdateCompose,
 	apiUpdateProject,
 } from "@dokploy/server/db/schema";
+import { editedServiceIconSchema } from "@dokploy/server/utils/project-icon-validation";
 import { describe, expect, it } from "vitest";
 
 const create = (icon: unknown) =>
@@ -70,5 +71,28 @@ describe.each([
 		"https://user:pass@example.com/logo.png",
 	])("refuses %s", (icon) => {
 		expect(update(icon).success).toBe(false);
+	});
+});
+
+describe("icon in the edit form", () => {
+	const saved = "http://example.com/logo.png";
+	const schema = editedServiceIconSchema(saved);
+
+	it("lets an older saved icon through while it is unchanged", () => {
+		expect(schema.safeParse(saved).success).toBe(true);
+	});
+
+	it.each(["", "https://example.com/new.png"])(
+		"accepts a change to %j",
+		(icon) => {
+			expect(schema.safeParse(icon).success).toBe(true);
+		},
+	);
+
+	it("still refuses a new icon that isn't allowed", () => {
+		const result = schema.safeParse("http://example.com/other.png");
+		expect(result.error?.issues[0]?.message).toBe(
+			"Use a link that starts with https://",
+		);
 	});
 });

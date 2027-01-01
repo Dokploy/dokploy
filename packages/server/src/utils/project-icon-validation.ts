@@ -28,3 +28,12 @@ export const serviceIconSchema = z
 		(value) => isImageData(value) || projectIconSchema.safeParse(value).success,
 		{ message: "Use a link that starts with https://" },
 	);
+
+export const editedServiceIconSchema = (savedIcon: string) =>
+	z.string().superRefine((value, ctx) => {
+		if (value === savedIcon) return;
+		const result = serviceIconSchema.safeParse(value);
+		for (const { message } of result.error?.issues ?? []) {
+			ctx.addIssue({ code: "custom", message });
+		}
+	});

@@ -1,4 +1,4 @@
-import { serviceIconSchema } from "@dokploy/server/utils/project-icon-validation";
+import { editedServiceIconSchema } from "@dokploy/server/utils/project-icon-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { PenBoxIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -29,15 +29,16 @@ import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
 import { api } from "~/utils/api";
 
-const updateApplicationSchema = z.object({
-	name: z.string().min(1, {
-		message: "Name is required",
-	}),
-	description: z.string().optional(),
-	icon: serviceIconSchema,
-});
+const updateApplicationSchema = (savedIcon: string) =>
+	z.object({
+		name: z.string().min(1, {
+			message: "Name is required",
+		}),
+		description: z.string().optional(),
+		icon: editedServiceIconSchema(savedIcon),
+	});
 
-type UpdateApplication = z.infer<typeof updateApplicationSchema>;
+type UpdateApplication = z.infer<ReturnType<typeof updateApplicationSchema>>;
 
 interface Props {
 	applicationId: string;
@@ -62,7 +63,7 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 			icon: data?.icon ?? "",
 			name: data?.name ?? "",
 		},
-		resolver: zodResolver(updateApplicationSchema),
+		resolver: zodResolver(updateApplicationSchema(data?.icon ?? "")),
 	});
 	useEffect(() => {
 		// Also on opening, so changes that were cancelled don't come back.
