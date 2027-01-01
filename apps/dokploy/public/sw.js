@@ -1,128 +1,110 @@
 /**
- * Dokploy PWA Service Worker
- *
- * Scope: application shell only (versioned static assets from Vite).
- * Never caches authenticated/dynamic content: API, tRPC, WebSocket,
- * terminal traffic, auth pages, or user secrets.
- *
- * Strategy:
- *  - Shell assets (JS/CSS/images/fonts): cache-first, dynamic cache.
- *  - Everything else: network-first, no caching.
+ * Dokploy PWA: cache only immutable, public Vite build assets.
+ * Authentication, navigation/SSR, API and operational requests stay network-only.
  */
+const CACHE_PREFIX = "dokploy-shell-";
+const CACHE_NAME = CACHE_PREFIX + "v2";
+const ASSET_PATH = /^\/assets\/[A-Za-z0-9._-]+-[A-Za-z0-9_-]{8,}\.(?:js|mjs|css|png|svg|ico|webp|avif|jpe?g|gif|woff2?|ttf|otf)$/;
+const ASSET_DESTINATIONS = new Set(["script", "style", "image", "font"]);
 
-const CACHE_NAME = "dokploy-shell-v1";
-
-// Assets que compõem o application shell e devem ser precacheados quando
-// disponíveis. São atualizados a cada build pelo Vite (nomes com hash).
-const SHELL_ASSETS = [
-	"/",
-	"/manifest.json",
-	"/icon.svg",
-	"/icons/icon-192.png",
-	"/icons/icon-512.png",
-];
-
-// Prefixos que nunca devem ser cacheados (conteúdo dinâmico/autenticado).
-const UNCACHED_PREFIXES = [
-	"/api/",
-	"/trpc/",
-	"/_next/",
-	"/socket.io/",
-	"/terminal/",
-	"/auth/",
-	"/login",
-	"/logout",
-	"/register",
-];
-
-function isShellAsset(url) {
-	// Extensões de assets estáticos servidos diretamente do build do Vite.
-	return /\.(js|css|png|svg|ico|woff2?|ttf|otf)$/.test(url.pathname);
+function isPublicBuildRequest(request, url) {
+	return (
+		request.method === "GET" &&
+		url.origin === self.location.origin &&
+		url.search === "" &&
+		ASSET_PATH.test(url.pathname) &&
+		ASSET_DESTINATIONS.has(request.destination) &&
+		request.mode !== "navigate" &&
+		request.cache !== "no-store" &&
+		request.cache !== "no-cache" &&
+		request.cache !== "reload" &&
+		!request.integrity &&
+		!request.headers.has("authorization") &&
+		!request.headers.has("range")
+	);
 }
 
-function isUncached(url) {
-	return UNCACHED_PREFIXES.some((prefix) => url.pathname.startsWith(prefix));
+function isImmutablePublicResponse(response, request) {
+	const directives = (response.headers.get("cache-control") || "")
+		.toLowerCase()
+		.split(",")
+		.map((directive) => directive.trim());
+	const contentType = (response.headers.get("content-type") || "")
+		.split(";")[0]
+		.trim()
+		.toLowerCase();
+	const correctType =
+		(request.destination === "script" &&
+			["text/javascript", "application/javascript"].includes(contentType)) ||
+		(request.destination === "style" && contentType === "text/css") ||
+		(request.destination === "image" && contentType.startsWith("image/")) ||
+		(request.destination === "font" &&
+			(contentType.startsWith("font/") ||
+				["application/font-woff", "application/font-woff2"].includes(contentType)));
+
+	return (
+		response.status === 200 &&
+		response.type === "basic" &&
+		!response.redirected &&
+		response.url === request.url &&
+		correctType &&
+		directives.includes("public") &&
+		directives.includes("immutable") &&
+		directives.some((directive) => /^max-age=[1-9]\d*$/.test(directive)) &&
+		!directives.some((directive) => /^(?:private|no-store|no-cache)(?:=|$)/.test(directive)) &&
+		!response.headers.has("vary")
+	);
 }
 
-async function cacheShellAssets() {
-	const cache = await caches.open(CACHE_NAME);
-	const cached = await cache.match("/");
-	for (const asset of SHELL_ASSETS) {
+async function assetFirst(request) {
+	// Never attach session cookies to a request that could populate Cache Storage.
+	// Preserve the original URL and mode; evaluate MIME against its original destination.
+	const publicRequest = new Request(request, { credentials: "omit" });
+	let cache;
+	try {
+		cache = await caches.open(CACHE_NAME);
+		const cached = await cache.match(publicRequest);
+		if (cached && isImmutablePublicResponse(cached, request)) return cached;
+	} catch {
+		// Browser storage is optional; the dashboard must still work online.
+	}
+
+	// Network failure stays a network failure. Do not synthesize a JS/CSS response.
+	const response = await fetch(publicRequest);
+	if (cache && isImmutablePublicResponse(response, request)) {
 		try {
-			const response = await fetch(asset);
-			if (response.ok) {
-				await cache.put(asset, response);
-			}
+			await cache.put(publicRequest, response.clone());
 		} catch {
-			// Falha silenciosa: o asset pode não existir ainda neste deploy.
+			// Quota/Cache Storage failures must not discard a valid response.
 		}
 	}
+	return response;
 }
 
-async function shellFirst(request) {
-	const url = new URL(request.url);
-	if (!isShellAsset(url) || isUncached(url)) {
-		return fetch(request);
-	}
-
-	const cache = await caches.open(CACHE_NAME);
-	const cached = await cache.match(request);
-	if (cached) {
-		return cached;
-	}
-
-	try {
-		const response = await fetch(request);
-		if (response.ok) {
-			await cache.put(request, response.clone());
-		}
-		return response;
-	} catch {
-		// Offline e não há cache: responder com vazio para não quebrar o shell.
-		return new Response("", { status: 504, statusText: "Gateway Timeout" });
-	}
-}
-
-async function networkFirst(request) {
-	try {
-		const response = await fetch(request);
-		return response;
-	} catch {
-		// Offline e não há cache: não tentamos servir conteúdo dinâmico offline.
-		return new Response("", { status: 504, statusText: "Gateway Timeout" });
-	}
-}
-
-self.addEventListener("install", (event) => {
-	event.waitUntil(cacheShellAssets());
-	self.skipWaiting();
-});
-
+// Natural lifecycle: no precached SSR documents, no forced skipWaiting(),
+// and no clients.claim() while existing tabs may be running deployments.
 self.addEventListener("activate", (event) => {
 	event.waitUntil(
-		caches.keys().then((keys) =>
-			Promise.all(
-				keys
-					.filter((key) => key !== CACHE_NAME)
-					.map((key) => caches.delete(key))
-			)
-		)
+		(async () => {
+			try {
+				const keys = await caches.keys();
+				await Promise.allSettled(
+					keys
+						.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+						.map((key) => caches.delete(key)),
+				);
+			} catch {
+				// Do not prevent activation when storage is disabled.
+			}
+		})(),
 	);
-	self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
 	const request = event.request;
 	const url = new URL(request.url);
-
-	// Apenas requisições GET e da mesma origem são elegíveis para cache.
-	if (request.method !== "GET" || url.origin !== self.location.origin) {
-		return;
+	if (isPublicBuildRequest(request, url)) {
+		event.respondWith(assetFirst(request));
 	}
-
-	if (isShellAsset(url)) {
-		event.respondWith(shellFirst(request));
-	} else {
-		event.respondWith(networkFirst(request));
-	}
+	// Every other request is handled normally by the browser.
 });
