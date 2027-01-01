@@ -316,8 +316,20 @@ export const findEnvironmentsByProjectId = async (projectId: string) => {
 	return projectEnvironments;
 };
 
-const environmentHasServices = (
-	env: Awaited<ReturnType<typeof findEnvironmentById>>,
+export const environmentHasServices = (
+	env: Partial<
+		Record<
+			| "applications"
+			| "compose"
+			| "libsql"
+			| "mariadb"
+			| "mongo"
+			| "mysql"
+			| "postgres"
+			| "redis",
+			unknown[]
+		>
+	>,
 ) => {
 	return (
 		(env.applications?.length ?? 0) > 0 ||
