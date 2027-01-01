@@ -1,5 +1,6 @@
 import type { Domain } from "@dokploy/server/services/domain";
 import type { ApplicationNested } from "../builders";
+import { isWildcardHostname } from "../hostname-validation";
 import {
 	createServiceConfig,
 	loadOrCreateConfig,
@@ -140,6 +141,9 @@ const deleteDomain = async (
  * must be converted (e.g., "тест.рф" → "xn--e1aybc.xn--p1ai").
  */
 export const toPunycode = (host: string): string => {
+	if (isWildcardHostname(host)) {
+		return `*.${toPunycode(host.slice(2))}`;
+	}
 	try {
 		return new URL(`http://${host}`).hostname;
 	} catch {
@@ -237,6 +241,13 @@ export const createRouterConfig = async (
 			routerConfig.tls = { certResolver: domain.customCertResolver };
 		} else if (certificateType === "none") {
 			routerConfig.tls = undefined;
+		}
+
+		// A wildcard certificate is issued for "*.example.com" itself, and ACME
+		// only does that over a DNS-01 challenge. Naming the domain here makes the
+		// resolver request the wildcard instead of the exact host of a request.
+		if (routerConfig.tls?.certResolver && isWildcardHostname(punycodeHost)) {
+			routerConfig.tls.domains = [{ main: punycodeHost }];
 		}
 	}
 
