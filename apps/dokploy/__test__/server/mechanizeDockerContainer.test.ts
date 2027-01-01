@@ -6,6 +6,7 @@ type MockCreateServiceOptions = {
 	TaskTemplate?: {
 		LogDriver?: { Name: string; Options?: Record<string, string> };
 		ContainerSpec?: {
+			Image?: string;
 			HealthCheck?: {
 				Test?: string[];
 			};
@@ -24,6 +25,8 @@ type MockCreateServiceOptions = {
 
 const {
 	inspectMock,
+	getImage,
+	tagImage,
 	getServiceMock,
 	createServiceMock,
 	listTasksMock,
@@ -36,14 +39,22 @@ const {
 		(opts: MockCreateServiceOptions) => Promise<void>
 	>(async () => undefined);
 	const listTasks = vi.fn(async (): Promise<unknown[]> => []);
+	const tagImage = vi.fn();
+	const getImage = (name: string) => ({
+		inspect: async () => ({ Id: `sha256:0123456789abcdef-${name}` }),
+		tag: tagImage,
+	});
 	const getRemoteDocker = vi.fn(async () => ({
 		getService,
 		createService,
 		listTasks,
+		getImage,
 	}));
 	return {
 		inspectMock: inspect,
 		getServiceMock: getService,
+		getImage,
+		tagImage,
 		createServiceMock: createService,
 		listTasksMock: listTasks,
 		getRemoteDockerMock: getRemoteDocker,
@@ -114,6 +125,7 @@ describe("mechanizeDockerContainer", () => {
 			getService: getServiceMock,
 			createService: createServiceMock,
 			listTasks: listTasksMock,
+			getImage,
 		});
 	});
 
@@ -509,5 +521,18 @@ describe("mechanizeDockerContainer", () => {
 
 		expect(createServiceMock).toHaveBeenCalledTimes(1);
 		expect(waitForSwarmServiceUpdateMock).not.toHaveBeenCalled();
+	});
+
+	it("runs a locally built image by ID instead of the :latest tag", async () => {
+		await mechanizeDockerContainer(createApplication({ sourceType: "github" }));
+
+		const [settings] = createServiceMock.mock.calls[0] ?? [];
+		expect(settings?.TaskTemplate?.ContainerSpec?.Image).toBe(
+			"sha256:0123456789abcdef-test-app:latest",
+		);
+		expect(tagImage).toHaveBeenCalledWith({
+			repo: "test-app",
+			tag: "0123456789ab",
+		});
 	});
 });
