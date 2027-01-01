@@ -117,7 +117,6 @@ export const HandleProject = ({ projectId }: Props) => {
 
 				await utils.project.all.invalidate();
 				toast.success(projectId ? "Project Updated" : "Project Created");
-				setIsOpen(false);
 				if (!projectId) {
 					const environmentIdToUse =
 						data && "environment" in data
@@ -125,15 +124,16 @@ export const HandleProject = ({ projectId }: Props) => {
 							: undefined;
 
 					if (environmentIdToUse && projectIdToUse) {
-						navigate({
+						await navigate({
 							to: "/project/$projectId",
 							params: { projectId: projectIdToUse },
 							search: { environmentId: environmentIdToUse },
-						});
+						}).catch(() => toast.error("Could not open the new project"));
 					}
 				} else {
 					refetch();
 				}
+				setIsOpen(false);
 			})
 			.catch(() => {
 				toast.error(
