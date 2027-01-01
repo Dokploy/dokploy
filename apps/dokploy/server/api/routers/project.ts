@@ -39,9 +39,9 @@ import {
 	addNewEnvironment,
 	addNewProject,
 	addNewService,
-	assertEnvironmentAccess,
 	checkPermission,
 	checkProjectAccess,
+	checkServiceCreationAccess,
 	checkServicePermissionAndAccess,
 	findMemberByUserId,
 	getDomainRestriction,
@@ -848,7 +848,15 @@ export const projectRouter = createTRPCRouter({
 		)
 		.mutation(async ({ ctx, input }) => {
 			try {
-				await checkProjectAccess(ctx, "create");
+				const sourceEnvironment = input.duplicateInSameProject
+					? await findEnvironmentById(input.sourceEnvironmentId)
+					: null;
+
+				if (sourceEnvironment) {
+					await checkServiceCreationAccess(ctx, sourceEnvironment);
+				} else {
+					await checkProjectAccess(ctx, "create");
+				}
 
 				if (input.includeServices) {
 					for (const service of input.selectedServices || []) {
@@ -856,40 +864,6 @@ export const projectRouter = createTRPCRouter({
 							service: ["read"],
 						});
 					}
-				}
-
-				const sourceEnvironment = input.duplicateInSameProject
-					? await findEnvironmentById(input.sourceEnvironmentId)
-					: null;
-
-				if (
-					input.duplicateInSameProject &&
-					sourceEnvironment?.project.organizationId !==
-						ctx.session.activeOrganizationId
-				) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not authorized to access this project",
-					});
-				}
-
-				if (
-					input.duplicateInSameProject &&
-					sourceEnvironment &&
-					ctx.user.role !== "owner" &&
-					ctx.user.role !== "admin"
-				) {
-					const { accessedProjects } = await findMemberByUserId(
-						ctx.user.id,
-						ctx.session.activeOrganizationId,
-					);
-					if (!accessedProjects.includes(sourceEnvironment.project.projectId)) {
-						throw new TRPCError({
-							code: "UNAUTHORIZED",
-							message: "You don't have access to this project",
-						});
-					}
-					await assertEnvironmentAccess(ctx, sourceEnvironment.environmentId);
 				}
 
 				for (const service of input.includeServices
@@ -982,7 +956,8 @@ export const projectRouter = createTRPCRouter({
 
 								for (const domain of domains) {
 									if (!isDomainAllowed(restriction, domain)) continue;
-									const { domainId, ...rest } = domain;
+									// An enabled copy would take the original's traffic right away.
+									const { domainId, ...rest } = { ...domain, enabled: false };
 									await createDomain({
 										...rest,
 										applicationId: newApplication.applicationId,
@@ -1069,7 +1044,8 @@ export const projectRouter = createTRPCRouter({
 
 								for (const domain of domains) {
 									if (!isDomainAllowed(restriction, domain)) continue;
-									const { domainId, ...rest } = domain;
+									// An enabled copy would take the original's traffic right away.
+									const { domainId, ...rest } = { ...domain, enabled: false };
 									await createDomain({
 										...rest,
 										composeId: newCompose.composeId,

@@ -18,12 +18,14 @@ import {
 	checkEnvironmentCreationPermission,
 	checkEnvironmentDeletionPermission,
 	checkPermission,
+	checkServiceCreationAccess,
 	findMemberByUserId,
 	hasPermission,
 } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { projectRouter } from "@/server/api/routers/project";
 import {
 	createTRPCRouter,
 	protectedProcedure,
@@ -364,11 +366,13 @@ export const environmentRouter = createTRPCRouter({
 					});
 				}
 
+				let source = environment;
 				if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
-					const { accessedEnvironments } = await findMemberByUserId(
-						ctx.user.id,
-						ctx.session.activeOrganizationId,
-					);
+					const { accessedEnvironments, accessedServices } =
+						await findMemberByUserId(
+							ctx.user.id,
+							ctx.session.activeOrganizationId,
+						);
 
 					if (!accessedEnvironments.includes(environment.environmentId)) {
 						throw new TRPCError({
@@ -376,15 +380,71 @@ export const environmentRouter = createTRPCRouter({
 							message: "You are not allowed to duplicate this environment",
 						});
 					}
+					source = filterEnvironmentServices(environment, accessedServices);
 				}
 
 				await checkEnvironmentCreationPermission(ctx, environment.projectId);
+
+				const selectedServices = [
+					...source.applications.map((s) => ({
+						id: s.applicationId,
+						type: "application" as const,
+					})),
+					...source.compose.map((s) => ({
+						id: s.composeId,
+						type: "compose" as const,
+					})),
+					...source.libsql.map((s) => ({
+						id: s.libsqlId,
+						type: "libsql" as const,
+					})),
+					...source.mariadb.map((s) => ({
+						id: s.mariadbId,
+						type: "mariadb" as const,
+					})),
+					...source.mongo.map((s) => ({
+						id: s.mongoId,
+						type: "mongo" as const,
+					})),
+					...source.mysql.map((s) => ({
+						id: s.mysqlId,
+						type: "mysql" as const,
+					})),
+					...source.postgres.map((s) => ({
+						id: s.postgresId,
+						type: "postgres" as const,
+					})),
+					...source.redis.map((s) => ({
+						id: s.redisId,
+						type: "redis" as const,
+					})),
+				];
+				if (selectedServices.length > 0) {
+					await checkServiceCreationAccess(ctx, environment);
+				}
 
 				const duplicatedEnvironment = await duplicateEnvironment(
 					input,
 					ctx.user.id,
 				);
 				await addNewEnvironment(ctx, duplicatedEnvironment.environmentId);
+				if (selectedServices.length > 0) {
+					await projectRouter
+						.createCaller(ctx)
+						.duplicate({
+							sourceEnvironmentId: duplicatedEnvironment.environmentId,
+							name: duplicatedEnvironment.name,
+							selectedServices,
+							duplicateInSameProject: true,
+						})
+						.catch(async (error) => {
+							// Refuses to delete it if some services were already copied.
+							await deleteEnvironment(
+								duplicatedEnvironment.environmentId,
+							).catch(() => {});
+							throw error;
+						});
+				}
 				await audit(ctx, {
 					action: "create",
 					resourceType: "environment",
