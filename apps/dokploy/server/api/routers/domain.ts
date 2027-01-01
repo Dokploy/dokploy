@@ -200,8 +200,9 @@ export const domainRouter = createTRPCRouter({
 				const application = await findApplicationById(
 					previewDeployment.applicationId,
 				);
+				const sourceAppName = application.appName;
 				application.appName = previewDeployment.appName;
-				await manageDomain(application, domain);
+				await manageDomain(application, domain, sourceAppName);
 			}
 			return {
 				...result,
@@ -255,8 +256,9 @@ export const domainRouter = createTRPCRouter({
 				const application = await findApplicationById(
 					previewDeployment.applicationId,
 				);
+				const sourceAppName = application.appName;
 				application.appName = previewDeployment.appName;
-				await manageDomain(application, domain);
+				await manageDomain(application, domain, sourceAppName);
 			}
 
 			return {

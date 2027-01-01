@@ -437,6 +437,7 @@ export const setPreviewForwardAuth = async (input: {
 			{ ...application, appName: preview.appName },
 			preview.domain.domainId,
 			input.enabled,
+			application.appName,
 		);
 	}
 
@@ -486,6 +487,7 @@ export const setSsoAllowlist = async (input: {
 			await manageDomain(
 				{ ...application, appName: preview.appName },
 				preview.domain,
+				application.appName,
 			);
 		}
 	}
