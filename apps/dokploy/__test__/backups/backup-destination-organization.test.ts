@@ -311,6 +311,20 @@ describe("restore access by role", () => {
 		expect(mocks.restorePostgresBackup).not.toHaveBeenCalled();
 	});
 
+	it.each(["owner", "admin"])(
+		"%s can restore another service's backup",
+		async (role) => {
+			mocks.findDestinationRow.mockResolvedValue(ownDestination);
+			const stream = await callerAs(role).restoreBackupWithLogs({
+				...restoreInput,
+				destinationId: "dest-a",
+				backupFile: "prod/other-app/2024.sql.gz",
+			});
+			await drain(stream);
+			expect(mocks.restorePostgresBackup).toHaveBeenCalled();
+		},
+	);
+
 	it.each([
 		["dokploy/cmp_db/2024-01-01T00-00-00-000Z-kkkkkk.sql.gz", true],
 		["dokploy/cmp_cache/2024-01-01T00-00-00-000Z-cccccc.sql.gz", true],

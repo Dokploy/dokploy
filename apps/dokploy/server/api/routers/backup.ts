@@ -666,6 +666,8 @@ export const backupRouter = createTRPCRouter({
 				if (
 					input.backupFile.split("/").includes("..") ||
 					!(
+						ctx.user.role === "owner" ||
+						ctx.user.role === "admin" ||
 						backups.some(
 							(b) =>
 								name.startsWith(`${b.appName}-`) ||
