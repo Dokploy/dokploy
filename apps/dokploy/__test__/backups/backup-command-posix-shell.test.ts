@@ -114,4 +114,32 @@ describe("getBackupCommand", () => {
 		const log = readFileSync(logPath, "utf8");
 		expect(log).toContain("Container not found");
 	});
+
+	it("logs which credentials a stored compose backup is missing", () => {
+		const logPath = join(makeTempDir("dokploy-backup-"), "backup.log");
+		const { bin } = makeStubs({ dumpFails: false });
+		const command = getBackupCommand(
+			{
+				backupType: "compose",
+				databaseType: "postgres",
+				database: "appdb",
+				prefix: "/",
+				serviceName: "db",
+				compose: { appName: "app", composeType: "docker-compose" },
+				metadata: null,
+			} as any,
+			[],
+			":s3:bucket/app_db/backup.sql.gz",
+			logPath,
+		);
+
+		const result = runCommand("sh", command, bin);
+
+		expect(result.status).toBe(1);
+		const log = readFileSync(logPath, "utf8");
+		expect(log).toContain(
+			"Error: Compose backup is missing metadata.postgres.databaseUser",
+		);
+		expect(log).not.toContain("null");
+	});
 });

@@ -1,5 +1,6 @@
 import { createCipheriv, randomBytes } from "node:crypto";
 import { IS_CLOUD } from "@dokploy/server/constants";
+import { getComposeBackupCredentialsError } from "@dokploy/server/db/validations/backup";
 import {
 	DISALLOWED_ADDITIONAL_FLAG_ERROR,
 	isDisallowedAdditionalFlag,
@@ -460,6 +461,13 @@ export const getBackupCommand = (
 ) => {
 	const containerSearch = getContainerSearchCommand(backup);
 	const backupCommand = generateBackupCommand(backup);
+	const missingCommandError =
+		(backup.backupType === "compose" &&
+			getComposeBackupCredentialsError(backup.databaseType, backup.metadata)) ||
+		`No ${backup.databaseType} database found for this backup`;
+	const assertCommand = backupCommand
+		? ""
+		: `echo "[$(date)] ❌ Error: "${quote([missingCommandError])} >> ${logPath}; exit 1;`;
 	const rcloneCommand = `rclone rcat ${rcloneFlags.join(" ")} ${quote([rcloneDestination])}`;
 	const rcloneDeleteCommand = `rclone deletefile ${rcloneFlags.join(" ")} ${quote([rcloneDestination])}`;
 
@@ -478,6 +486,7 @@ export const getBackupCommand = (
 	set -eo pipefail;
 	echo "[$(date)] Starting backup process..." >> ${logPath};
 	echo "[$(date)] Executing backup command..." >> ${logPath};
+	${assertCommand}
 	CONTAINER_ID=$(${containerSearch});
 
 	if [ -z "$CONTAINER_ID" ]; then
