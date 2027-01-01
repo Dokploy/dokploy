@@ -8,6 +8,7 @@ import { useDeployment } from "~/components/dashboard/project/use-deployment";
 
 const list = "/?service=app&tab=deployments";
 const detail = `${list}&deployment=run`;
+
 const setup = async (entry: string) => {
 	const router = createRouter({
 		routeTree: createRootRoute(),
@@ -18,6 +19,7 @@ const setup = async (entry: string) => {
 	await router.load();
 	return router;
 };
+
 let router: Awaited<ReturnType<typeof setup>>;
 
 vi.mock("@tanstack/react-router", async (original) => ({
@@ -45,6 +47,7 @@ describe("deployment history", () => {
 		history.back();
 		expect(history.location.href).toBe("/source");
 	});
+
 	it("replaces direct links on close without losing the source page", async () => {
 		router = await setup(detail);
 		await useDeployment().setDeployment();
