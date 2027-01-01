@@ -9,6 +9,9 @@ import { ServiceContextMenu } from "./service-context-menu";
 import type { NodeAction } from "./use-node-actions";
 
 interface Props extends Omit<ServiceCardBodyProps, "note"> {
+	/** Part of a multiple selection, unlike `selected`, which is the open service. */
+	checked: boolean;
+	onToggleChecked?: () => void;
 	canDeploy: boolean;
 	/** Names of the services this one connects to. */
 	uses: string[];
@@ -18,6 +21,8 @@ interface Props extends Omit<ServiceCardBodyProps, "note"> {
 }
 
 export const ServiceNode = ({
+	checked,
+	onToggleChecked,
 	canDeploy,
 	uses,
 	ports,
@@ -28,11 +33,22 @@ export const ServiceNode = ({
 		<ContextMenuTrigger asChild>
 			<div
 				style={{ width: NODE_WIDTH }}
-				className="relative animate-in fade-in-0 zoom-in-94 duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none"
+				className={cn(
+					"relative animate-in fade-in-0 zoom-in-94 duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none",
+					checked &&
+						"rounded-xl ring-2 ring-foreground/70 ring-offset-2 ring-offset-background",
+				)}
 			>
 				<ServiceCardBody
 					{...card}
-					note={uses.length > 0 ? `, uses ${uses.join(", ")}` : undefined}
+					note={
+						[
+							checked && ", selected",
+							uses.length > 0 && `, uses ${uses.join(", ")}`,
+						]
+							.filter(Boolean)
+							.join("") || undefined
+					}
 				/>
 				{ports
 					.split(" ")
@@ -45,6 +61,8 @@ export const ServiceNode = ({
 		<ServiceContextMenu
 			name={card.service.name}
 			canDeploy={canDeploy}
+			checked={checked}
+			onToggleChecked={onToggleChecked}
 			onOpen={card.onOpen}
 			onAction={onAction}
 		/>

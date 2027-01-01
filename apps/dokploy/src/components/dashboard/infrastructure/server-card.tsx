@@ -17,26 +17,32 @@ interface Props {
 	server?: InfraServer;
 }
 
-export const ServerCard = ({ server }: Props) => {
-	const serverId = server?.serverId;
+export const useServerSummary = (server?: InfraServer) => {
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: webServer } = api.settings.getWebServerSettings.useQuery(
 		undefined,
 		{ enabled: !server && isCloud === false },
 	);
-	const name = server?.name ?? "Dokploy Server";
-	const ipAddress = server ? server.ipAddress : webServer?.serverIp;
-	const role = !server
-		? "Local"
-		: server.serverType === "build"
-			? "Build"
-			: "Remote";
-	const canSeeMetrics = visibleSections({
-		permissions,
-		isCloud,
-		server,
-	}).includes("monitoring");
+	return {
+		name: server?.name ?? "Dokploy Server",
+		ipAddress: server ? server.ipAddress : webServer?.serverIp,
+		role: !server
+			? "Local"
+			: server.serverType === "build"
+				? "Build"
+				: "Remote",
+		canSeeMetrics: visibleSections({
+			permissions,
+			isCloud,
+			server,
+		}).includes("monitoring"),
+	};
+};
+
+export const ServerCard = ({ server }: Props) => {
+	const serverId = server?.serverId;
+	const { name, ipAddress, role, canSeeMetrics } = useServerSummary(server);
 
 	return (
 		<article className="app-stack app-stack-hover flex min-w-0 flex-col has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
@@ -85,11 +91,20 @@ const CardNote = ({ children }: { children: ReactNode }) => (
 	<p className="text-xs text-muted-foreground/75">{children}</p>
 );
 
-const ServerUsage = ({ serverId }: { serverId?: string }) => {
+export const UsageBar = ({ percent = 0 }: { percent?: number }) => (
+	<div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-border">
+		<div
+			className="h-full rounded-full bg-foreground"
+			style={{ width: `${Math.min(percent, 100)}%` }}
+		/>
+	</div>
+);
+
+export const useServerUsage = (serverId?: string, enabled = true) => {
 	// Same input as the Monitoring tab's default range, so opening the server reuses this response.
 	const { data, isPending } = api.server.getAgentMetrics.useQuery(
 		{ serverId, range: "1h" },
-		{ refetchInterval: 60_000 },
+		{ enabled, refetchInterval: 60_000 },
 	);
 	const last = data?.points.at(-1);
 	const fresh =
@@ -114,13 +129,18 @@ const ServerUsage = ({ serverId }: { serverId?: string }) => {
 		},
 	];
 
-	if (!isPending && !fresh) {
-		return (
-			<CardNote>
-				{data && !data.enabled ? "Monitoring is off" : "No recent metrics"}
-			</CardNote>
-		);
-	}
+	const note =
+		isPending || fresh
+			? undefined
+			: data && !data.enabled
+				? "Monitoring is off"
+				: "No recent metrics";
+	return { usage, note };
+};
+
+const ServerUsage = ({ serverId }: { serverId?: string }) => {
+	const { usage, note } = useServerUsage(serverId);
+	if (note) return <CardNote>{note}</CardNote>;
 
 	return (
 		<div className="grid grid-cols-3 gap-4">
@@ -134,22 +154,14 @@ const ServerUsage = ({ serverId }: { serverId?: string }) => {
 					<span className="text-sm font-semibold tabular-nums">
 						{item.percent === undefined ? "–" : formatPercent(item.percent)}
 					</span>
-					<div
-						aria-hidden
-						className="h-1.5 overflow-hidden rounded-full bg-border"
-					>
-						<div
-							className="h-full rounded-full bg-foreground"
-							style={{ width: `${Math.min(item.percent ?? 0, 100)}%` }}
-						/>
-					</div>
+					<UsageBar percent={item.percent} />
 				</div>
 			))}
 		</div>
 	);
 };
 
-const ConnectionStatus = ({ serverId }: { serverId?: string }) => {
+export const ConnectionStatus = ({ serverId }: { serverId?: string }) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canCheck = !!serverId && !!permissions?.server.read;
 	const { isSuccess, isError } = api.server.checkConnection.useQuery(

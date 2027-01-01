@@ -4,7 +4,9 @@ import { formatDistanceToNow } from "date-fns";
 import { Boxes, MoreVertical, Rocket, SearchX, Square } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ServiceIcon } from "~/components/dashboard/project/service-badge";
 import { ServiceStatus } from "~/components/dashboard/project/service-status";
+import { getSource } from "~/components/dashboard/project/services";
 import {
 	EmptyState,
 	LIST_ROW,
@@ -12,10 +14,7 @@ import {
 	ListLoader,
 	ListTable,
 } from "~/components/shared/list-states";
-import {
-	SERVICE_TYPE_OPTIONS,
-	ServiceTypeIcon,
-} from "~/components/shared/service-type-icon";
+import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -256,9 +255,14 @@ export const ServicesList = ({ search, onSearchChange }: ListProps) => {
 						<tr key={service.id} className={cn(LIST_ROW, "relative")}>
 							<td className={LIST_TD}>
 								<div className="flex items-center gap-3">
-									<ServiceTypeIcon
-										type={service.type}
-										icon={service.icon}
+									<ServiceIcon
+										service={{
+											type: service.type,
+											icon: service.icon,
+											source: service.source
+												? getSource(service.type, service.source)
+												: undefined,
+										}}
 										className="size-5 shrink-0"
 									/>
 									<div className="flex min-w-0 flex-col gap-0.5">

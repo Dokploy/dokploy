@@ -4,6 +4,7 @@ import { LayoutGrid, Workflow } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BreadcrumbSeparator } from "~/components/layouts/breadcrumbs";
 import { HeaderSlot } from "~/components/layouts/header";
+import { ViewToggle } from "~/components/shared/view-toggle";
 import { readProjectView, saveProjectView } from "~/lib/project-view";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -75,32 +76,17 @@ export const ProjectPage = () => {
 
 	const controls = (
 		<>
-			<fieldset
-				aria-label="Services view"
-				className="flex flex-none gap-0.5 rounded-lg border border-border p-0.5"
-			>
-				{VIEWS.map(({ id, label, icon: Icon }) => (
-					<button
-						key={id}
-						type="button"
-						aria-label={label}
-						title={label}
-						aria-pressed={id === view}
-						onClick={() => {
-							setView(id);
-							// Grid shows a service as a full page, which would hide the grid just asked for.
-							if (id === "grid" && selected) openService();
-							saveProjectView(id);
-						}}
-						className={cn(
-							"flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground",
-							id === view && "bg-accent text-foreground",
-						)}
-					>
-						<Icon className="size-4" />
-					</button>
-				))}
-			</fieldset>
+			<ViewToggle
+				label="Services view"
+				views={VIEWS}
+				value={view}
+				onChange={(next) => {
+					setView(next);
+					// Grid shows a service as a full page, which would hide the grid just asked for.
+					if (next === "grid" && selected) openService();
+					saveProjectView(next);
+				}}
+			/>
 			{environmentId && (
 				<ProjectMenu projectId={projectId} environmentId={environmentId} />
 			)}

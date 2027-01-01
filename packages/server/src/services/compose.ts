@@ -133,7 +133,6 @@ export const findComposeById = async (composeId: string) => {
 					project: true,
 				},
 			},
-			deployments: true,
 			mounts: true,
 			domains: true,
 			github: {
@@ -165,7 +164,6 @@ export const findComposeById = async (composeId: string) => {
 							encryptionKey: false,
 						},
 					},
-					deployments: true,
 				},
 			},
 		},
@@ -250,6 +248,26 @@ const runWithComposeLimits = async (
 		throw error;
 	}
 	return enforceComposeResourceLimits(compose);
+};
+
+const saveCommitInfo = async (
+	compose: Compose,
+	deploymentId: string,
+	descriptionLog: string,
+) => {
+	if (compose.sourceType === "raw") return;
+	const commitInfo = await getGitCommitInfo({
+		...compose,
+		type: "compose",
+	});
+	if (commitInfo) {
+		await updateDeployment(deploymentId, {
+			title: commitInfo.message,
+			description: descriptionLog.startsWith("Tag: ")
+				? `${descriptionLog}\nCommit: ${commitInfo.hash}`
+				: `Commit: ${commitInfo.hash}`,
+		});
+	}
 };
 
 export const deployCompose = async ({
@@ -341,6 +359,8 @@ export const deployCompose = async ({
 		);
 		await appendDeploymentLog(deployment, compose.serverId, applied);
 
+		// API clients stop reading the deployment once it has a final status.
+		await saveCommitInfo(compose, deployment.deploymentId, descriptionLog);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateCompose(composeId, {
 			composeStatus: "done",
@@ -363,6 +383,7 @@ export const deployCompose = async ({
 			compose.serverId,
 		);
 		await writeDeploymentErrorLog(deployment, compose.serverId, error);
+		await saveCommitInfo(compose, deployment.deploymentId, descriptionLog);
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updateCompose(composeId, {
 			composeStatus: "error",
@@ -377,21 +398,6 @@ export const deployCompose = async ({
 			projectId: compose.environment.project.projectId,
 		});
 		throw error;
-	} finally {
-		if (compose.sourceType !== "raw") {
-			const commitInfo = await getGitCommitInfo({
-				...compose,
-				type: "compose",
-			});
-			if (commitInfo) {
-				await updateDeployment(deployment.deploymentId, {
-					title: commitInfo.message,
-					description: descriptionLog.startsWith("Tag: ")
-						? `${descriptionLog}\nCommit: ${commitInfo.hash}`
-						: `Commit: ${commitInfo.hash}`,
-				});
-			}
-		}
 	}
 };
 
@@ -491,12 +497,13 @@ export const removeCompose = async (
 	try {
 		const { COMPOSE_PATH } = paths(!!compose.serverId);
 		const projectPath = join(COMPOSE_PATH, compose.appName);
+		const targetPath = deleteVolumes ? projectPath : join(projectPath, "code");
 
 		if (compose.composeType === "stack") {
 			const command = `
 			docker network disconnect ${compose.appName} dokploy-traefik;
 			docker stack rm ${compose.appName};
-			rm -rf ${projectPath}`;
+			rm -rf ${targetPath}`;
 
 			if (compose.serverId) {
 				await execAsyncRemote(compose.serverId, command);
@@ -509,7 +516,7 @@ export const removeCompose = async (
 			env -i PATH="$PATH" docker compose -p ${compose.appName} down ${
 				deleteVolumes ? "--volumes" : ""
 			};
-			rm -rf ${projectPath}`;
+			rm -rf ${targetPath}`;
 
 			if (compose.serverId) {
 				await execAsyncRemote(compose.serverId, command);

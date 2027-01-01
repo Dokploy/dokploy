@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { ProjectAvatar } from "~/components/shared/project-avatar";
+import { TagBadge } from "~/components/shared/tag-badge";
 import { ProjectActions, useProjectContextMenu } from "./project-actions";
 import type { ProjectRow } from "./project-services";
 
 export const ProjectCard = ({ project, services }: ProjectRow) => {
 	const envCount = project.environments.length;
-	const tagCount = project.projectTags.length;
 	const { onContextMenu, contextMenu } = useProjectContextMenu();
 
 	return (
@@ -43,17 +43,19 @@ export const ProjectCard = ({ project, services }: ProjectRow) => {
 						{project.description}
 					</p>
 				)}
-				<div className="mt-auto flex items-center justify-between gap-3 pt-3 text-xs text-muted-foreground/75">
-					<span className="truncate">
-						Created{" "}
-						{formatDistanceToNow(new Date(project.createdAt), {
-							addSuffix: true,
-						})}
-					</span>
-					<span className="flex-none uppercase">
-						{tagCount} {tagCount === 1 ? "tag" : "tags"}
-					</span>
-				</div>
+				{project.projectTags.length > 0 && (
+					<div className="flex flex-wrap gap-1.5">
+						{project.projectTags.map(({ tag }) => (
+							<TagBadge key={tag.tagId} name={tag.name} color={tag.color} />
+						))}
+					</div>
+				)}
+				<span className="mt-auto truncate pt-3 text-xs text-muted-foreground/75">
+					Created{" "}
+					{formatDistanceToNow(new Date(project.createdAt), {
+						addSuffix: true,
+					})}
+				</span>
 			</div>
 		</article>
 	);

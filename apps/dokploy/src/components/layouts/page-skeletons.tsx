@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ListLoader } from "~/components/shared/list-states";
 import { SectionFrame } from "~/components/shared/section-card";
 import { Skeleton } from "~/components/ui/skeleton";
+import { INFRASTRUCTURE_VIEW_KEY } from "~/lib/infrastructure-view";
 import { PROJECT_VIEW_KEY } from "~/lib/project-view";
 import { SIDEBAR_STORAGE_KEY } from "~/lib/sidebar";
 import { cn } from "~/lib/utils";
@@ -81,7 +82,6 @@ export const HomeSkeleton = () => (
 					<div key={i} className="flex flex-col gap-2">
 						<Skeleton className="my-0.5 h-3 w-20 max-w-full" />
 						<Skeleton className="h-7 w-8" />
-						<Skeleton className="h-1.5 rounded-full" />
 					</div>
 				))}
 			</div>
@@ -124,7 +124,10 @@ export const OverviewSkeleton = () => (
 export const InfrastructureSkeleton = () => (
 	<Page>
 		<Title>Infrastructure</Title>
-		<div className={CARD_GRID}>
+		<div className="hidden in-data-[infrastructure-view=list]:block">
+			<ListLoader rows={3} />
+		</div>
+		<div className={cn(CARD_GRID, "in-data-[infrastructure-view=list]:hidden")}>
 			{Array.from({ length: 3 }, (_, i) => (
 				<StackCard key={i}>
 					<div className="flex items-center gap-3">
@@ -263,7 +266,7 @@ export const AppSkeleton = () => {
 		>
 			{/* The server can't know what is saved in the browser, and waiting for React would make it jump. */}
 			<ScriptOnce>
-				{`try{if(localStorage.getItem("${SIDEBAR_STORAGE_KEY}")==="true")document.documentElement.dataset.sidebarCollapsed="";document.documentElement.dataset.projectView=localStorage.getItem("${PROJECT_VIEW_KEY}")||"canvas"}catch{}`}
+				{`try{if(localStorage.getItem("${SIDEBAR_STORAGE_KEY}")==="true")document.documentElement.dataset.sidebarCollapsed="";document.documentElement.dataset.projectView=localStorage.getItem("${PROJECT_VIEW_KEY}")||"canvas";document.documentElement.dataset.infrastructureView=localStorage.getItem("${INFRASTRUCTURE_VIEW_KEY}")||"grid"}catch{}`}
 			</ScriptOnce>
 			<div className="flex h-14 flex-none items-center gap-3 px-4 md:pr-6">
 				<Skeleton className="size-8 flex-none rounded-lg md:hidden" />

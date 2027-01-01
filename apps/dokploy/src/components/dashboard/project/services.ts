@@ -68,15 +68,18 @@ const getVolumes = (mounts: Mount[]): ServiceVolume[] =>
 		.sort((a, b) => MOUNT_ORDER.indexOf(a.type) - MOUNT_ORDER.indexOf(b.type));
 
 // New services default to GitHub, so the source only counts once something is picked.
-const getSource = (service: {
-	sourceType: string;
-	repository: string | null;
-	gitlabRepository: string | null;
-	bitbucketRepository: string | null;
-	giteaRepository: string | null;
-	azureDevopsRepository: string | null;
-	dockerImage?: string | null;
-}) => {
+export const getSource = (
+	type: ServiceType,
+	service: {
+		sourceType: string;
+		repository: string | null;
+		gitlabRepository: string | null;
+		bitbucketRepository: string | null;
+		giteaRepository: string | null;
+		azureDevopsRepository: string | null;
+		dockerImage?: string | null;
+	},
+) => {
 	const picked: Record<string, string | null | undefined> = {
 		github: service.repository,
 		gitlab: service.gitlabRepository,
@@ -85,7 +88,10 @@ const getSource = (service: {
 		"azure-devops": service.azureDevopsRepository,
 		docker: service.dockerImage,
 	};
-	return picked[service.sourceType] ? service.sourceType : undefined;
+	const { sourceType } = service;
+	if (type === "application" && (sourceType === "git" || sourceType === "drop"))
+		return sourceType;
+	return picked[sourceType] ? sourceType : undefined;
 };
 
 // A service is marked as running just before its new deployment exists, so the latest one can still be the previous build.
@@ -153,7 +159,7 @@ export const getEnvironmentServices = (
 			serverName: s.server?.name,
 			icon: s.icon,
 			domain: s.domains[0]?.host,
-			source: getSource(s),
+			source: getSource("application", s),
 			volumes: getVolumes(s.mounts),
 			buildStartedAt: getBuildStart(s.deployments[0]),
 			latestDeploymentAt: s.deployments[0]?.startedAt,
@@ -169,7 +175,7 @@ export const getEnvironmentServices = (
 			serverName: s.server?.name,
 			icon: s.icon,
 			domain: s.domains[0]?.host,
-			source: getSource(s),
+			source: getSource("compose", s),
 			volumes: getVolumes(s.mounts),
 			buildStartedAt: getBuildStart(s.deployments[0]),
 			latestDeploymentAt: s.deployments[0]?.startedAt,

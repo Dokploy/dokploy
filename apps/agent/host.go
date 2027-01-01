@@ -263,12 +263,6 @@ func (c *HostCollector) readInfo() HostInfo {
 	info.Hostname, _ = os.Hostname()
 	info.Kernel = strings.TrimSpace(readFile(c.proc("sys/kernel/osrelease")))
 
-	for _, line := range strings.Split(readFile(c.cfg.OSRelease), "\n") {
-		if v, ok := strings.CutPrefix(line, "PRETTY_NAME="); ok {
-			info.OS = strings.Trim(v, `"`)
-		}
-	}
-
 	for _, line := range strings.Split(readFile(c.proc("cpuinfo")), "\n") {
 		key, value, ok := strings.Cut(line, ":")
 		if !ok {

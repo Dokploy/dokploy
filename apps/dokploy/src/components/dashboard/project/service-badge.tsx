@@ -1,3 +1,4 @@
+import { UploadCloud } from "lucide-react";
 import type { ComponentType } from "react";
 import {
 	AzureDevopsIcon,
@@ -5,6 +6,7 @@ import {
 	DockerIcon,
 	GiteaIcon,
 	GithubIcon,
+	GitIcon,
 	GitlabIcon,
 } from "~/components/icons/data-tools-icons";
 import { ServiceTypeIcon } from "~/components/shared/service-type-icon";
@@ -17,7 +19,9 @@ const SOURCE_ICONS: Record<string, ComponentType<{ className?: string }>> = {
 	bitbucket: BitbucketIcon,
 	gitea: GiteaIcon,
 	"azure-devops": AzureDevopsIcon,
+	git: GitIcon,
 	docker: DockerIcon,
+	drop: UploadCloud,
 };
 
 export const ServiceIcon = ({
