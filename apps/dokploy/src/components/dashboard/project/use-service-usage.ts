@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { api } from "~/utils/api";
 
+const VOLUME_SIZES_REFRESH_MS = 10 * 60_000;
+
 export interface ServiceUsage {
 	/** Percent of one CPU core, so it can pass 100. */
 	cpu?: number;
@@ -21,7 +23,8 @@ export const useServiceUsage = (environmentId: string) => {
 		{ environmentId },
 		{
 			enabled,
-			staleTime: 10 * 60_000,
+			staleTime: VOLUME_SIZES_REFRESH_MS,
+			refetchInterval: VOLUME_SIZES_REFRESH_MS,
 			refetchOnWindowFocus: false,
 			// Measuring volumes can take a while, and a batch answers only once all of it is done.
 			trpc: { context: { skipBatch: true } },
