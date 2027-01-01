@@ -1,0 +1,1 @@
+ALTER TABLE "organization" ADD COLUMN "membership_limit" integer DEFAULT 100 NOT NULL;

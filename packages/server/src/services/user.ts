@@ -13,6 +13,10 @@ import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { IS_CLOUD } from "../constants";
 import type { ApiKeyAccess } from "../lib/api-key-access";
 import { auth } from "../lib/auth";
+import {
+	hasRoomForNewMember,
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED_MESSAGE,
+} from "./organization";
 
 export type User = typeof user.$inferSelect;
 
@@ -441,6 +445,13 @@ export const createOrganizationUserWithCredentials = async ({
 				code: "BAD_REQUEST",
 				message:
 					"This email already has an account. Use the invitation link flow for existing users.",
+			});
+		}
+
+		if (!(await hasRoomForNewMember(organizationId, tx))) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: ORGANIZATION_MEMBERSHIP_LIMIT_REACHED_MESSAGE,
 			});
 		}
 
