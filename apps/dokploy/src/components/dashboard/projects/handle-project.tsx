@@ -1,7 +1,7 @@
 import { projectIconSchema } from "@dokploy/server/utils/project-icon-validation";
 import { projectNameSchema } from "@dokploy/server/utils/project-name-validation";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Pencil, Plus, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -67,6 +67,7 @@ export const HandleProject = ({ projectId }: Props) => {
 	const bulkAssignMutation = api.tag.bulkAssign.useMutation();
 
 	const navigate = useNavigate();
+	const router = useRouter();
 	const form = useForm<AddProject>({
 		defaultValues: {
 			description: "",
@@ -117,7 +118,6 @@ export const HandleProject = ({ projectId }: Props) => {
 
 				await utils.project.all.invalidate();
 				toast.success(projectId ? "Project Updated" : "Project Created");
-				setIsOpen(false);
 				if (!projectId) {
 					const environmentIdToUse =
 						data && "environment" in data
@@ -125,15 +125,19 @@ export const HandleProject = ({ projectId }: Props) => {
 							: undefined;
 
 					if (environmentIdToUse && projectIdToUse) {
-						navigate({
+						await navigate({
 							to: "/project/$projectId",
 							params: { projectId: projectIdToUse },
 							search: { environmentId: environmentIdToUse },
 						});
+						if (router.state.location.pathname === "/projects") {
+							toast.error("Could not open the new project");
+						}
 					}
 				} else {
 					refetch();
 				}
+				setIsOpen(false);
 			})
 			.catch(() => {
 				toast.error(
