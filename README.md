@@ -60,6 +60,7 @@ curl -sSL https://dokploy.com/install.sh | bash
 
 For detailed documentation, visit [docs.dokploy.com](https://docs.dokploy.com).
 
+To check service status across multiple Dokploy panels in one command, use the community-maintained [dokploytools](https://github.com/arian24b/dokploytools) CLI (`dpt`).
 
 [Github Sponsors](https://github.com/sponsors/Siumauricio)
 
