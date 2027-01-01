@@ -18,13 +18,14 @@ import {
 	checkEnvironmentCreationPermission,
 	checkEnvironmentDeletionPermission,
 	checkPermission,
-	checkProjectAccess,
+	checkServiceCreationAccess,
 	findMemberByUserId,
 	hasPermission,
 } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { projectRouter } from "@/server/api/routers/project";
 import {
 	createTRPCRouter,
 	protectedProcedure,
@@ -32,7 +33,6 @@ import {
 	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
-import { projectRouter } from "@/server/api/routers/project";
 import { assertEnvironmentLimit } from "@/server/api/utils/plan-limits";
 import {
 	apiCreateEnvironment,
@@ -420,7 +420,7 @@ export const environmentRouter = createTRPCRouter({
 					})),
 				];
 				if (selectedServices.length > 0) {
-					await checkProjectAccess(ctx, "create");
+					await checkServiceCreationAccess(ctx, environment);
 				}
 
 				const duplicatedEnvironment = await duplicateEnvironment(
@@ -429,12 +429,21 @@ export const environmentRouter = createTRPCRouter({
 				);
 				await addNewEnvironment(ctx, duplicatedEnvironment.environmentId);
 				if (selectedServices.length > 0) {
-					await projectRouter.createCaller(ctx).duplicate({
-						sourceEnvironmentId: duplicatedEnvironment.environmentId,
-						name: duplicatedEnvironment.name,
-						selectedServices,
-						duplicateInSameProject: true,
-					});
+					await projectRouter
+						.createCaller(ctx)
+						.duplicate({
+							sourceEnvironmentId: duplicatedEnvironment.environmentId,
+							name: duplicatedEnvironment.name,
+							selectedServices,
+							duplicateInSameProject: true,
+						})
+						.catch(async (error) => {
+							// Refuses to delete it if some services were already copied.
+							await deleteEnvironment(
+								duplicatedEnvironment.environmentId,
+							).catch(() => {});
+							throw error;
+						});
 				}
 				await audit(ctx, {
 					action: "create",
