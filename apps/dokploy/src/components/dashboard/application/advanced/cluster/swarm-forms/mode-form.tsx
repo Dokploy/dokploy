@@ -5,6 +5,7 @@ import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
+	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -69,6 +70,8 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 		defaultValues: {
 			type: undefined,
 			Replicas: undefined,
+			MaxConcurrent: undefined,
+			TotalCompletions: undefined,
 		},
 	});
 
@@ -87,6 +90,14 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 					type: "Global",
 					Replicas: undefined,
 				});
+			} else if (mode.ReplicatedJob) {
+				form.reset({
+					type: "ReplicatedJob",
+					MaxConcurrent: mode.ReplicatedJob.MaxConcurrent,
+					TotalCompletions: mode.ReplicatedJob.TotalCompletions,
+				});
+			} else if (mode.GlobalJob) {
+				form.reset({ type: "GlobalJob" });
 			}
 		}
 	}, [data, form]);
@@ -111,17 +122,33 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 				return;
 			}
 
+			const toNumber = (value: unknown) =>
+				value !== undefined && value !== "" ? Number(value) : undefined;
+
+			const counts = [formData.TotalCompletions, formData.MaxConcurrent]
+				.map(toNumber)
+				.filter((value) => value !== undefined);
+			if (
+				formData.type === "ReplicatedJob" &&
+				counts.some((value) => !Number.isInteger(value) || value < 0)
+			) {
+				toast.error("Job counts must be whole numbers of 0 or more");
+				return;
+			}
+
 			const modeData =
 				formData.type === "Replicated"
-					? {
-							Replicated: {
-								Replicas:
-									formData.Replicas !== undefined && formData.Replicas !== ""
-										? Number(formData.Replicas)
-										: undefined,
-							},
-						}
-					: { Global: {} };
+					? { Replicated: { Replicas: toNumber(formData.Replicas) } }
+					: formData.type === "ReplicatedJob"
+						? {
+								ReplicatedJob: {
+									MaxConcurrent: toNumber(formData.MaxConcurrent),
+									TotalCompletions: toNumber(formData.TotalCompletions),
+								},
+							}
+						: formData.type === "GlobalJob"
+							? { GlobalJob: {} }
+							: { Global: {} };
 
 			await mutateAsync({
 				applicationId: id || "",
@@ -162,8 +189,23 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 									<SelectContent>
 										<SelectItem value="Replicated">Replicated</SelectItem>
 										<SelectItem value="Global">Global</SelectItem>
+										{type === "application" && (
+											<>
+												<SelectItem value="ReplicatedJob">
+													Replicated Job
+												</SelectItem>
+												<SelectItem value="GlobalJob">Global Job</SelectItem>
+											</>
+										)}
 									</SelectContent>
 								</Select>
+								{(modeType === "ReplicatedJob" || modeType === "GlobalJob") && (
+									<FormDescription>
+										Runs to completion once per deploy and is not restarted
+										after a successful exit. Use it for migrations and seed
+										scripts.
+									</FormDescription>
+								)}
 								<FormMessage />
 							</FormItem>
 						)}
@@ -189,6 +231,51 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 							)}
 						/>
 					)}
+
+					{modeType === "ReplicatedJob" && (
+						<>
+							<FormField
+								control={form.control}
+								name="TotalCompletions"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Total Completions</FormLabel>
+										<FormControl>
+											<Input
+												type="number"
+												min={0}
+												step={1}
+												placeholder="1"
+												{...field}
+												value={field.value ?? ""}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="MaxConcurrent"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Max Concurrent</FormLabel>
+										<FormControl>
+											<Input
+												type="number"
+												min={0}
+												step={1}
+												placeholder="1"
+												{...field}
+												value={field.value ?? ""}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						</>
+					)}
 				</div>
 
 				<div className="flex justify-end gap-2">
@@ -199,6 +286,8 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 							form.reset({
 								type: undefined,
 								Replicas: undefined,
+								MaxConcurrent: undefined,
+								TotalCompletions: undefined,
 							});
 						}}
 					>
