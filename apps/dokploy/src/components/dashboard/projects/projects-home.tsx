@@ -6,6 +6,7 @@ import { HandleProject } from "~/components/dashboard/projects/handle-project";
 import { EmptyState } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
+import { readTagFilter, saveTagFilter } from "~/lib/projects-tag-filter";
 import { api } from "~/utils/api";
 import { ProjectCard } from "./project-card";
 import {
@@ -36,14 +37,20 @@ export const ProjectsHome = () => {
 	const { data: projects, isPending } = api.project.all.useQuery();
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: tags, isPending: isTagsPending } = api.tag.all.useQuery();
 	const [view, setView] = useState<"grid" | "list">(() =>
 		localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid",
 	);
 	const [sort, setSort] = useState(
 		() => localStorage.getItem(SORT_KEY) || "createdAt-desc",
 	);
-	const [tagIds, setTagIds] = useState<string[]>([]);
+	const [savedTagIds, setSavedTagIds] = useState(readTagFilter);
 	const [page, setPage] = useState(0);
+
+	// Saved tags can be deleted or belong to another organization, and would hide every project.
+	const tagIds = isTagsPending
+		? savedTagIds
+		: savedTagIds.filter((id) => tags?.some((tag) => tag.tagId === id));
 
 	const rows = useMemo(
 		() =>
@@ -109,7 +116,8 @@ export const ProjectsHome = () => {
 					tagIds={tagIds}
 					onTagIdsChange={(value) => {
 						setPage(0);
-						setTagIds(value);
+						setSavedTagIds(value);
+						saveTagFilter(value);
 					}}
 					sort={sort}
 					onSortChange={(next) => {
