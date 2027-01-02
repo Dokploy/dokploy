@@ -48,6 +48,7 @@ const providerLabels = {
 	digitalocean: "DigitalOcean",
 	hostinger: "Hostinger",
 	parspack: "Parspack",
+	namecheap: "Namecheap",
 } as const;
 
 const ovhEndpointLabels = {
@@ -97,6 +98,8 @@ const providerHints: Record<ProviderType, ReactNode> = {
 	),
 	hostinger: "Create the token in hPanel → Account → API.",
 	parspack: "Parspack API token with access to CDN zones and DNS records.",
+	namecheap:
+		"Enable API access under Profile → Tools and whitelist the public IPv4 of this server, which is also the client IP.",
 };
 
 const DnsProviderSchema = z.object({
@@ -116,6 +119,7 @@ const DnsProviderSchema = z.object({
 		"digitalocean",
 		"hostinger",
 		"parspack",
+		"namecheap",
 	]),
 	apiToken: z.string(),
 	accessKeyId: z.string(),
@@ -131,6 +135,8 @@ const DnsProviderSchema = z.object({
 	applicationKey: z.string(),
 	applicationSecret: z.string(),
 	consumerKey: z.string(),
+	clientIp: z.string(),
+	apiUser: z.string(),
 	zone: z.string(),
 });
 
@@ -148,6 +154,8 @@ const defaultValues: DnsProviderForm = {
 	applicationKey: "",
 	applicationSecret: "",
 	consumerKey: "",
+	clientIp: "",
+	apiUser: "",
 	zone: "",
 };
 
@@ -203,6 +211,13 @@ const buildConfig = (data: DnsProviderForm) => {
 			return {
 				providerType: "parspack" as const,
 				apiToken: data.apiToken,
+			};
+		case "namecheap":
+			return {
+				providerType: "namecheap" as const,
+				apiUser: data.apiUser,
+				apiKey: data.apiKey,
+				clientIp: data.clientIp,
 			};
 	}
 };
@@ -287,6 +302,11 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 				...(provider.config.providerType === "parspack" && {
 					apiToken: provider.config.apiToken,
 				}),
+				...(provider.config.providerType === "namecheap" && {
+					apiUser: provider.config.apiUser,
+					apiKey: provider.config.apiKey,
+					clientIp: provider.config.clientIp,
+				}),
 			});
 		} else if (!dnsProviderId) {
 			form.reset(defaultValues);
@@ -337,6 +357,8 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 	const textField = (
 		name:
 			| "apiToken"
+			| "clientIp"
+			| "apiUser"
 			| "accessKeyId"
 			| "secretAccessKey"
 			| "apiKey"
@@ -466,6 +488,13 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 								<>
 									{textField("apiKey", "API key")}
 									{textField("secretApiKey", "Secret API key", true)}
+								</>
+							)}
+							{providerType === "namecheap" && (
+								<>
+									{textField("apiUser", "API user")}
+									{textField("apiKey", "API key", true)}
+									{textField("clientIp", "Client IP")}
 								</>
 							)}
 							{providerType === "ovh" && (

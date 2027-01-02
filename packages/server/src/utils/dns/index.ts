@@ -4,6 +4,7 @@ import { digitaloceanClient } from "./digitalocean";
 import { hetznerClient } from "./hetzner";
 import { hostingerClient } from "./hostinger";
 import { infomaniakClient } from "./infomaniak";
+import { namecheapClient } from "./namecheap";
 import { ovhClient } from "./ovh";
 import { parspackClient } from "./parspack";
 import { porkbunClient } from "./porkbun";
@@ -20,6 +21,7 @@ const clients: Record<DnsProviderConfig["providerType"], DnsClient> = {
 	digitalocean: digitaloceanClient as DnsClient,
 	hostinger: hostingerClient as DnsClient,
 	parspack: parspackClient as DnsClient,
+	namecheap: namecheapClient as DnsClient,
 };
 
 export const getDnsClient = (providerType: DnsProviderConfig["providerType"]) =>

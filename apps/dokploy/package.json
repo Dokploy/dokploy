@@ -74,6 +74,7 @@
 		"dockerode": "4.0.2",
 		"dotenv": "16.4.5",
 		"drizzle-orm": "0.45.2",
+		"fast-xml-parser": "^5.12.1",
 		"lodash": "4.18.1",
 		"mailchecker": "6.0.21",
 		"micromatch": "4.0.8",
