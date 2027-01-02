@@ -1,5 +1,5 @@
 {
-  "id": "251ff4a2-a923-438d-aa95-b61e05b314e5",
+  "id": "38b31aff-b8df-40f5-a3df-b2306e8616bb",
   "prevId": "5442af52-29e8-46df-947f-9a08d43a7af4",
   "version": "7",
   "dialect": "postgresql",
@@ -11093,7 +11093,7 @@
         "infomaniak",
         "ovh",
         "hetzner",
-        "namecheap"
+        "digitalocean"
       ]
     },
     "public.domainType": {

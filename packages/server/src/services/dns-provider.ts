@@ -21,6 +21,8 @@ const SENSITIVE_FIELDS: Record<DnsProviderConfig["providerType"], string[]> = {
 	infomaniak: ["apiToken"],
 	ovh: ["applicationSecret", "consumerKey"],
 	hetzner: ["apiToken"],
+	digitalocean: ["apiToken"],
+	hostinger: ["apiToken"],
 	namecheap: ["apiKey"],
 };
 
