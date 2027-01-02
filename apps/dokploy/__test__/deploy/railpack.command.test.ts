@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { ApplicationNested } from "@dokploy/server/utils/builders";
 import { getRailpackCommand } from "@dokploy/server/utils/builders/railpack";
 import { describe, expect, it } from "vitest";
@@ -58,6 +62,32 @@ describe("getRailpackCommand", () => {
 			'bash -c "$(curl -fsSL https://railpack.com/install.sh)" -- --bin-dir "$RAILPACK_DIR"',
 		);
 		expect(command).toContain('export PATH="$RAILPACK_DIR:$PATH"');
+	});
+
+	it("does not delete a directory set as RAILPACK_DIR by the application", () => {
+		const root = mkdtempSync(join(tmpdir(), "railpack-test-"));
+		const appDirectory = mkdtempSync(join(root, "app-"));
+		const buildDirectory = join(root, "build");
+		const command = getRailpackCommand(
+			createApplication({ env: `RAILPACK_DIR=${appDirectory}` }),
+		);
+
+		try {
+			execFileSync("bash", [
+				"-c",
+				`set -e
+mktemp() { mkdir "${buildDirectory}" && echo "${buildDirectory}"; }
+curl() { :; }
+docker() { :; }
+railpack() { test -d "${buildDirectory}"; }
+${command}`,
+			]);
+
+			expect(existsSync(appDirectory)).toBe(true);
+			expect(existsSync(buildDirectory)).toBe(false);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 
 	it("changes secrets-hash when an environment value changes", () => {

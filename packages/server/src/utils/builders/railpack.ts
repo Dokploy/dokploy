@@ -90,7 +90,8 @@ export RAILPACK_VERSION=${application.railpackVersion}
 # Install into a directory of this build. A shared one is overwritten by concurrent
 # builds while they run the binary ("Text file busy"), maybe with another version.
 RAILPACK_DIR="$(mktemp -d)"
-trap 'rm -rf "$RAILPACK_DIR"' EXIT
+# Expanded now: the exported application variables could redefine RAILPACK_DIR.
+trap "rm -rf '$RAILPACK_DIR'" EXIT
 export PATH="$RAILPACK_DIR:$PATH"
 bash -c "$(curl -fsSL https://railpack.com/install.sh)" -- --bin-dir "$RAILPACK_DIR"
 docker buildx create --name ${builderName} --driver docker-container || true
