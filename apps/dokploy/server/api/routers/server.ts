@@ -30,6 +30,7 @@ import {
 	serverAudit,
 	serverSetup,
 	serverValidate,
+	uninstallServer,
 	updateServerById,
 	updateUser,
 } from "@dokploy/server";
@@ -624,16 +625,21 @@ export const serverRouter = createTRPCRouter({
 						message: "Server has active services, please delete them first",
 					});
 				}
-				const vectorAgentRemovalWarning =
-					await removeServerVectorAgent(currentServer);
+				if (input.uninstall) {
+					await uninstallServer(currentServer);
+				}
+				const vectorAgentRemovalWarning = input.uninstall
+					? undefined
+					: await removeServerVectorAgent(currentServer);
 				await audit(ctx, {
 					action: "delete",
 					resourceType: "server",
 					resourceId: currentServer.serverId,
 					resourceName: currentServer.name,
-					...(vectorAgentRemovalWarning
-						? { metadata: { vectorAgentRemovalWarning } }
-						: {}),
+					metadata: {
+						uninstalled: input.uninstall,
+						...(vectorAgentRemovalWarning && { vectorAgentRemovalWarning }),
+					},
 				});
 				await removeDeploymentsByServerId(currentServer);
 				await deleteServer(input.serverId);

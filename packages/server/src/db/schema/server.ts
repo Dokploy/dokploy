@@ -147,7 +147,10 @@ export const apiRemoveServer = createSchema
 	.pick({
 		serverId: true,
 	})
-	.required();
+	.required()
+	.extend({
+		uninstall: z.boolean().default(false),
+	});
 
 export const apiUpdateServer = createSchema
 	.pick({
