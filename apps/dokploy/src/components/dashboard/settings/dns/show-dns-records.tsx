@@ -1,4 +1,3 @@
-import { parspackRecordTypes } from "@dokploy/server/utils/dns/parspack-options";
 import {
 	type ColumnDef,
 	flexRender,
@@ -116,10 +115,6 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 
 	const zoneName = zones?.find((zone) => zone.id === zoneId)?.name ?? "";
 	const isCloudflare = provider?.providerType === "cloudflare";
-	const isParspack = provider?.providerType === "parspack";
-	const recordTypes: readonly string[] = isParspack
-		? parspackRecordTypes
-		: DNS_RECORD_TYPES;
 	const canWrite = !!permissions?.dnsProvider.update;
 	const canDelete = !!permissions?.dnsProvider.delete;
 
@@ -243,7 +238,9 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 				header: () => <span className="sr-only">Actions</span>,
 				cell: ({ row }) => {
 					const record = row.original;
-					const isEditable = recordTypes.includes(record.type);
+					const isEditable = (DNS_RECORD_TYPES as readonly string[]).includes(
+						record.type,
+					);
 					return (
 						<div className="app-row-actions flex items-center justify-end">
 							{canWrite && isEditable && (
@@ -262,15 +259,11 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 									<TooltipContent>Edit record</TooltipContent>
 								</Tooltip>
 							)}
-							{canDelete && (!isParspack || isEditable) && (
+							{canDelete && (
 								<Tooltip>
 									<DialogAction
 										title="Delete Record"
-										description={
-											isParspack
-												? `Remove "${record.content}" from the ${record.type} records for ${record.name}?`
-												: `Delete the ${record.type} record "${record.name}"? This removes it from the DNS provider, not just from Dokploy.`
-										}
+										description={`Delete the ${record.type} record "${record.name}"? This removes it from the DNS provider, not just from Dokploy.`}
 										type="destructive"
 										onClick={() => handleDelete(record)}
 									>
@@ -294,15 +287,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 				},
 			},
 		],
-		[
-			canWrite,
-			canDelete,
-			deletingId,
-			editing?.id,
-			isCloudflare,
-			recordTypes,
-			isParspack,
-		],
+		[canWrite, canDelete, deletingId, editing?.id, isCloudflare],
 	);
 
 	const pageCount = Math.max(
@@ -439,9 +424,9 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 										<TableBody>
 											{table.getRowModel().rows.length ? (
 												table.getRowModel().rows.map((row) => {
-													const isEditable = recordTypes.includes(
-														row.original.type,
-													);
+													const isEditable = (
+														DNS_RECORD_TYPES as readonly string[]
+													).includes(row.original.type);
 													const isSelected =
 														isPanelOpen && editing?.id === row.original.id;
 													return (

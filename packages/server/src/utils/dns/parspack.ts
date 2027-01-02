@@ -1,40 +1,33 @@
-import { createHash } from "node:crypto";
 import type { parspackDnsConfigSchema } from "@dokploy/server/db/schema";
 import type { z } from "zod";
-import { parspackRecordTypes, parspackTtls } from "./parspack-options";
-import { type DnsClient, type DnsRecordInput, dnsFetch } from "./types";
+import { type DnsClient, dnsFetch } from "./types";
 
-type Config = z.infer<typeof parspackDnsConfigSchema>;
-interface Zone {
-	uuid: string;
-	target_domain: string;
-}
+type ParspackConfig = z.infer<typeof parspackDnsConfigSchema>;
 
-interface Value {
+interface ParspackValue {
 	content: string;
-	priority?: number | string | null;
-	weight?: number | string | null;
-	port?: number | string | null;
-	flags?: number | string | null;
-	tag?: string | null;
-	disabled?: boolean;
+	priority?: number;
+	weight?: number;
+	port?: number;
+	flags?: number;
+	tag?: string;
 }
 
-interface RecordSet {
+interface ParspackRecordSet {
 	host: string;
 	zone: string;
 	type: string;
 	ttl: number;
-	proxy: string | null;
-	load_balance_id?: string | null;
-	records: Value[];
+	proxy: string;
+	load_balance_id?: string;
+	records: ParspackValue[];
 }
 
-const request = async <T>(
-	config: Config,
+const ppFetch = async <T>(
+	config: ParspackConfig,
 	path: string,
 	method = "GET",
-	payload?: unknown,
+	body?: unknown,
 ): Promise<T> => {
 	const response = await dnsFetch(
 		`https://my.parspack.com/cdnapi/external/api/${path}`,
@@ -45,28 +38,27 @@ const request = async <T>(
 				Accept: "application/json",
 				"Content-Type": "application/json",
 			},
-			body: JSON.stringify(payload),
+			body: JSON.stringify(body),
 		},
 	);
-	const body = await response.json().catch(() => null);
-	if (!response.ok || body?.success !== true) {
+	const result = await response.json();
+	if (!response.ok || !result.success) {
 		throw new Error(
-			`Parspack: ${body?.message ?? "DNS request failed"} (HTTP ${response.status})`,
+			`Parspack: ${result.message ?? `request failed (status ${response.status})`}`,
 		);
 	}
-	return body.data;
+	return result.data;
 };
 
-const recordsPath = (zoneId: string) =>
-	`v2/zones/${encodeURIComponent(zoneId)}/dns-records`;
-const getSets = (config: Config, zoneId: string) =>
-	request<RecordSet[]>(config, recordsPath(zoneId));
-const listZones = async (config: Config) =>
-	(await request<Zone[]>(config, "v1/zones")).map(
-		({ uuid, target_domain }) => ({ id: uuid, name: target_domain }),
-	);
+const listSets = (config: ParspackConfig, zoneId: string) =>
+	ppFetch<ParspackRecordSet[]>(config, `v2/zones/${zoneId}/dns-records`);
 
-const formatValue = (type: string, value: Value) => {
+const toSubdomain = (name: string, zone: string) => {
+	if (name === zone) return "@";
+	return name.endsWith(`.${zone}`) ? name.slice(0, -zone.length - 1) : name;
+};
+
+const toContent = (type: string, value: ParspackValue) => {
 	switch (type) {
 		case "MX":
 			return `${value.priority} ${value.content}`;
@@ -79,207 +71,129 @@ const formatValue = (type: string, value: Value) => {
 	}
 };
 
-const assertSupportedType = (type: string) => {
-	if (!(parspackRecordTypes as readonly string[]).includes(type)) {
-		throw new Error(`Parspack: unsupported record type ${type}`);
-	}
-};
-
-const parseValue = (type: DnsRecordInput["type"], content: string): Value => {
-	assertSupportedType(type);
-	const fields = content.trim();
+const toValue = (type: string, content: string): ParspackValue => {
+	const parts = content.trim().split(/\s+/);
 	switch (type) {
-		case "MX": {
-			const match = /^(\d+)\s+(\S+)$/.exec(fields);
-			if (!match)
-				throw new Error("Parspack: expected MX priority and mail server");
-			return { priority: Number(match[1]), content: match[2]! };
-		}
-		case "SRV": {
-			const match = /^(\d+)\s+(\d+)\s+(\d+)\s+(\S+)$/.exec(fields);
-			if (!match)
-				throw new Error(
-					"Parspack: expected SRV priority, weight, port and target",
-				);
+		case "MX":
 			return {
-				priority: Number(match[1]),
-				weight: Number(match[2]),
-				port: Number(match[3]),
-				content: match[4]!,
+				priority: parts.length > 1 ? Number(parts[0]) : 10,
+				content: `${parts.at(-1)}`,
 			};
-		}
-		case "CAA": {
-			const match = /^0\s+(issue|issuewild|iodef)\s+(.+)$/.exec(fields);
-			if (!match)
-				throw new Error("Parspack: expected CAA flags (0), tag and value");
-			return { flags: 0, tag: match[1], content: match[2]! };
-		}
+		case "SRV":
+			return {
+				priority: Number(parts[0]),
+				weight: Number(parts[1]),
+				port: Number(parts[2]),
+				content: `${parts[3]}`,
+			};
+		case "CAA":
+			return {
+				flags: Number(parts[0]),
+				tag: parts[1],
+				content: parts.slice(2).join(" "),
+			};
 		default:
 			return { content };
 	}
 };
 
-const relativeHost = (name: string, zoneName: string) => {
-	const host = name.trim().toLowerCase().replace(/\.$/, "");
-	const zone = zoneName.toLowerCase().replace(/\.$/, "");
-	if (host === zone || host === "@") return "@";
-	return host.endsWith(`.${zone}`) ? host.slice(0, -(zone.length + 1)) : host;
-};
+const buildId = (host: string, type: string, value: ParspackValue) =>
+	`${host}/${type}/${toContent(type, value)}`;
 
-// Parspack returns no record IDs. Include the structured value so MX records with different priorities remain distinct.
-const recordId = (host: string, type: string, value: Value) => {
-	const content = ["CNAME", "MX", "NS", "SRV"].includes(type)
-		? value.content.toLowerCase().replace(/\.$/, "")
-		: value.content;
-	return createHash("sha256")
-		.update(
-			JSON.stringify([
-				host.toLowerCase(),
-				type,
-				formatValue(type, { ...value, content }),
-			]),
-		)
-		.digest("hex");
-};
-
-const findRecord = (sets: RecordSet[], id: string) => {
-	for (const set of sets) {
+const findRecord = async (
+	config: ParspackConfig,
+	zoneId: string,
+	recordId: string,
+) => {
+	for (const set of await listSets(config, zoneId)) {
 		const value = set.records.find(
-			(item) => recordId(set.host, set.type, item) === id,
+			(item) => buildId(set.host, set.type, item) === recordId,
 		);
 		if (value) return { set, value };
 	}
-	throw new Error(
-		"Parspack: record changed or no longer exists. Refresh the record list.",
-	);
+	throw new Error("Parspack: the record no longer exists");
 };
 
-const settings = (
-	host: string,
-	type: string,
-	ttl?: number,
-	set?: RecordSet,
-) => {
-	const seconds = ttl ?? set?.ttl ?? 3600;
-	if (!parspackTtls.includes(seconds))
-		throw new Error("Parspack: unsupported TTL");
-	return {
-		host,
-		type,
-		ttl: seconds,
-		proxy: set?.proxy ?? "direct",
-		load_balance_id: set?.load_balance_id ?? undefined,
-	};
-};
-
-// PUT rewrites every value in a set. Serialize read-modify-write operations issued by this server.
-const pendingWrites = new Map<string, Promise<unknown>>();
-const withZoneWrite = async <T>(zoneId: string, write: () => Promise<T>) => {
-	const previous = pendingWrites.get(zoneId) ?? Promise.resolve();
-	const current = previous.then(write, write);
-	pendingWrites.set(zoneId, current);
-	try {
-		return await current;
-	} finally {
-		if (pendingWrites.get(zoneId) === current) pendingWrites.delete(zoneId);
-	}
-};
-
-export const parspackClient: DnsClient<Config> = {
-	listZones,
-	async testConnection(config) {
-		await listZones(config);
+export const parspackClient: DnsClient<ParspackConfig> = {
+	async listZones(config) {
+		const zones = await ppFetch<{ uuid: string; target_domain: string }[]>(
+			config,
+			"v1/zones",
+		);
+		return zones.map((zone) => ({ id: zone.uuid, name: zone.target_domain }));
 	},
+
 	async listRecords(config, zoneId) {
-		return (await getSets(config, zoneId)).flatMap((set) =>
-			set.records.map((value) => ({
-				id: recordId(set.host, set.type, value),
-				type: set.type,
-				name: set.host === "@" ? set.zone : `${set.host}.${set.zone}`,
-				content: formatValue(set.type, value),
-				ttl: set.ttl,
+		const sets = await listSets(config, zoneId);
+		return sets.flatMap(({ host, zone, type, ttl, records }) =>
+			records.map((value) => ({
+				id: buildId(host, type, value),
+				type,
+				name: host === "@" ? zone : `${host}.${zone}`,
+				content: toContent(type, value),
+				ttl,
 			})),
 		);
 	},
-	async upsertRecord(config, record) {
-		return withZoneWrite(record.zoneId, async () => {
-			const value = parseValue(record.type, record.content);
-			const sets = await getSets(config, record.zoneId);
-			const zone =
-				sets[0]?.zone ??
-				(await listZones(config)).find(({ id }) => id === record.zoneId)?.name;
-			if (!zone) throw new Error("Parspack: zone not found");
-			const host = relativeHost(record.name, zone);
-			const set = sets.find(
-				(group) =>
-					group.host.toLowerCase() === host && group.type === record.type,
-			);
-			const fields = settings(host, record.type, record.ttl, set);
-			const id = recordId(host, record.type, value);
-			if (set?.records.some((item) => recordId(host, set.type, item) === id)) {
-				if (set.ttl !== fields.ttl) {
-					await request(config, recordsPath(record.zoneId), "PUT", {
-						...fields,
-						records: set.records,
-					});
-				}
-			} else {
-				await request(config, recordsPath(record.zoneId), "POST", {
-					...fields,
-					record: value,
-				});
-			}
-			return { id };
+
+	async upsertRecord(config, { zoneId, type, name, content, ttl }) {
+		const zones = await this.listZones(config);
+		const zone = zones.find(({ id }) => id === zoneId)?.name ?? "";
+		const host = toSubdomain(name, zone);
+		const value = toValue(type, content);
+		const id = buildId(host, type, value);
+		const set = (await listSets(config, zoneId)).find(
+			(item) => item.host === host && item.type === type,
+		);
+		if (!set?.records.some((item) => buildId(host, type, item) === id)) {
+			await ppFetch(config, `v2/zones/${zoneId}/dns-records`, "POST", {
+				host,
+				type,
+				ttl: ttl ?? set?.ttl ?? 3600,
+				proxy: set?.proxy ?? "direct",
+				load_balance_id: set?.load_balance_id,
+				record: value,
+			});
+		}
+		return { id };
+	},
+
+	async updateRecord(config, zoneId, recordId, { type, name, content, ttl }) {
+		const { set, value } = await findRecord(config, zoneId, recordId);
+		const { host } = set;
+		if (toSubdomain(name, set.zone) !== host || type !== set.type) {
+			const created = await this.upsertRecord(config, {
+				zoneId,
+				type,
+				name,
+				content,
+				ttl,
+			});
+			await this.deleteRecord(config, zoneId, recordId);
+			return created;
+		}
+		const updated = { ...value, ...toValue(type, content) };
+		await ppFetch(config, `v2/zones/${zoneId}/dns-records`, "PUT", {
+			host,
+			type,
+			ttl: ttl ?? set.ttl,
+			proxy: set.proxy,
+			load_balance_id: set.load_balance_id,
+			records: set.records.map((item) => (item === value ? updated : item)),
+		});
+		return { id: buildId(host, type, updated) };
+	},
+
+	async deleteRecord(config, zoneId, recordId) {
+		const { set, value } = await findRecord(config, zoneId, recordId);
+		await ppFetch(config, `v2/zones/${zoneId}/dns-records`, "DELETE", {
+			host: set.host,
+			type: set.type,
+			record: { content: value.content },
 		});
 	},
-	async updateRecord(config, zoneId, id, record) {
-		return withZoneWrite(zoneId, async () => {
-			const replacement = parseValue(record.type, record.content);
-			const { set, value } = findRecord(await getSets(config, zoneId), id);
-			if (
-				set.host.toLowerCase() !== relativeHost(record.name, set.zone) ||
-				set.type !== record.type
-			) {
-				throw new Error(
-					"Parspack: the host and type of an existing record cannot be changed",
-				);
-			}
-			const nextId = recordId(set.host, set.type, replacement);
-			if (
-				set.records.some(
-					(item) =>
-						item !== value && recordId(set.host, set.type, item) === nextId,
-				)
-			) {
-				throw new Error("Parspack: this record value already exists");
-			}
-			await request(config, recordsPath(zoneId), "PUT", {
-				...settings(set.host, set.type, record.ttl, set),
-				records: set.records.map((item) =>
-					item === value ? { ...value, ...replacement } : item,
-				),
-			});
-			return { id: nextId };
-		});
-	},
-	async deleteRecord(config, zoneId, id) {
-		await withZoneWrite(zoneId, async () => {
-			const { set, value } = findRecord(await getSets(config, zoneId), id);
-			assertSupportedType(set.type);
-			// DELETE can identify a single member only by its raw content, even for MX and SRV.
-			if (
-				set.records.filter((item) => item.content === value.content).length !==
-				1
-			) {
-				throw new Error(
-					"Parspack: multiple values have this content. Manage this record in the Parspack dashboard.",
-				);
-			}
-			await request(config, recordsPath(zoneId), "DELETE", {
-				host: set.host,
-				type: set.type,
-				record: { content: value.content },
-			});
-		});
+
+	async testConnection(config) {
+		await ppFetch(config, "v1/zones");
 	},
 };

@@ -16,20 +16,17 @@ import {
 } from "@dokploy/server/services/dns-provider";
 
 describe("maskDnsProviderConfig", () => {
-	it.each(["cloudflare", "parspack"] as const)(
-		"masks the apiToken for a %s config",
-		(providerType) => {
-			const masked = maskDnsProviderConfig({
-				providerType,
-				apiToken: "real-token",
-			});
+	it("masks the apiToken for a cloudflare config", () => {
+		const masked = maskDnsProviderConfig({
+			providerType: "cloudflare",
+			apiToken: "real-token",
+		});
 
-			expect(masked).toEqual({
-				providerType,
-				apiToken: DNS_SECRET_MASK,
-			});
-		},
-	);
+		expect(masked).toEqual({
+			providerType: "cloudflare",
+			apiToken: DNS_SECRET_MASK,
+		});
+	});
 
 	it("masks only the secretAccessKey for a route53 config, keeping accessKeyId visible", () => {
 		const masked = maskDnsProviderConfig({
