@@ -123,6 +123,8 @@ interface Props {
 export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 	const [range, setRange] = useState<Range>("1h");
 	const [filter, setFilter] = useState("");
+	// Loading a new range unmounts the table, so its sort order lives here.
+	const [containerSort, setContainerSort] = useState<string>();
 
 	const {
 		data,
@@ -497,6 +499,8 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 						serverId={serverId}
 						containers={latest?.containers ?? []}
 						timestamp={latest?.timestamp ?? null}
+						sort={containerSort}
+						onSortChange={setContainerSort}
 					/>
 				</>
 			)}

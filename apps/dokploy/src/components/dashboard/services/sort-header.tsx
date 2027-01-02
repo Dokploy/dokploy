@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
+import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
 
 interface Props {
@@ -7,6 +8,8 @@ interface Props {
 	first: "asc" | "desc";
 	sort?: string;
 	onSortChange: (sort?: string) => void;
+	icon?: ReactNode;
+	className?: string;
 }
 
 export const SortHeader = ({
@@ -15,6 +18,8 @@ export const SortHeader = ({
 	first,
 	sort,
 	onSortChange,
+	icon,
+	className,
 }: Props) => {
 	const cycle = [
 		`${column}-${first}`,
@@ -36,8 +41,10 @@ export const SortHeader = ({
 			className={cn(
 				"inline-flex items-center gap-1.5 whitespace-nowrap uppercase transition-colors hover:text-foreground",
 				active && "text-foreground",
+				className,
 			)}
 		>
+			{icon}
 			{label}
 			<Icon className="size-3" />
 		</button>

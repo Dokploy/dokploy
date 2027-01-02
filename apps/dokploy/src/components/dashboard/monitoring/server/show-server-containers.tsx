@@ -8,7 +8,8 @@ import {
 	Network,
 	ShieldCheck,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
+import { SortHeader } from "~/components/dashboard/services/sort-header";
 import { Badge } from "~/components/ui/badge";
 import {
 	Card,
@@ -32,35 +33,44 @@ import { cn } from "~/lib/utils";
 import type { RouterOutputs } from "~/utils/api";
 import { ContainerMonitoring } from "../container/show-container-monitoring";
 import { formatBytes, formatPercent, formatRate } from "./metric-chart";
+import { sortContainers } from "./sort-containers";
 
-const Head = ({ icon, children }: { icon: ReactNode; children: ReactNode }) => (
-	<TableHead>
-		<span className="flex items-center gap-1.5">
-			{icon}
-			{children}
-		</span>
-	</TableHead>
-);
+const COLUMNS = [
+	{ column: "name", label: "Name", first: "asc", icon: Box },
+	{ column: "cpu", label: "CPU", first: "desc", icon: Cpu },
+	{ column: "memory", label: "Memory", first: "desc", icon: MemoryStick },
+	{ column: "net", label: "Net", first: "desc", icon: Network },
+	{ column: "health", label: "Health", first: "asc", icon: ShieldCheck },
+	{ column: "image", label: "Image", first: "asc", icon: Layers },
+	{ column: "status", label: "Status", first: "asc", icon: Hourglass },
+] as const;
 
 interface Props {
 	serverId?: string;
 	containers: RouterOutputs["server"]["getAgentLatestContainers"]["containers"];
 	timestamp: number | null;
+	sort?: string;
+	onSortChange: (sort?: string) => void;
 }
 
 export const ShowServerContainers = ({
 	serverId,
 	containers,
 	timestamp,
+	sort = "cpu-desc",
+	onSortChange,
 }: Props) => {
 	const [selected, setSelected] = useState<string | null>(null);
 	const [filter, setFilter] = useState("");
 
 	const query = filter.toLowerCase();
-	const rows = containers.filter((container) =>
-		[container.name, container.image, container.service ?? ""].some((value) =>
-			value.toLowerCase().includes(query),
+	const rows = sortContainers(
+		containers.filter((container) =>
+			[container.name, container.image, container.service ?? ""].some((value) =>
+				value.toLowerCase().includes(query),
+			),
 		),
+		sort,
 	);
 
 	return (
@@ -96,14 +106,23 @@ export const ShowServerContainers = ({
 						<Table>
 							<TableHeader>
 								<TableRow>
-									<Head icon={<Box className="size-4" />}>Name</Head>
-									<Head icon={<Cpu className="size-4" />}>CPU</Head>
-									<Head icon={<MemoryStick className="size-4" />}>Memory</Head>
-									<Head icon={<Network className="size-4" />}>Net</Head>
-									<Head icon={<ShieldCheck className="size-4" />}>Health</Head>
-									<Head icon={<Layers className="size-4" />}>Image</Head>
-									<Head icon={<Hourglass className="size-4" />}>Status</Head>
-									<Head icon={<Clock className="size-4" />}>Updated</Head>
+									{COLUMNS.map(({ icon: Icon, ...column }) => (
+										<TableHead key={column.column}>
+											<SortHeader
+												{...column}
+												icon={<Icon className="size-4" />}
+												sort={sort}
+												onSortChange={onSortChange}
+												className="flex normal-case"
+											/>
+										</TableHead>
+									))}
+									<TableHead>
+										<span className="flex items-center gap-1.5">
+											<Clock className="size-4" />
+											Updated
+										</span>
+									</TableHead>
 								</TableRow>
 							</TableHeader>
 							<TableBody>
