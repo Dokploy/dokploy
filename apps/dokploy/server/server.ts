@@ -23,6 +23,7 @@ import {
 	listenAgentSocket,
 	reloadTraefikDynamicConfig,
 	removeLegacyRedis,
+	restoreOwnerMemberships,
 	sendDokployRestartNotifications,
 	setupDirectories,
 	startAgentTunnels,
@@ -373,6 +374,9 @@ const main = async () => {
 	});
 	if (isProd && !IS_CLOUD) {
 		await initCancelDeployments();
+		await restoreOwnerMemberships().catch((error) =>
+			console.error("Could not restore organization owners", error),
+		);
 	}
 	server.listen(PORT, HOST);
 	console.log(`Server Started on: http://${HOST}:${PORT}`);
