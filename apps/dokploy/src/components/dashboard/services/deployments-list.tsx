@@ -50,7 +50,7 @@ export const DeploymentsList = ({ search, onSearchChange }: ListProps) => {
 				]}
 			/>
 			{search.status === "queue" ? (
-				<ShowQueueTable />
+				<ShowQueueTable search={search.q} />
 			) : (
 				<DeploymentsTable
 					deployments={matching.filter(
