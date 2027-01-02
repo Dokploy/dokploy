@@ -1,28 +1,22 @@
-"use client";
-
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Loader2, RotateCcw } from "lucide-react";
+import { FolderOpen, Loader2, RotateCcw } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Button } from "~/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+	CardFooterRow,
+	SettingRow,
+	StackedCard,
+} from "~/components/shared/stacked-card";
+import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
-	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
@@ -31,10 +25,25 @@ import { Textarea } from "~/components/ui/textarea";
 import { api } from "~/utils/api";
 import { WhitelabelingPreview } from "./whitelabeling-preview";
 
-const safeUrlField = z
+const isHttpUrl = (value: string) => /^https?:\/\//i.test(value);
+
+const safeUrlField = z.string().refine((val) => val === "" || isHttpUrl(val), {
+	message: "Only http:// and https:// URLs are allowed",
+});
+
+const toUrlList = (value: string) =>
+	value
+		.split("\n")
+		.map((line) => line.trim())
+		.filter(Boolean);
+
+const logoListField = z
 	.string()
-	.refine((val) => val === "" || /^https?:\/\//i.test(val), {
-		message: "Only http:// and https:// URLs are allowed",
+	.refine((val) => toUrlList(val).every(isHttpUrl), {
+		message: "Every line has to be an http:// or https:// URL",
+	})
+	.refine((val) => toUrlList(val).length <= 20, {
+		message: "Up to 20 logos",
 	});
 
 const safeEmailField = z
@@ -64,6 +73,10 @@ const formSchema = z
 		loginLogoLightUrl: z.string(),
 		faviconLightUrl: z.string(),
 		dualModeBranding: z.boolean(),
+		loginHeading: z.string(),
+		loginDescription: z.string(),
+		loginTagline: z.string(),
+		loginLogos: logoListField,
 	})
 	.superRefine((data, ctx) => {
 		if (!data.dualModeBranding) return;
@@ -73,7 +86,7 @@ const formSchema = z
 			"faviconLightUrl",
 		] as const) {
 			const val = data[field];
-			if (val !== "" && !/^https?:\/\//i.test(val)) {
+			if (val !== "" && !isHttpUrl(val)) {
 				ctx.addIssue({
 					code: z.ZodIssueCode.custom,
 					message: "Only http:// and https:// URLs are allowed",
@@ -199,6 +212,8 @@ const DEFAULT_CSS_TEMPLATE = `/* ============================================
 /* Add your own CSS rules below */
 `;
 
+const CONTROL = "w-full lg:w-1/2 lg:flex-none";
+
 export function WhitelabelingSettings() {
 	const utils = api.useUtils();
 	const {
@@ -233,6 +248,10 @@ export function WhitelabelingSettings() {
 			loginLogoLightUrl: "",
 			faviconLightUrl: "",
 			dualModeBranding: false,
+			loginHeading: "",
+			loginDescription: "",
+			loginTagline: "",
+			loginLogos: "",
 		},
 		resolver: zodResolver(formSchema),
 	});
@@ -258,17 +277,18 @@ export function WhitelabelingSettings() {
 				loginLogoLightUrl: data.loginLogoLightUrl ?? "",
 				faviconLightUrl: data.faviconLightUrl ?? "",
 				dualModeBranding: data.dualModeBranding ?? false,
+				loginHeading: data.loginHeading ?? "",
+				loginDescription: data.loginDescription ?? "",
+				loginTagline: data.loginTagline ?? "",
+				loginLogos: data.loginLogos?.join("\n") ?? "",
 			});
 		}
 	}, [data, form]);
 
 	if (isLoading) {
 		return (
-			<div className="flex items-center gap-2 justify-center min-h-[25vh]">
-				<Loader2 className="size-6 text-muted-foreground animate-spin" />
-				<span className="text-sm text-muted-foreground">
-					Loading whitelabeling settings...
-				</span>
+			<div className="flex min-h-[25vh] items-center justify-center">
+				<Loader2 className="size-5 animate-spin text-muted-foreground" />
 			</div>
 		);
 	}
@@ -294,6 +314,10 @@ export function WhitelabelingSettings() {
 				loginLogoLightUrl: values.loginLogoLightUrl || null,
 				faviconLightUrl: values.faviconLightUrl || null,
 				dualModeBranding: values.dualModeBranding,
+				loginHeading: values.loginHeading.trim() || null,
+				loginDescription: values.loginDescription.trim() || null,
+				loginTagline: values.loginTagline.trim() || null,
+				loginLogos: toUrlList(values.loginLogos),
 			},
 		})
 			.then(async () => {
@@ -322,489 +346,328 @@ export function WhitelabelingSettings() {
 			});
 	};
 
-	return (
-		<div className="flex flex-col gap-6">
-			<Form {...form}>
-				<form
-					onSubmit={form.handleSubmit(onSubmit)}
-					className="flex flex-col gap-6"
-				>
-					{/* Branding Section */}
-					<Card className="bg-transparent">
-						<CardHeader>
-							<CardTitle>Branding</CardTitle>
-							<CardDescription>
-								Customize the application name, logos, and favicon to match your
-								brand identity.
-							</CardDescription>
-						</CardHeader>
-						<CardContent className="flex flex-col gap-4">
-							<FormField
-								control={form.control}
-								name="appName"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Application Name</FormLabel>
-										<FormControl>
-											<Input placeholder="Dokploy" {...field} />
-										</FormControl>
-										<FormDescription>
-											Replaces "Dokploy" across the entire interface.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-
-							<FormField
-								control={form.control}
-								name="appDescription"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Application Description</FormLabel>
-										<FormControl>
-											<Input
-												placeholder="The Open Source alternative to Netlify, Vercel, Heroku."
-												{...field}
-											/>
-										</FormControl>
-										<FormDescription>
-											Tagline shown on the login/onboarding pages. Defaults to
-											the standard Dokploy description if empty.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-
-							<FormField
-								control={form.control}
-								name="logoUrl"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Logo URL</FormLabel>
-										<FormControl>
-											<Input
-												placeholder="https://example.com/logo.svg"
-												{...field}
-											/>
-										</FormControl>
-										<FormDescription>
-											Main logo shown in the sidebar and header. Recommended
-											size: 128x128px.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-
-							<FormField
-								control={form.control}
-								name="loginLogoUrl"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Login Page Logo URL</FormLabel>
-										<FormControl>
-											<Input
-												placeholder="https://example.com/login-logo.svg"
-												{...field}
-											/>
-										</FormControl>
-										<FormDescription>
-											Logo displayed on the login page. If empty, the main logo
-											is used.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-
-							<FormField
-								control={form.control}
-								name="faviconUrl"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Favicon URL</FormLabel>
-										<FormControl>
-											<Input
-												placeholder="https://example.com/favicon.ico"
-												{...field}
-											/>
-										</FormControl>
-										<FormDescription>
-											Browser tab icon. Supports .ico, .png, and .svg formats.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-
-							<FormField
-								control={form.control}
-								name="ogImageUrl"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>OG Image URL</FormLabel>
-										<FormControl>
-											<Input
-												placeholder="https://example.com/og.png"
-												{...field}
-											/>
-										</FormControl>
-										<FormDescription>
-											Open Graph image used for link previews on social media
-											and messaging platforms. Recommended size: 1200x630px.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						</CardContent>
-					</Card>
-
-					{/* Light Mode Logos Section */}
-					<Card className="bg-transparent">
-						<CardHeader>
-							<div className="flex items-center justify-between">
-								<div className="flex flex-col gap-1.5">
-									<CardTitle>Light Mode Logos</CardTitle>
-									<CardDescription>
-										Use separate logos for light and dark themes. When enabled,
-										the logos in Branding are used for dark mode.
-									</CardDescription>
-								</div>
-								<FormField
-									control={form.control}
-									name="dualModeBranding"
-									render={({ field }) => (
-										<FormItem>
-											<FormControl>
-												<Switch
-													aria-label="Enable light mode logos"
-													checked={field.value}
-													onCheckedChange={(checked) => {
-														field.onChange(checked);
-														if (!checked) {
-															form.clearErrors([
-																"logoLightUrl",
-																"loginLogoLightUrl",
-																"faviconLightUrl",
-															]);
-														}
-													}}
-												/>
-											</FormControl>
-										</FormItem>
-									)}
+	const fieldRow = (
+		name: Exclude<keyof FormSchema, "dualModeBranding">,
+		label: string,
+		description: string,
+		placeholder: string,
+		multiline?: "text" | "list",
+	) => (
+		<SettingRow
+			title={label}
+			description={description}
+			className="lg:items-start"
+		>
+			<FormField
+				control={form.control}
+				name={name}
+				render={({ field }) => (
+					<FormItem className={CONTROL}>
+						<FormControl>
+							{multiline === "list" ? (
+								<CodeEditor
+									language="shell"
+									lineWrapping
+									maxHeight="81px"
+									placeholder={placeholder}
+									className="[&_.cm-editor]:rounded-lg"
+									onCreateEditor={(view) =>
+										view.contentDOM.setAttribute("aria-label", label)
+									}
+									{...field}
 								/>
-							</div>
-						</CardHeader>
-						<div
-							className="grid transition-all duration-300 ease-in-out"
-							style={{
-								gridTemplateRows: form.watch("dualModeBranding")
-									? "1fr"
-									: "0fr",
-							}}
+							) : multiline ? (
+								<Textarea
+									aria-label={label}
+									placeholder={placeholder}
+									className="max-h-[78px] min-h-10 resize-none"
+									{...field}
+								/>
+							) : (
+								<Input
+									aria-label={label}
+									placeholder={placeholder}
+									{...field}
+								/>
+							)}
+						</FormControl>
+						<FormMessage />
+					</FormItem>
+				)}
+			/>
+		</SettingRow>
+	);
+
+	const dualMode = form.watch("dualModeBranding");
+
+	return (
+		<Form {...form}>
+			<form
+				onSubmit={form.handleSubmit(onSubmit)}
+				className="flex flex-col gap-4"
+			>
+				<StackedCard
+					title="Preview"
+					description="How the sidebar header looks."
+					className="p-0"
+				>
+					<WhitelabelingPreview config={form.watch()} />
+				</StackedCard>
+
+				<StackedCard
+					title="Branding"
+					description="Empty fields fall back to Dokploy's defaults."
+					className="p-0"
+				>
+					{fieldRow(
+						"appName",
+						"App name",
+						"In the browser tab, on the login page and on error pages.",
+						"Dokploy",
+					)}
+					{fieldRow(
+						"appDescription",
+						"Tagline",
+						"Shown when someone shares a link to your instance.",
+						"The Open Source alternative to Netlify, Vercel, Heroku.",
+					)}
+					{fieldRow(
+						"logoUrl",
+						"Logo URL",
+						"On error pages, and on the login page if that has no logo.",
+						"https://example.com/logo.svg",
+					)}
+					{fieldRow(
+						"loginLogoUrl",
+						"Login logo URL",
+						"On the login page.",
+						"https://example.com/login-logo.svg",
+					)}
+					{fieldRow(
+						"faviconUrl",
+						"Favicon URL",
+						"The small icon in the browser tab.",
+						"https://example.com/favicon.ico",
+					)}
+					{fieldRow(
+						"ogImageUrl",
+						"OG image URL",
+						"The picture shown when someone shares a link.",
+						"https://example.com/og.png",
+					)}
+				</StackedCard>
+
+				<StackedCard
+					title="Login page"
+					description="The panel next to the login form."
+					className="p-0"
+				>
+					{fieldRow(
+						"loginHeading",
+						"Heading",
+						"The large text in the middle of the panel.",
+						"Deploy on servers you own.",
+					)}
+					{fieldRow(
+						"loginDescription",
+						"Description",
+						"The text under the heading.",
+						"Uses the tagline when empty",
+					)}
+					{fieldRow(
+						"loginTagline",
+						"Footer tagline",
+						"The line above the logos.",
+						"Trusted by teams at",
+					)}
+					{fieldRow(
+						"loginLogos",
+						"Logos",
+						"One image URL per line. Pick logos that work in dark and light mode.",
+						"https://example.com/customer-one.svg",
+						"list",
+					)}
+				</StackedCard>
+
+				<StackedCard
+					title="Light mode logos"
+					description="Separate logos for the light theme."
+					className="p-0"
+				>
+					<SettingRow
+						title="Use light mode logos"
+						description="The Branding logos are then used for dark mode."
+					>
+						<FormField
+							control={form.control}
+							name="dualModeBranding"
+							render={({ field }) => (
+								<Switch
+									aria-label="Use light mode logos"
+									checked={field.value}
+									onCheckedChange={(checked) => {
+										field.onChange(checked);
+										if (!checked) {
+											form.clearErrors([
+												"logoLightUrl",
+												"loginLogoLightUrl",
+												"faviconLightUrl",
+											]);
+										}
+									}}
+								/>
+							)}
+						/>
+					</SettingRow>
+					{dualMode && (
+						<>
+							{fieldRow(
+								"logoLightUrl",
+								"Logo URL",
+								"Replaces the logo in light mode.",
+								"https://example.com/logo-light.svg",
+							)}
+							{fieldRow(
+								"loginLogoLightUrl",
+								"Login logo URL",
+								"Replaces the login logo in light mode.",
+								"https://example.com/login-logo-light.svg",
+							)}
+							{fieldRow(
+								"faviconLightUrl",
+								"Favicon URL",
+								"Follows the OS theme, not the app theme.",
+								"https://example.com/favicon-light.ico",
+							)}
+						</>
+					)}
+				</StackedCard>
+
+				<StackedCard
+					title="Custom CSS"
+					description="Injected globally on every page."
+					className="p-0"
+				>
+					<FormField
+						control={form.control}
+						name="customCss"
+						render={({ field }) => (
+							<FormItem>
+								<FormControl>
+									<div className="max-h-[350px] overflow-auto">
+										<CodeEditor
+											language="css"
+											value={field.value}
+											onChange={field.onChange}
+											placeholder="/* Load the defaults to start from the theme variables */"
+											lineWrapping
+										/>
+									</div>
+								</FormControl>
+								<FormMessage className="px-4" />
+							</FormItem>
+						)}
+					/>
+					<CardFooterRow hint="Theme variables use oklch().">
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={() => form.setValue("customCss", DEFAULT_CSS_TEMPLATE)}
 						>
-							<div className="overflow-hidden">
-								<CardContent className="flex flex-col gap-4">
-									<FormField
-										control={form.control}
-										name="logoLightUrl"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Logo URL</FormLabel>
-												<FormControl>
-													<Input
-														placeholder="https://example.com/logo-light.svg"
-														{...field}
-													/>
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-
-									<FormField
-										control={form.control}
-										name="loginLogoLightUrl"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Login Page Logo URL</FormLabel>
-												<FormControl>
-													<Input
-														placeholder="https://example.com/login-logo-light.svg"
-														{...field}
-													/>
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-
-									<FormField
-										control={form.control}
-										name="faviconLightUrl"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Favicon URL</FormLabel>
-												<FormControl>
-													<Input
-														placeholder="https://example.com/favicon-light.ico"
-														{...field}
-													/>
-												</FormControl>
-												<FormDescription>
-													Follows the browser/OS theme, not the website theme.
-												</FormDescription>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-								</CardContent>
-							</div>
-						</div>
-					</Card>
-
-					{/* Appearance Section */}
-					<Card className="bg-transparent">
-						<CardHeader>
-							<CardTitle>Appearance</CardTitle>
-							<CardDescription>
-								Customize the look and feel of the application with custom CSS.
-							</CardDescription>
-						</CardHeader>
-						<CardContent className="flex flex-col gap-4">
-							<FormField
-								control={form.control}
-								name="customCss"
-								render={({ field }) => (
-									<FormItem>
-										<div className="flex items-center justify-between">
-											<FormLabel>Custom CSS</FormLabel>
-											<Button
-												type="button"
-												variant="outline"
-												size="sm"
-												onClick={() => {
-													form.setValue("customCss", DEFAULT_CSS_TEMPLATE);
-												}}
-											>
-												Load Default Styles
-											</Button>
-										</div>
-										<FormControl>
-											<div className="max-h-[350px] overflow-auto">
-												<CodeEditor
-													language="css"
-													value={field.value}
-													onChange={field.onChange}
-													placeholder="/* Click 'Load Default Styles' to start with the base theme variables */"
-													lineWrapping
-												/>
-											</div>
-										</FormControl>
-										<FormDescription>
-											Inject custom CSS styles globally. Click "Load Default
-											Styles" to get the base theme CSS variables as a starting
-											point.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						</CardContent>
-					</Card>
-
-					{/* Links Section */}
-					<Card className="bg-transparent">
-						<CardHeader>
-							<CardTitle>Links</CardTitle>
-							<CardDescription>
-								Customize the footer text and sidebar links.
-							</CardDescription>
-						</CardHeader>
-						<CardContent className="flex flex-col gap-4">
-							<FormField
-								control={form.control}
-								name="footerText"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Footer Text</FormLabel>
-										<FormControl>
-											<Input placeholder="Powered by Your Company" {...field} />
-										</FormControl>
-										<FormDescription>
-											Custom text displayed in the footer area.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-
-							<FormField
-								control={form.control}
-								name="supportUrl"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Support URL</FormLabel>
-										<FormControl>
-											<Input
-												placeholder="https://support.example.com"
-												{...field}
-											/>
-										</FormControl>
-										<FormDescription>
-											Custom URL for the "Support" link in the sidebar.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-
-							<FormField
-								control={form.control}
-								name="docsUrl"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Documentation URL</FormLabel>
-										<FormControl>
-											<Input
-												placeholder="https://docs.example.com"
-												{...field}
-											/>
-										</FormControl>
-										<FormDescription>
-											Custom URL for the "Documentation" link in the sidebar.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						</CardContent>
-					</Card>
-
-					{/* Error Pages Section */}
-					<Card className="bg-transparent">
-						<CardHeader>
-							<CardTitle>Error Pages</CardTitle>
-							<CardDescription>
-								Customize the error page messages shown to users.
-							</CardDescription>
-						</CardHeader>
-						<CardContent className="flex flex-col gap-4">
-							<FormField
-								control={form.control}
-								name="errorPageTitle"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Error Page Title</FormLabel>
-										<FormControl>
-											<Input placeholder="Something went wrong" {...field} />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-
-							<FormField
-								control={form.control}
-								name="errorPageDescription"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Error Page Description</FormLabel>
-										<FormControl>
-											<Textarea
-												placeholder="We're sorry, but an unexpected error occurred. Please try again later."
-												className="min-h-[80px]"
-												{...field}
-											/>
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						</CardContent>
-					</Card>
-
-					{/* Forgot Password Section */}
-					<Card className="bg-transparent">
-						<CardHeader>
-							<CardTitle>Forgot Password</CardTitle>
-							<CardDescription>
-								Customize the password reset flow on the login page. When a
-								support email is set, the "Lost your password?" link shows your
-								guide and a "Get Support" button instead of the default Dokploy
-								reset guide.
-							</CardDescription>
-						</CardHeader>
-						<CardContent className="flex flex-col gap-4">
-							<FormField
-								control={form.control}
-								name="passwordResetGuide"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Password Reset Guide</FormLabel>
-										<FormControl>
-											<Textarea
-												placeholder="To reset your password, please contact your administrator. They will help you regain access to your account."
-												className="min-h-[80px]"
-												{...field}
-											/>
-										</FormControl>
-										<FormDescription>
-											Instructions shown to users when they click "Lost your
-											password?" on the login page.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-
-							<FormField
-								control={form.control}
-								name="supportEmail"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Support Email</FormLabel>
-										<FormControl>
-											<Input placeholder="support@example.com" {...field} />
-										</FormControl>
-										<FormDescription>
-											Email address for the "Get Support" button. Required to
-											enable the custom password reset flow.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						</CardContent>
-					</Card>
-
-					{/* Actions */}
-					<div className="flex items-center justify-between">
-						<DialogAction
-							title="Reset Whitelabeling"
-							description="Are you sure you want to reset all whitelabeling settings to their defaults? This action cannot be undone."
-							type="destructive"
-							onClick={handleReset}
-						>
-							<Button variant="outline" type="button" isLoading={isResetting}>
-								<RotateCcw className="size-4 mr-2" />
-								Reset to Defaults
-							</Button>
-						</DialogAction>
-
-						<Button type="submit" isLoading={isUpdating} disabled={isUpdating}>
-							Save Changes
+							<FolderOpen />
+							Load defaults
 						</Button>
-					</div>
-				</form>
-			</Form>
+					</CardFooterRow>
+				</StackedCard>
 
-			{/* Live Preview */}
-			<WhitelabelingPreview config={form.watch()} />
-		</div>
+				<StackedCard
+					title="Links"
+					description="Footer text and sidebar links."
+					className="p-0"
+				>
+					{fieldRow(
+						"footerText",
+						"Footer text",
+						"At the bottom of the sidebar and on error pages.",
+						"Powered by Your Company",
+					)}
+					{fieldRow(
+						"supportUrl",
+						"Support URL",
+						"Where the Support button in the sidebar goes.",
+						"https://support.example.com",
+					)}
+					{fieldRow(
+						"docsUrl",
+						"Documentation URL",
+						"Where the Docs button in the sidebar goes.",
+						"https://docs.example.com",
+					)}
+				</StackedCard>
+
+				<StackedCard
+					title="Error page"
+					description="Shown when something breaks."
+					className="p-0"
+				>
+					{fieldRow(
+						"errorPageTitle",
+						"Title",
+						"The heading of the page.",
+						"Something went wrong",
+					)}
+					{fieldRow(
+						"errorPageDescription",
+						"Description",
+						"The text under the title.",
+						"We're sorry, but an unexpected error occurred. Please try again later.",
+						"text",
+					)}
+				</StackedCard>
+
+				<StackedCard
+					title="Password reset"
+					description={`Replaces the "Lost your password?" guide when a support email is set.`}
+					className="p-0"
+				>
+					{fieldRow(
+						"supportEmail",
+						"Support email",
+						"Who users write to for a new password.",
+						"support@example.com",
+					)}
+					{fieldRow(
+						"passwordResetGuide",
+						"Guide",
+						"The text shown above the email.",
+						"To reset your password, please contact your administrator.",
+						"text",
+					)}
+				</StackedCard>
+
+				<div className="flex items-center justify-end gap-2 pt-2 max-sm:*:flex-1">
+					<DialogAction
+						title="Reset whitelabeling"
+						description="All whitelabeling settings go back to Dokploy's defaults."
+						type="destructive"
+						onClick={handleReset}
+					>
+						<Button
+							variant="outline"
+							size="sm"
+							type="button"
+							isLoading={isResetting}
+						>
+							<RotateCcw className="size-3.5" />
+							Reset to defaults
+						</Button>
+					</DialogAction>
+					<Button type="submit" size="sm" isLoading={isUpdating}>
+						Save changes
+					</Button>
+				</div>
+			</form>
+		</Form>
 	);
 }

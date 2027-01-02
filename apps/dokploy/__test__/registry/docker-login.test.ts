@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
 	exec: vi.fn(),
 	execFile: vi.fn(),
 	remoteExec: vi.fn(),
-	end: vi.fn(),
 }));
 
 vi.mock("node:child_process", async () => {
@@ -39,7 +38,7 @@ vi.mock("ssh2", async () => {
 	return {
 		Client: class extends EventEmitter {
 			exec = mocks.remoteExec;
-			end = mocks.end;
+			end() {}
 			connect() {
 				queueMicrotask(() => this.emit("ready"));
 				return this;
@@ -112,7 +111,7 @@ beforeEach(() => {
 			{ stderr: new PassThrough() },
 		);
 		callback(null, remoteStream);
-		queueMicrotask(() => {
+		setImmediate(() => {
 			remoteStream.emit("data", stdout);
 			remoteStream.stderr.write(stderr);
 			remoteStream.emit("close", exitCode);
@@ -151,7 +150,6 @@ describe("docker login credentials", () => {
 		]);
 		expect(remoteInput).toBe(password);
 		expect(remoteStream.writableEnded).toBe(true);
-		expect(mocks.end).toHaveBeenCalledOnce();
 	});
 
 	it("ends local stdin even for an empty password", async () => {

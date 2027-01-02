@@ -5,7 +5,9 @@ import {
 	buildAppName,
 	mariadb,
 } from "@dokploy/server/db/schema";
+import { resolveServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import { generatePassword } from "@dokploy/server/templates";
+import { startBackupSchedules } from "@dokploy/server/utils/backups/utils";
 import { buildMariadb } from "@dokploy/server/utils/databases/mariadb";
 import {
 	pullImage,
@@ -79,7 +81,6 @@ export const findMariadbById = async (mariadbId: string) => {
 							encryptionKey: false,
 						},
 					},
-					deployments: true,
 				},
 			},
 		},
@@ -158,6 +159,11 @@ export const deployMariadb = async (
 		}
 
 		await buildMariadb(mariadb);
+		await startBackupSchedules(mariadbId, "mariadb", onData);
+		for (const line of (await resolveServiceResources(mariadb, "mariadb"))
+			.adjustments) {
+			onData?.(line);
+		}
 		await waitForSwarmServiceConvergence(mariadb.appName, mariadb.serverId);
 		await updateMariadbById(mariadbId, {
 			applicationStatus: "done",

@@ -2,7 +2,7 @@ import { db } from "@dokploy/server/db";
 import { notifications } from "@dokploy/server/db/schema";
 import type { Domain } from "@dokploy/server/services/domain";
 import { format } from "date-fns";
-import { and, eq } from "drizzle-orm";
+import { and, arrayContains, eq, isNull, or } from "drizzle-orm";
 import {
 	escapeHtml,
 	sendCustomNotification,
@@ -25,6 +25,7 @@ interface Props {
 	applicationType: string;
 	buildLink: string;
 	organizationId: string;
+	projectId: string;
 	domains: Domain[];
 	environmentName: string;
 }
@@ -35,6 +36,7 @@ export const sendBuildSuccessNotifications = async ({
 	applicationType,
 	buildLink,
 	organizationId,
+	projectId,
 	domains,
 	environmentName,
 }: Props) => {
@@ -44,6 +46,10 @@ export const sendBuildSuccessNotifications = async ({
 		where: and(
 			eq(notifications.appDeploy, true),
 			eq(notifications.organizationId, organizationId),
+			or(
+				isNull(notifications.projectIds),
+				arrayContains(notifications.projectIds, [projectId]),
+			),
 		),
 		with: {
 			email: true,

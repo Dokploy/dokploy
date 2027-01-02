@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Cloud, CloudOff, XIcon } from "lucide-react";
+import { Cloud, CloudOff, Plus, XIcon } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -174,7 +174,9 @@ export const DnsRecordPanel = ({
 	const proxied = form.watch("proxied");
 	const canProxy =
 		provider?.providerType === "cloudflare" && PROXIABLE_TYPES.includes(type);
-	const supportsMultipleValues = provider?.providerType === "route53";
+	const supportsMultipleValues =
+		provider?.providerType === "route53" ||
+		(provider?.providerType === "arvancloud" && ["A", "AAAA"].includes(type));
 	const usesAutomaticTtl = canProxy && proxied;
 
 	const onSubmit = async (data: DnsRecordForm) => {
@@ -209,7 +211,7 @@ export const DnsRecordPanel = ({
 					<span className="text-xs text-muted-foreground">{zoneName}</span>
 				</div>
 				<Button
-					variant="ghost"
+					variant="outline"
 					size="icon-sm"
 					onClick={onClose}
 					aria-label="Close panel"
@@ -407,10 +409,11 @@ export const DnsRecordPanel = ({
 						)}
 					/>
 					<div className="flex flex-row justify-end gap-2">
-						<Button type="button" variant="ghost" onClick={onClose}>
+						<Button type="button" variant="secondary" onClick={onClose}>
 							Cancel
 						</Button>
 						<Button type="submit" isLoading={isPending}>
+							{!record && <Plus />}
 							{record ? "Update" : "Create"}
 						</Button>
 					</div>

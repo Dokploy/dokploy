@@ -7,3 +7,7 @@ export const hasPlanOverWss = async (user: WssUser, session: WssSession) => {
 	if (!user?.ownerId || !session?.activeOrganizationId) return true;
 	return hasPlanAccess(user.ownerId, session.activeOrganizationId);
 };
+
+export const isSignInBlockedOverWss = (
+	session: { signInBlock?: string | null } | null | undefined,
+) => !!session?.signInBlock;

@@ -1,7 +1,14 @@
 import { useNavigate } from "@tanstack/react-router";
-import { ServerIcon } from "lucide-react";
-import { Button } from "~/components/ui/button";
+import { ArrowRight, CreditCard, ServerIcon } from "lucide-react";
+import {
+	HangingSign,
+	signActionClass,
+} from "~/components/layouts/hanging-sign";
 import { api } from "~/utils/api";
+
+const Arrow = () => (
+	<ArrowRight className="size-3.5 transition-transform group-hover/action:translate-x-0.5 motion-reduce:transition-none" />
+);
 
 export const NoServerBanner = () => {
 	const navigate = useNavigate();
@@ -11,6 +18,31 @@ export const NoServerBanner = () => {
 	const { data: servers } = api.server.withSSHKey.useQuery(undefined, {
 		enabled: canCreateServers,
 	});
+
+	if (status?.planSkipped) {
+		return (
+			<HangingSign icon={CreditCard}>
+				<span className="truncate">
+					<span className="sm:hidden">No plan yet</span>
+					<span className="max-sm:hidden">
+						Choose a plan to start deploying
+					</span>
+				</span>
+				{status.canManageBilling && (
+					<button
+						type="button"
+						className={signActionClass}
+						onClick={() =>
+							navigate({ to: "/onboarding", search: { onboarding: "plan" } })
+						}
+					>
+						Choose a plan
+						<Arrow />
+					</button>
+				)}
+			</HangingSign>
+		);
+	}
 
 	if (
 		!canCreateServers ||
@@ -22,20 +54,21 @@ export const NoServerBanner = () => {
 	}
 
 	return (
-		<div className="sticky top-0 z-20 mx-4 mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-lg border border-primary/20 bg-primary/10 px-4 py-2 text-sm">
-			<span className="flex items-center gap-2">
-				<ServerIcon className="h-4 w-4 text-primary shrink-0" />
-				Connect a server to start deploying your apps.
+		<HangingSign icon={ServerIcon}>
+			<span className="truncate">
+				Connect a server
+				<span className="max-sm:hidden"> to start deploying</span>
 			</span>
-			<Button
-				size="sm"
-				className="h-7"
+			<button
+				type="button"
+				className={signActionClass}
 				onClick={() =>
-					navigate({ to: "/dashboard/home", search: { onboarding: "path" } })
+					navigate({ to: "/infrastructure", search: { addServer: true } })
 				}
 			>
 				Add a server
-			</Button>
-		</div>
+				<Arrow />
+			</button>
+		</HangingSign>
 	);
 };

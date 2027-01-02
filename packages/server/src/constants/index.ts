@@ -4,6 +4,8 @@ import Docker from "dockerode";
 
 export const IS_CLOUD = process.env.IS_CLOUD === "true";
 
+export const IS_DEMO = process.env.IS_DEMO === "true";
+
 export const getRootAdminIds = () =>
 	(process.env.USER_ADMIN_ID ?? "")
 		.split(",")
@@ -141,7 +143,6 @@ export const paths = (isServer = false) => {
 		COMPOSE_PATH: `${BASE_PATH}/compose`,
 		SSH_PATH: `${BASE_PATH}/ssh`,
 		CERTIFICATES_PATH: `${DYNAMIC_TRAEFIK_PATH}/certificates`,
-		MONITORING_PATH: `${BASE_PATH}/monitoring`,
 		REGISTRY_PATH: `${BASE_PATH}/registry`,
 		VECTOR_PATH: `${BASE_PATH}/vector`,
 		SCHEDULES_PATH: `${BASE_PATH}/schedules`,

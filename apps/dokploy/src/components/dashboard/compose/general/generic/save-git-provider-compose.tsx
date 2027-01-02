@@ -1,12 +1,13 @@
 import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { useNavigate } from "@tanstack/react-router";
-import { HelpCircle, KeyRoundIcon, LockIcon, X } from "lucide-react";
+import { HelpCircle, KeyRoundIcon, LockIcon, Plus, X } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { GitIcon } from "~/components/icons/data-tools-icons";
+import { CancelSourceButton } from "~/components/shared/source-picker";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -86,7 +87,7 @@ export const SaveGitProviderCompose = ({ composeId }: Props) => {
 				enableSubmodules: data.enableSubmodules ?? false,
 			});
 		}
-	}, [form.reset, data, form]);
+	}, [form.reset, data?.composeId, form]);
 
 	const onSubmit = async (values: GitProvider) => {
 		await mutateAsync({
@@ -186,7 +187,12 @@ export const SaveGitProviderCompose = ({ composeId }: Props) => {
 						) : (
 							<Button
 								variant="secondary"
-								onClick={() => navigate({ to: "/dashboard/settings/ssh-keys" })}
+								onClick={() =>
+									navigate({
+										to: "/settings/$section",
+										params: { section: "ssh-keys" },
+									})
+								}
 								type="button"
 							>
 								<KeyRoundIcon className="size-4" /> Add SSH Key
@@ -296,6 +302,7 @@ export const SaveGitProviderCompose = ({ composeId }: Props) => {
 												}
 											}}
 										>
+											<Plus />
 											Add
 										</Button>
 									</div>
@@ -321,7 +328,8 @@ export const SaveGitProviderCompose = ({ composeId }: Props) => {
 					/>
 				</div>
 
-				<div className="flex flex-row justify-end">
+				<div className="flex flex-row justify-end gap-2">
+					<CancelSourceButton />
 					<Button type="submit" className="w-fit" isLoading={isPending}>
 						Save{" "}
 					</Button>

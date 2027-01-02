@@ -1,15 +1,15 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { PenBoxIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { AppIdField } from "~/components/dashboard/shared/app-id-field";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -41,6 +41,7 @@ interface Props {
 }
 
 export const UpdateLibsql = ({ libsqlId }: Props) => {
+	const [isOpen, setIsOpen] = useState(false);
 	const utils = api.useUtils();
 	const { mutateAsync, error, isError, isPending } =
 		api.libsql.update.useMutation();
@@ -76,6 +77,7 @@ export const UpdateLibsql = ({ libsqlId }: Props) => {
 		})
 			.then(() => {
 				toast.success("Libsql updated successfully");
+				setIsOpen(false);
 				utils.libsql.one.invalidate({
 					libsqlId: libsqlId,
 				});
@@ -87,20 +89,20 @@ export const UpdateLibsql = ({ libsqlId }: Props) => {
 	};
 
 	return (
-		<Dialog>
+		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
 				<Button
 					variant="ghost"
-					size="icon"
-					className="group hover:bg-blue-500/10 "
+					size="icon-sm"
+					className="size-8 text-muted-foreground"
+					aria-label="Edit database"
 				>
-					<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+					<PenBoxIcon className="size-3.5" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Modify Libsql</DialogTitle>
-					<DialogDescription>Update the Libsql data</DialogDescription>
+					<DialogTitle>Edit database</DialogTitle>
 				</DialogHeader>
 				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 
@@ -119,7 +121,7 @@ export const UpdateLibsql = ({ libsqlId }: Props) => {
 										<FormItem>
 											<FormLabel>Name</FormLabel>
 											<FormControl>
-												<Input placeholder="Vandelay Industries" {...field} />
+												<Input placeholder="Name" {...field} />
 											</FormControl>
 
 											<FormMessage />
@@ -134,7 +136,7 @@ export const UpdateLibsql = ({ libsqlId }: Props) => {
 											<FormLabel>Description</FormLabel>
 											<FormControl>
 												<Textarea
-													placeholder="Description about your project..."
+													placeholder="Optional"
 													className="resize-none"
 													{...field}
 												/>
@@ -144,13 +146,21 @@ export const UpdateLibsql = ({ libsqlId }: Props) => {
 										</FormItem>
 									)}
 								/>
+								<AppIdField appName={data?.appName} />
 								<DialogFooter>
+									<Button
+										type="button"
+										variant="secondary"
+										onClick={() => setIsOpen(false)}
+									>
+										Cancel
+									</Button>
 									<Button
 										isLoading={isPending}
 										form="hook-form-update-libsql"
 										type="submit"
 									>
-										Update
+										Save
 									</Button>
 								</DialogFooter>
 							</form>

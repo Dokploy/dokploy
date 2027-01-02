@@ -4,7 +4,7 @@ import {
 	OPENAPI_MAX_JSON_BODY_SIZE,
 	OPENAPI_MAX_UPLOAD_SIZE,
 	requestAuditFields,
-	validateRequest,
+	validateApiRequest,
 } from "@dokploy/server";
 import { createOpenApiNodeHttpHandler } from "@dokploy/trpc-openapi";
 import { appRouter } from "@/server/api/root";
@@ -29,7 +29,7 @@ const openApiHandler = createOpenApiNodeHttpHandler({
 const auditRejected = (
 	req: IncomingMessage,
 	status: number,
-	actor?: Awaited<ReturnType<typeof validateRequest>>,
+	actor?: Awaited<ReturnType<typeof validateApiRequest>>,
 ) =>
 	emitAuditEvent({
 		source: "http",
@@ -48,7 +48,7 @@ export default async function handler(
 	res: ServerResponse,
 	procedurePath: string,
 ) {
-	const result = await validateRequest(req);
+	const result = await validateApiRequest(req);
 
 	if ("rateLimited" in result && result.rateLimited) {
 		const { retryAfterSeconds } = result.rateLimited;
@@ -65,7 +65,11 @@ export default async function handler(
 	if (!user || !session) {
 		// Only rejected credentials; anonymous scans would flood the stream.
 		if (req.headers["x-api-key"] || req.headers.cookie) auditRejected(req, 401);
-		sendJson(res, 401, { message: "Unauthorized" });
+		const message =
+			"missingOrganization" in result && result.missingOrganization
+				? "This API key is not linked to an organization. Create a new API key."
+				: "Unauthorized";
+		sendJson(res, 401, { message });
 		return;
 	}
 

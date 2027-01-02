@@ -1,7 +1,6 @@
 import { Loader2, Search } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -36,6 +35,7 @@ interface Props {
 	/** Owners and admins see every project, so only they get the list of assigned items. */
 	canSeeAllProjects: boolean;
 	children: ReactNode;
+	onClose?: () => void;
 }
 
 export const RemoveUserDialog = ({
@@ -45,6 +45,7 @@ export const RemoveUserDialog = ({
 	isCloud,
 	canSeeAllProjects,
 	children,
+	onClose,
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const [isRemoving, setIsRemoving] = useState(false);
@@ -121,6 +122,7 @@ export const RemoveUserDialog = ({
 				if (!open) {
 					setSelection(emptySelection());
 					setSearch("");
+					onClose?.();
 				}
 			}}
 		>
@@ -186,14 +188,20 @@ export const RemoveUserDialog = ({
 				)}
 
 				{providerCount > 0 && (
-					<AlertBlock type="info">
+					<p className="text-xs text-muted-foreground">
 						Their {pluralize(providerCount, "git provider")} will move to the
 						organization owner, so services deploying from them keep working.
-					</AlertBlock>
+					</p>
 				)}
 
 				<DialogFooter>
-					<Button variant="outline" onClick={() => setIsOpen(false)}>
+					<Button
+						variant="secondary"
+						onClick={() => {
+							setIsOpen(false);
+							onClose?.();
+						}}
+					>
 						Cancel
 					</Button>
 					<Button

@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, FolderInput, Layers } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
-import { ServiceTypeIcon } from "~/components/shared/service-type-icon";
-import { StatusTooltip } from "~/components/shared/status-tooltip";
+import { ChevronRight } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ServiceBadge } from "~/components/dashboard/project/service-badge";
+import { ServiceStatus } from "~/components/dashboard/project/service-status";
+import { ProjectAvatar } from "~/components/shared/project-avatar";
 import { userName } from "~/components/shared/user-picker";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -25,6 +26,7 @@ interface TreeEnvironment {
 export interface TreeProject {
 	projectId: string;
 	name: string;
+	icon: string | null;
 	assignedTo: string | null;
 	environments: TreeEnvironment[];
 }
@@ -34,6 +36,7 @@ const toProjectTree = (projects: OrganizationProject[]): TreeProject[] =>
 	projects.map((project) => ({
 		projectId: project.projectId,
 		name: project.name,
+		icon: project.icon,
 		assignedTo: project.assignedTo,
 		environments: project.environments.map((environment) => ({
 			environmentId: environment.environmentId,
@@ -213,18 +216,14 @@ export const ResourceTree = ({
 		});
 	};
 
-	// Name on the first line, details on the second, so names keep their room on narrow screens.
-	const nameWithDetails = (link: ReactNode, details: string) => (
-		<div className="flex min-w-0 flex-1 flex-col">
-			{link}
-			<span className="truncate text-xs text-muted-foreground">{details}</span>
-		</div>
+	const assignee = (assignedTo: string | null | undefined) => (
+		<Assignee
+			name={assignedTo ? assigneeLabel(assignedTo, assigneeNames) : null}
+		/>
 	);
-	const assignedToText = (assignedTo: string | null | undefined) =>
-		`assigned to ${assigneeLabel(assignedTo ?? null, assigneeNames)}`;
 
 	return (
-		<div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto pr-1">
+		<div className="flex flex-col overflow-hidden rounded-lg border">
 			{projects.map((project) => {
 				const defaultEnvironment =
 					project.environments.find((env) => env.isDefault) ??
@@ -236,11 +235,11 @@ export const ResourceTree = ({
 					0,
 				);
 				return (
-					<div key={project.projectId} className="rounded-lg border">
+					<div key={project.projectId} className="border-b last:border-b-0">
 						<div
 							className={cn(
-								"flex items-center gap-2 p-3",
-								!projectSelectable && "opacity-60",
+								"flex h-14 items-center gap-3 px-3 hover:bg-muted",
+								!projectSelectable && "opacity-50",
 							)}
 						>
 							{expandAll ? (
@@ -249,15 +248,16 @@ export const ResourceTree = ({
 								<Button
 									variant="ghost"
 									size="icon"
-									className="size-6 shrink-0"
+									className="size-6 shrink-0 text-muted-foreground"
 									aria-label={isExpanded ? "Collapse" : "Expand"}
 									onClick={() => toggleExpanded(project.projectId)}
 								>
-									{isExpanded ? (
-										<ChevronDown className="size-4" />
-									) : (
-										<ChevronRight className="size-4" />
-									)}
+									<ChevronRight
+										className={cn(
+											"size-4 transition-transform",
+											isExpanded && "rotate-90",
+										)}
+									/>
 								</Button>
 							)}
 							<Checkbox
@@ -265,33 +265,32 @@ export const ResourceTree = ({
 								disabled={!projectSelectable}
 								onCheckedChange={(checked) => onProject(project, !!checked)}
 							/>
-							<FolderInput className="size-4 shrink-0 text-muted-foreground" />
-							{nameWithDetails(
-								defaultEnvironment ? (
-									<Link
-										to="/dashboard/project/$projectId/environment/$environmentId"
-										params={{
-											projectId: project.projectId,
-											environmentId: defaultEnvironment.environmentId,
-										}}
-										className="truncate font-medium hover:underline"
-									>
-										{project.name}
-									</Link>
-								) : (
-									<Link
-										to="/dashboard/projects"
-										className="truncate font-medium hover:underline"
-									>
-										{project.name}
-									</Link>
-								),
-								`${assignedToText(project.assignedTo)} · ${pluralize(project.environments.length, "environment")} · ${pluralize(serviceCount, "service")}`,
-							)}
-							<ProjectAccessDialog
-								projectId={project.projectId}
-								projectName={project.name}
+							<ProjectAvatar
+								name={project.name}
+								icon={project.icon}
+								className="size-8 rounded-md border border-input bg-muted text-xs font-medium"
 							/>
+							<div className="flex min-w-0 flex-1 flex-col">
+								<Link
+									to="/project/$projectId"
+									params={{ projectId: project.projectId }}
+									search={{ environmentId: defaultEnvironment?.environmentId }}
+									className="truncate text-sm font-medium hover:underline"
+								>
+									{project.name}
+								</Link>
+								<span className="truncate text-xs text-muted-foreground">
+									{pluralize(project.environments.length, "environment")} ·{" "}
+									{pluralize(serviceCount, "service")}
+								</span>
+							</div>
+							{assignee(project.assignedTo)}
+							<span className="flex w-9 shrink-0 justify-end">
+								<ProjectAccessDialog
+									projectId={project.projectId}
+									projectName={project.name}
+								/>
+							</span>
 						</div>
 						{isExpanded &&
 							project.environments.map((environment) => {
@@ -303,8 +302,8 @@ export const ResourceTree = ({
 									<div key={environment.environmentId} className="border-t">
 										<div
 											className={cn(
-												"flex items-center gap-2 py-2 pr-3 pl-10",
-												!environmentSelectable && "opacity-60",
+												"flex h-11 items-center gap-3 bg-background/40 pr-3 pl-12 hover:bg-muted",
+												!environmentSelectable && "opacity-50",
 											)}
 										>
 											<Checkbox
@@ -316,20 +315,21 @@ export const ResourceTree = ({
 													onEnvironment(project, environment, !!checked)
 												}
 											/>
-											<Layers className="size-4 shrink-0 text-muted-foreground" />
-											{nameWithDetails(
+											<div className="flex min-w-0 flex-1 items-center gap-2">
 												<Link
-													to="/dashboard/project/$projectId/environment/$environmentId"
-													params={{
-														projectId: project.projectId,
-														environmentId: environment.environmentId,
-													}}
-													className="truncate text-sm hover:underline"
+													to="/project/$projectId"
+													params={{ projectId: project.projectId }}
+													search={{ environmentId: environment.environmentId }}
+													className="truncate text-sm font-medium hover:underline"
 												>
 													{environment.name}
-												</Link>,
-												assignedToText(environment.assignedTo),
-											)}
+												</Link>
+												<span className="text-xs text-muted-foreground/70">
+													{pluralize(environment.services.length, "service")}
+												</span>
+											</div>
+											{assignee(environment.assignedTo)}
+											<span className="w-9 shrink-0" />
 										</div>
 										{environment.services.map((service) => {
 											const serviceSelectable = isSelectable(
@@ -340,8 +340,8 @@ export const ResourceTree = ({
 												<div
 													key={service.id}
 													className={cn(
-														"flex items-center gap-2 border-t py-2 pr-3 pl-16",
-														!serviceSelectable && "opacity-60",
+														"flex h-11 items-center gap-3 border-t border-border/60 pr-3 pl-[76px] hover:bg-muted",
+														!serviceSelectable && "opacity-50",
 													)}
 												>
 													<Checkbox
@@ -351,22 +351,26 @@ export const ResourceTree = ({
 															onService(service, !!checked)
 														}
 													/>
-													<ServiceTypeIcon
-														type={service.type}
-														className="size-4 shrink-0"
-													/>
-													{nameWithDetails(
+													<ServiceBadge service={service} />
+													<div className="flex min-w-0 flex-1 items-center gap-3">
 														<Link
-															to={
-																`/dashboard/project/${project.projectId}/environment/${environment.environmentId}/services/${service.type}/${service.id}` as string
-															}
+															to="/project/$projectId"
+															params={{ projectId: project.projectId }}
+															search={{
+																environmentId: environment.environmentId,
+																service: service.id,
+															}}
 															className="truncate text-sm hover:underline"
 														>
 															{service.name}
-														</Link>,
-														assignedToText(service.assignedTo),
-													)}
-													<StatusTooltip status={service.status ?? "idle"} />
+														</Link>
+														<ServiceStatus
+															status={service.status}
+															className="text-xs text-muted-foreground"
+														/>
+													</div>
+													{assignee(service.assignedTo)}
+													<span className="w-9 shrink-0" />
 												</div>
 											);
 										})}
@@ -379,3 +383,18 @@ export const ResourceTree = ({
 		</div>
 	);
 };
+
+const Assignee = ({ name }: { name: string | null }) =>
+	name ? (
+		<span className="flex max-w-40 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+			<span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-blue-600/20 dark:bg-blue-400/20 text-[11px] font-semibold text-blue-600 dark:text-blue-400 uppercase">
+				{name.charAt(0)}
+			</span>
+			<span className="truncate">{name}</span>
+		</span>
+	) : (
+		<span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground/70">
+			<span className="size-5 rounded-full border border-dashed border-muted-foreground/30" />
+			Unassigned
+		</span>
+	);

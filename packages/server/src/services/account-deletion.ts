@@ -10,7 +10,7 @@ import {
 import { transferGitProvidersToOrganizationOwner } from "@dokploy/server/services/git-provider";
 import { removeVectorAgents } from "@dokploy/server/services/organization";
 import { TRPCError } from "@trpc/server";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { nanoid } from "nanoid";
 
 export const ANONYMIZED_EMAIL = "deleted-user";
@@ -168,8 +168,21 @@ export const deleteUserAccountData = async (userId: string) => {
 		// their audit trail, but without the deleted user's PII.
 		await tx
 			.update(auditLog)
-			.set({ userEmail: ANONYMIZED_EMAIL })
+			.set({ userEmail: ANONYMIZED_EMAIL, ip: null, userAgent: null })
 			.where(eq(auditLog.userId, userId));
+		await tx
+			.update(auditLog)
+			.set({ changes: null })
+			.where(and(eq(auditLog.userId, userId), eq(auditLog.resourceId, userId)));
+		await tx
+			.update(auditLog)
+			.set({ resourceName: ANONYMIZED_EMAIL })
+			.where(
+				or(
+					eq(auditLog.resourceId, userId),
+					eq(auditLog.resourceName, target.email),
+				),
+			);
 
 		await tx.delete(invitation).where(eq(invitation.email, target.email));
 

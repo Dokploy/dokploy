@@ -10,12 +10,13 @@ import {
 	findOrganizationById,
 	findPasskeysByUserId,
 	findUserById,
+	getApiKeyOrganizationId,
 	getDokployUrl,
-	getMetricsOrigin,
 	getRootAdminIds,
 	getUserByToken,
 	getWebServerSettings,
 	IS_CLOUD,
+	IS_DEMO,
 	isDisposableEmail,
 	isInstanceOwner,
 	removeUserById,
@@ -38,28 +39,39 @@ import {
 	member,
 	organization,
 	session,
+	ssoProvider,
 	user,
 } from "@dokploy/server/db/schema";
-import { providerFetch } from "@dokploy/server/services/logs-and-metrics/provider-fetch";
+import { apiKeyAccessSchema } from "@dokploy/server/lib/api-key-access";
+import { requestAuditFields } from "@dokploy/server/lib/audit-stream";
+import { assertCanGrantApiKeyAccess } from "@dokploy/server/services/api-key-access";
 import {
 	checkPermission,
 	hasPermission,
 	resolvePermissions,
 } from "@dokploy/server/services/permission";
+import { auditAccountEvent } from "@dokploy/server/services/proprietary/audit-log";
 import { hasValidLicense } from "@dokploy/server/services/proprietary/license-key";
 import {
 	isSensitiveActionAllowed,
 	SENSITIVE_VERIFICATION_REQUIRED,
 } from "@dokploy/server/services/sensitive-action";
+import {
+	canChangeSignInFactors,
+	getUserOrganizationsRequiring,
+	userHasPasskey,
+	userHasPasswordAccount,
+} from "@dokploy/server/services/sign-in-requirement";
 import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
-import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, ne } from "drizzle-orm";
 import { z } from "zod";
 import { apiKeyNameSchema } from "@/lib/api-keys";
 import { audit } from "@/server/api/utils/audit";
 import { deleteAccount } from "@/server/utils/account-deletion";
 import {
 	adminProcedure,
+	assertSignInRequirementForOrganization,
 	createTRPCRouter,
 	protectedProcedure,
 	publicProcedure,
@@ -74,6 +86,7 @@ const apiCreateApiKey = z.object({
 	metadata: z.object({
 		organizationId: z.string(),
 	}),
+	access: apiKeyAccessSchema.optional(),
 	// Rate limiting
 	rateLimitEnabled: z.boolean().optional(),
 	rateLimitTimeWindow: z.number().optional(),
@@ -134,7 +147,17 @@ export const userRouter = createTRPCRouter({
 		return await db.query.member.findMany({
 			where: eq(member.organizationId, ctx.session.activeOrganizationId),
 			with: {
-				user: true,
+				user: {
+					columns: {
+						id: true,
+						firstName: true,
+						lastName: true,
+						email: true,
+						image: true,
+						banned: true,
+						twoFactorEnabled: true,
+					},
+				},
 			},
 			orderBy: [asc(member.createdAt)],
 		});
@@ -152,7 +175,15 @@ export const userRouter = createTRPCRouter({
 					eq(member.organizationId, ctx.session?.activeOrganizationId || ""),
 				),
 				with: {
-					user: true,
+					user: {
+						columns: {
+							id: true,
+							firstName: true,
+							lastName: true,
+							email: true,
+							image: true,
+						},
+					},
 				},
 			});
 
@@ -203,6 +234,11 @@ export const userRouter = createTRPCRouter({
 				eq(member.userId, ctx.user.id),
 				eq(member.organizationId, ctx.session?.activeOrganizationId || ""),
 			),
+			columns: {
+				accessedProjects: false,
+				accessedEnvironments: false,
+				accessedServices: false,
+			},
 			with: {
 				user: {
 					columns: {
@@ -228,6 +264,8 @@ export const userRouter = createTRPCRouter({
 								enabled: true,
 								expiresAt: true,
 								createdAt: true,
+								access: true,
+								metadata: true,
 							},
 						},
 					},
@@ -239,9 +277,64 @@ export const userRouter = createTRPCRouter({
 			return memberResult;
 		}
 
+		const { apiKeys, ...memberUser } = memberResult.user;
 		return {
 			...memberResult,
+			user: {
+				...memberUser,
+				apiKeys: apiKeys.map(({ metadata, ...key }) => ({
+					...key,
+					hasOrganization: !!getApiKeyOrganizationId(metadata),
+				})),
+			},
 			isInstanceOwner: !IS_CLOUD && (await isInstanceOwner(ctx.user.id)),
+			signInBlock: ctx.session.signInBlock ?? null,
+		};
+	}),
+	signInRequirementStatus: protectedProcedure.query(async ({ ctx }) => {
+		const organizationId = ctx.session.activeOrganizationId;
+		const org = organizationId
+			? await db.query.organization.findFirst({
+					where: eq(organization.id, organizationId),
+					columns: { id: true, name: true, signInRequirement: true },
+				})
+			: undefined;
+		const settings = IS_CLOUD ? null : await getWebServerSettings();
+		const accounts = await db.query.account.findMany({
+			where: eq(account.userId, ctx.user.id),
+			columns: { providerId: true },
+		});
+		const orgSsoProviders = organizationId
+			? await db.query.ssoProvider.findMany({
+					where: eq(ssoProvider.organizationId, organizationId),
+					columns: { providerId: true },
+				})
+			: [];
+		const linkedProviderIds = new Set(accounts.map((a) => a.providerId));
+		const orgSsoProvider =
+			orgSsoProviders.find((p) => linkedProviderIds.has(p.providerId)) ??
+			orgSsoProviders[0];
+		const dbUser = await findUserById(ctx.user.id);
+
+		return {
+			block: ctx.session.signInBlock ?? null,
+			organization: org ? { id: org.id, name: org.name } : null,
+			userId: ctx.user.id,
+			twoFactorEnabled: !!dbUser.twoFactorEnabled,
+			hasPassword: await userHasPasswordAccount(ctx.user.id),
+			hasPasskey: await userHasPasskey(ctx.user.id),
+			canChangeSignInFactors: await canChangeSignInFactors({
+				user: { id: ctx.user.id, twoFactorEnabled: dbUser.twoFactorEnabled },
+				session: ctx.session,
+			}),
+			enforceSSO: !!settings?.enforceSSO,
+			ssoProviderId: orgSsoProvider?.providerId ?? null,
+		};
+	}),
+	signInRequirementOrgs: protectedProcedure.query(async ({ ctx }) => {
+		return {
+			twoFactor: await getUserOrganizationsRequiring(ctx.user.id, "two_factor"),
+			passkey: await getUserOrganizationsRequiring(ctx.user.id, "passkey"),
 		};
 	}),
 	getPermissions: protectedProcedure.query(async ({ ctx }) => {
@@ -253,6 +346,32 @@ export const userRouter = createTRPCRouter({
 	haveRootAccess: protectedProcedure.query(async ({ ctx }) => {
 		return hasRootAccess(ctx);
 	}),
+	listImpersonatableUsers: protectedProcedure
+		.input(z.object({ search: z.string().trim().max(255).default("") }))
+		.query(async ({ ctx, input }) => {
+			if (
+				!IS_CLOUD ||
+				!getRootAdminIds().includes(ctx.user.id) ||
+				ctx.session.impersonatedBy ||
+				ctx.req?.headers?.["x-api-key"]
+			) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "Only the root account can list users to impersonate",
+				});
+			}
+
+			return db.query.user.findMany({
+				where: and(
+					eq(user.allowImpersonation, true),
+					ne(user.id, ctx.user.id),
+					ilike(user.email, `%${input.search.replace(/[\\%_]/g, "\\$&")}%`),
+				),
+				columns: { id: true, firstName: true, lastName: true, email: true },
+				orderBy: asc(user.email),
+				limit: 30,
+			});
+		}),
 	getBackups: adminProcedure.query(async ({ ctx }) => {
 		try {
 			const memberResult = await db.query.member.findFirst({
@@ -266,10 +385,8 @@ export const userRouter = createTRPCRouter({
 							backups: {
 								with: {
 									destination: { columns: { encryptionKey: false } },
-									deployments: true,
 								},
 							},
-							apiKeys: true,
 						},
 					},
 				},
@@ -356,6 +473,17 @@ export const userRouter = createTRPCRouter({
 						password: bcrypt.hashSync(input.password, 10),
 					})
 					.where(eq(account.userId, ctx.user.id));
+				await auditAccountEvent(
+					{ userId: ctx.user.id },
+					{
+						action: "update",
+						resourceType: "password",
+						resourceId: ctx.user.id,
+						resourceName: ctx.user.email,
+						operation: ctx.auditPath,
+						request: requestAuditFields(ctx.req, ctx.session, ctx.user),
+					},
+				);
 
 				await db
 					.delete(session)
@@ -408,7 +536,13 @@ export const userRouter = createTRPCRouter({
 					eq(member.organizationId, ctx.session.activeOrganizationId),
 				),
 			)
-			.where(isOwner ? undefined : eq(session.userId, ctx.user.id))
+			.where(
+				IS_DEMO
+					? eq(session.id, ctx.session.id)
+					: isOwner
+						? undefined
+						: eq(session.userId, ctx.user.id),
+			)
 			.orderBy(desc(session.createdAt));
 
 		return sessions.map((s) => ({
@@ -476,14 +610,13 @@ export const userRouter = createTRPCRouter({
 		.query(async ({ input }) => {
 			return await getUserByToken(input.token);
 		}),
-	getMetricsToken: withPermission("monitoring", "read").query(
+	getMonitoringStatus: withPermission("monitoring", "read").query(
 		async ({ ctx }) => {
 			const user = await findUserById(ctx.user.ownerId);
 			const settings = await getWebServerSettings();
 			return {
-				serverIp: settings?.serverIp,
 				enabledFeatures: user.enablePaidFeatures,
-				metricsConfig: settings?.metricsConfig,
+				enabled: !!settings?.agentConfig.token,
 			};
 		},
 	),
@@ -703,7 +836,7 @@ export const userRouter = createTRPCRouter({
 					action: "update",
 					resourceType: "user",
 					resourceId: input.id,
-					metadata: { permissions: rest },
+					resourceName: (await findUserById(input.id)).email,
 				});
 			} catch (error) {
 				throw error;
@@ -721,66 +854,6 @@ export const userRouter = createTRPCRouter({
 			},
 		});
 	}),
-
-	getContainerMetrics: withPermission("monitoring", "read")
-		.input(
-			z.object({
-				url: z.string(),
-				token: z.string(),
-				appName: z.string(),
-				dataPoints: z.string(),
-			}),
-		)
-		.query(async ({ input, ctx }) => {
-			try {
-				if (!input.appName) {
-					throw new Error(
-						[
-							"No Application Selected:",
-							"",
-							"Make Sure to select an application to monitor.",
-						].join("\n"),
-					);
-				}
-				const origin = await getMetricsOrigin(ctx.session, input.url);
-				const url = new URL(`${origin}/metrics/containers`);
-				url.searchParams.append("limit", input.dataPoints);
-				url.searchParams.append("appName", input.appName);
-				const response = await providerFetch(url.toString(), {
-					headers: {
-						Authorization: `Bearer ${input.token}`,
-					},
-				});
-				if (!response.ok) {
-					throw new Error(
-						`Error ${response.status}: ${response.statusText}. Please verify that the application "${input.appName}" is running and this service is included in the monitoring configuration.`,
-					);
-				}
-
-				const data = await response.json();
-				if (!Array.isArray(data) || data.length === 0) {
-					throw new Error(
-						[
-							`No monitoring data available for "${input.appName}". This could be because:`,
-							"",
-							"1. The container was recently started - wait a few minutes for data to be collected",
-							"2. The container is not running - verify its status",
-							"3. The service is not included in your monitoring configuration",
-						].join("\n"),
-					);
-				}
-				return data as {
-					containerId: string;
-					containerName: string;
-					containerImage: string;
-					containerLabels: string;
-					containerCommand: string;
-					containerCreated: string;
-				}[];
-			} catch (error) {
-				throw error;
-			}
-		}),
 
 	generateToken: protectedProcedure.mutation(async () => {
 		return "token";
@@ -816,7 +889,7 @@ export const userRouter = createTRPCRouter({
 				await db.delete(apikey).where(eq(apikey.id, input.apiKeyId));
 				await audit(ctx, {
 					action: "delete",
-					resourceType: "user",
+					resourceType: "apiKey",
 					resourceId: input.apiKeyId,
 					resourceName: apiKeyToDelete.name || undefined,
 				});
@@ -845,10 +918,14 @@ export const userRouter = createTRPCRouter({
 						message: "You are not a member of this organization",
 					});
 				}
+				if (input.access) {
+					await assertCanGrantApiKeyAccess(userMember, input.access);
+				}
 			}
 
 			const activeOrganizationId =
 				input.metadata?.organizationId || ctx.session.activeOrganizationId;
+			await assertSignInRequirementForOrganization(ctx, activeOrganizationId);
 			await checkPermission(
 				{ user: ctx.user, session: { activeOrganizationId } },
 				{ api: ["read"] },
@@ -857,7 +934,7 @@ export const userRouter = createTRPCRouter({
 			const apiKey = await createApiKey(ctx.user.id, input);
 			await audit(ctx, {
 				action: "create",
-				resourceType: "user",
+				resourceType: "apiKey",
 				resourceId: apiKey.id,
 				resourceName: input.name,
 			});
@@ -931,12 +1008,19 @@ export const userRouter = createTRPCRouter({
 				});
 			}
 
-			return await createOrganizationUserWithCredentials({
+			const result = await createOrganizationUserWithCredentials({
 				organizationId: ctx.session.activeOrganizationId,
 				email: input.email,
 				password: input.password,
 				role: input.role,
 			});
+			await audit(ctx, {
+				action: "create",
+				resourceType: "user",
+				resourceName: input.email,
+				metadata: { role: input.role },
+			});
+			return result;
 		}),
 	sendInvitation: withPermission("member", "create")
 		.use(requireSensitiveVerification)

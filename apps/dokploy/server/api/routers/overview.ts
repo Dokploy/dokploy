@@ -1,13 +1,11 @@
 import {
+	getAllBackupSchedulesForOrganization,
 	getAllBackupsForOrganization,
 	getAllDomainsForOrganization,
 	getAllServicesForOrganization,
 } from "@dokploy/server";
-import {
-	findMemberByUserId,
-	hasPermission,
-} from "@dokploy/server/services/permission";
-import { TRPCError } from "@trpc/server";
+import { findMemberByUserId } from "@dokploy/server/services/permission";
+import { getBackupReadScope } from "@/server/services/overview";
 import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
 
 export const overviewRouter = createTRPCRouter({
@@ -20,27 +18,22 @@ export const overviewRouter = createTRPCRouter({
 		return getAllServicesForOrganization(orgId, accessedServices);
 	}),
 
-	// Reads backup and/or volumeBackup run history depending on which the user can see.
 	backups: protectedProcedure.query(async ({ ctx }) => {
-		const [canReadBackups, canReadVolumeBackups] = await Promise.all([
-			hasPermission(ctx, { backup: ["read"] }),
-			hasPermission(ctx, { volumeBackup: ["read"] }),
-		]);
-		if (!canReadBackups && !canReadVolumeBackups) {
-			throw new TRPCError({
-				code: "UNAUTHORIZED",
-				message: "You don't have access to backups or volume backups",
-			});
-		}
-		const orgId = ctx.session.activeOrganizationId;
-		const accessedServices =
-			ctx.user.role !== "owner" && ctx.user.role !== "admin"
-				? (await findMemberByUserId(ctx.user.id, orgId)).accessedServices
-				: null;
-		return getAllBackupsForOrganization(orgId, accessedServices, {
-			backup: canReadBackups,
-			volumeBackup: canReadVolumeBackups,
-		});
+		const { accessedServices, permissions } = await getBackupReadScope(ctx);
+		return getAllBackupsForOrganization(
+			ctx.session.activeOrganizationId,
+			accessedServices,
+			permissions,
+		);
+	}),
+
+	backupSchedules: protectedProcedure.query(async ({ ctx }) => {
+		const { accessedServices, permissions } = await getBackupReadScope(ctx);
+		return getAllBackupSchedulesForOrganization(
+			ctx.session.activeOrganizationId,
+			accessedServices,
+			permissions,
+		);
 	}),
 
 	domains: withPermission("domain", "read").query(async ({ ctx }) => {

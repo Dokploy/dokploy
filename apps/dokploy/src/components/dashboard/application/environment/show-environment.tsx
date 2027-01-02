@@ -1,33 +1,21 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { EyeIcon, EyeOffIcon } from "lucide-react";
-import { type CSSProperties, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { CodeEditor } from "~/components/shared/code-editor";
 import { useEnvCompletionSource } from "~/components/shared/env-autocomplete";
-import { VaultImportDialog } from "~/components/shared/vault-import-dialog";
-import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
-	FormMessage,
 } from "~/components/ui/form";
+import { Secrets } from "~/components/ui/secrets";
 import { Switch } from "~/components/ui/switch";
-import { Toggle } from "~/components/ui/toggle";
 import { api } from "~/utils/api";
 import type { ServiceType } from "../advanced/show-resources";
+import { EnvSaveBar } from "./show";
 
 const addEnvironmentSchema = z.object({
 	environment: z.string(),
@@ -59,6 +47,40 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 	const { data, refetch } = queryMap[type]
 		? queryMap[type]()
 		: api.mongo.one.useQuery({ mongoId: id }, { enabled: !!id });
+	const utils = api.useUtils();
+	const setCachedEnv = (env: string, createEnvFile: boolean) => {
+		const setDataMap = {
+			compose: () =>
+				utils.compose.one.setData({ composeId: id }, (prev) =>
+					prev ? { ...prev, env, createEnvFile } : prev,
+				),
+			libsql: () =>
+				utils.libsql.one.setData({ libsqlId: id }, (prev) =>
+					prev ? { ...prev, env } : prev,
+				),
+			mariadb: () =>
+				utils.mariadb.one.setData({ mariadbId: id }, (prev) =>
+					prev ? { ...prev, env } : prev,
+				),
+			mongo: () =>
+				utils.mongo.one.setData({ mongoId: id }, (prev) =>
+					prev ? { ...prev, env } : prev,
+				),
+			mysql: () =>
+				utils.mysql.one.setData({ mysqlId: id }, (prev) =>
+					prev ? { ...prev, env } : prev,
+				),
+			postgres: () =>
+				utils.postgres.one.setData({ postgresId: id }, (prev) =>
+					prev ? { ...prev, env } : prev,
+				),
+			redis: () =>
+				utils.redis.one.setData({ redisId: id }, (prev) =>
+					prev ? { ...prev, env } : prev,
+				),
+		};
+		(setDataMap[type] ?? setDataMap.mongo)();
+	};
 	const [isEnvVisible, setIsEnvVisible] = useState(true);
 	const completionSource = useEnvCompletionSource({
 		projectEnv: data?.environment?.project?.env,
@@ -96,6 +118,7 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 			? (data as { createEnvFile?: boolean; sourceType?: string } | undefined)
 			: undefined;
 
+	const { isDirty } = form.formState;
 	const showCreateEnvFileToggle =
 		type === "compose" &&
 		(composeData?.sourceType !== "raw" || composeData?.createEnvFile === false);
@@ -104,14 +127,15 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 		(showCreateEnvFileToggle &&
 			currentCreateEnvFile !== (composeData?.createEnvFile ?? true));
 
+	// Skip reset while editing so background refetches don't wipe edits
 	useEffect(() => {
-		if (data) {
+		if (data && !isDirty) {
 			form.reset({
 				environment: data.env || "",
 				createEnvFile: composeData?.createEnvFile ?? true,
 			});
 		}
-	}, [data, form]);
+	}, [data, isDirty, form]);
 
 	const onSubmit = async (formData: EnvironmentSchema) => {
 		mutateAsync({
@@ -129,6 +153,22 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 		})
 			.then(async () => {
 				toast.success("Environments Added");
+				// Otherwise the reset effect re-applies the pre-save cached value,
+				// including when the refetch below fails
+				setCachedEnv(formData.environment, formData.createEnvFile);
+				// Keep edits typed while the save was in flight, as unsaved changes
+				const current = form.getValues();
+				form.reset(formData);
+				if (current.environment !== formData.environment) {
+					form.setValue("environment", current.environment, {
+						shouldDirty: true,
+					});
+				}
+				if (current.createEnvFile !== formData.createEnvFile) {
+					form.setValue("createEnvFile", current.createEnvFile, {
+						shouldDirty: true,
+					});
+				}
 				await refetch();
 			})
 			.catch(() => {
@@ -159,133 +199,63 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 	}, [form, onSubmit, isPending]);
 
 	return (
-		<div className="flex w-full flex-col gap-5 ">
-			<Card className="bg-background">
-				<CardHeader className="flex flex-row w-full items-center justify-between">
-					<div>
-						<CardTitle className="text-xl">Environment Settings</CardTitle>
-						<CardDescription>
-							You can add environment variables to your resource.
-							{hasChanges && (
-								<span className="text-yellow-500 ml-2">
-									(You have unsaved changes)
-								</span>
+		<Form {...form}>
+			<form
+				id="hook-form-environment"
+				onSubmit={form.handleSubmit(onSubmit)}
+				className="flex w-full flex-col gap-6"
+			>
+				<Secrets
+					name="environment"
+					title="Variables"
+					description={
+						type === "compose"
+							? "Use them in your compose file as ${VAR}."
+							: "Available to the container at runtime."
+					}
+					placeholder={["NODE_ENV=production", "PORT=3000"].join("\n")}
+					completionSource={completionSource}
+					projectId={data?.environment?.projectId}
+					environmentId={data?.environment?.environmentId}
+					editorClassName="h-[45vh] min-h-64"
+					readOnly={!canWrite}
+				/>
+
+				{showCreateEnvFileToggle && (
+					<div className="app-sheet">
+						<FormField
+							control={form.control}
+							name="createEnvFile"
+							render={({ field }) => (
+								<FormItem className="flex flex-row items-center justify-between gap-4 space-y-0 px-4 py-3">
+									<div className="min-w-0">
+										<FormLabel>Create .env file</FormLabel>
+										<p className="text-xs text-muted-foreground">
+											Writes these variables next to the compose file on every
+											deploy. Turn off to keep the repository's own .env.
+										</p>
+									</div>
+									<FormControl>
+										<Switch
+											checked={field.value}
+											onCheckedChange={field.onChange}
+											disabled={!canWrite}
+										/>
+									</FormControl>
+								</FormItem>
 							)}
-						</CardDescription>
+						/>
 					</div>
+				)}
 
-					<Toggle
-						aria-label="Toggle bold"
-						pressed={isEnvVisible}
-						onPressedChange={setIsEnvVisible}
-					>
-						{isEnvVisible ? (
-							<EyeOffIcon className="h-4 w-4 text-muted-foreground" />
-						) : (
-							<EyeIcon className="h-4 w-4 text-muted-foreground" />
-						)}
-					</Toggle>
-				</CardHeader>
-				<CardContent>
-					<Form {...form}>
-						<form
-							id="hook-form"
-							onSubmit={form.handleSubmit(onSubmit)}
-							className="w-full space-y-4"
-						>
-							<FormField
-								control={form.control}
-								name="environment"
-								render={({ field }) => (
-									<FormItem>
-										<div className="flex justify-end">
-											<VaultImportDialog
-												projectId={data?.environment?.projectId}
-												environmentId={data?.environment?.environmentId}
-												currentEnv={field.value ?? ""}
-												onImport={(next) =>
-													form.setValue("environment", next, {
-														shouldDirty: true,
-													})
-												}
-											/>
-										</div>
-										<FormControl className="">
-											<CodeEditor
-												style={
-													{
-														WebkitTextSecurity: isEnvVisible ? "disc" : null,
-													} as CSSProperties
-												}
-												language="properties"
-												completionSource={completionSource}
-												disabled={isEnvVisible}
-												className="font-mono"
-												wrapperClassName="compose-file-editor"
-												placeholder={`NODE_ENV=production
-PORT=3000
-														`}
-												{...field}
-											/>
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-
-							{showCreateEnvFileToggle && (
-								<FormField
-									control={form.control}
-									name="createEnvFile"
-									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between p-3 border rounded-lg shadow-xs">
-											<div className="space-y-0.5">
-												<FormLabel>Create Environment File</FormLabel>
-												<FormDescription>
-													When enabled, an .env file will be created in the same
-													directory as your compose file on every deploy.
-													Disable this to keep a repository-provided .env; the
-													variables above will then be ignored. Takes effect on
-													the next deploy.
-												</FormDescription>
-											</div>
-											<FormControl>
-												<Switch
-													checked={field.value}
-													onCheckedChange={field.onChange}
-													disabled={!canWrite}
-												/>
-											</FormControl>
-										</FormItem>
-									)}
-								/>
-							)}
-
-							{canWrite && (
-								<div className="flex flex-row justify-end gap-2">
-									{hasChanges && (
-										<Button
-											type="button"
-											variant="outline"
-											onClick={handleCancel}
-										>
-											Cancel
-										</Button>
-									)}
-									<Button
-										isLoading={isPending}
-										className="w-fit"
-										type="submit"
-										disabled={!hasChanges}
-									>
-										Save
-									</Button>
-								</div>
-							)}
-						</form>
-					</Form>
-				</CardContent>
-			</Card>
-		</div>
+				{canWrite && (
+					<EnvSaveBar
+						hasChanges={hasChanges}
+						isPending={isPending}
+						onCancel={handleCancel}
+					/>
+				)}
+			</form>
+		</Form>
 	);
 };

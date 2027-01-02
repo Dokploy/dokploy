@@ -17,78 +17,105 @@ export const findVolumeBackupById = async (volumeBackupId: string) => {
 		where: eq(volumeBackups.volumeBackupId, volumeBackupId),
 		with: {
 			application: {
-				columns: {
-					applicationId: true,
-					appName: true,
-					serverId: true,
-				},
+				columns: { applicationId: true, appName: true, serverId: true },
 				with: {
 					environment: {
+						columns: { environmentId: true },
 						with: {
-							project: true,
-						},
-					},
-				},
-			},
-			postgres: {
-				with: {
-					environment: {
-						with: {
-							project: true,
-						},
-					},
-				},
-			},
-			mysql: {
-				with: {
-					environment: {
-						with: {
-							project: true,
-						},
-					},
-				},
-			},
-			mariadb: {
-				with: {
-					environment: {
-						with: {
-							project: true,
-						},
-					},
-				},
-			},
-			mongo: {
-				with: {
-					environment: {
-						with: {
-							project: true,
-						},
-					},
-				},
-			},
-			redis: {
-				with: {
-					environment: {
-						with: {
-							project: true,
+							project: {
+								columns: { projectId: true, name: true, organizationId: true },
+							},
 						},
 					},
 				},
 			},
 			compose: {
+				columns: { composeId: true, appName: true, serverId: true },
 				with: {
 					environment: {
+						columns: { environmentId: true },
 						with: {
-							project: true,
+							project: {
+								columns: { projectId: true, name: true, organizationId: true },
+							},
+						},
+					},
+				},
+			},
+			postgres: {
+				columns: { appName: true },
+				with: {
+					environment: {
+						columns: { environmentId: true },
+						with: {
+							project: {
+								columns: { projectId: true, name: true, organizationId: true },
+							},
+						},
+					},
+				},
+			},
+			mysql: {
+				columns: { appName: true },
+				with: {
+					environment: {
+						columns: { environmentId: true },
+						with: {
+							project: {
+								columns: { projectId: true, name: true, organizationId: true },
+							},
+						},
+					},
+				},
+			},
+			mariadb: {
+				columns: { appName: true },
+				with: {
+					environment: {
+						columns: { environmentId: true },
+						with: {
+							project: {
+								columns: { projectId: true, name: true, organizationId: true },
+							},
+						},
+					},
+				},
+			},
+			mongo: {
+				columns: { appName: true },
+				with: {
+					environment: {
+						columns: { environmentId: true },
+						with: {
+							project: {
+								columns: { projectId: true, name: true, organizationId: true },
+							},
+						},
+					},
+				},
+			},
+			redis: {
+				columns: { appName: true },
+				with: {
+					environment: {
+						columns: { environmentId: true },
+						with: {
+							project: {
+								columns: { projectId: true, name: true, organizationId: true },
+							},
 						},
 					},
 				},
 			},
 			libsql: {
+				columns: { appName: true },
 				with: {
 					environment: {
+						columns: { environmentId: true },
 						with: {
-							project: true,
+							project: {
+								columns: { projectId: true, name: true, organizationId: true },
+							},
 						},
 					},
 				},

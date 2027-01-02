@@ -1,6 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { ArrowUpDown, MoreHorizontal } from "lucide-react";
-import { Badge } from "~/components/ui/badge";
+import { ArrowUpDown, MoreVertical } from "lucide-react";
+import { StatusPill } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	DropdownMenu,
@@ -119,19 +119,17 @@ export const columns: ColumnDef<ApplicationList>[] = [
 					? "Shutdown"
 					: value;
 			return (
-				<div className="capitalize">
-					<Badge
-						variant={
-							valueStart === "Running"
-								? "default"
-								: value === "Shutdown"
-									? "destructive"
-									: "secondary"
-						}
-					>
-						{value}
-					</Badge>
-				</div>
+				<StatusPill
+					tone={
+						valueStart === "Running"
+							? "success"
+							: valueStart === "Shutdown" || value.startsWith("Failed")
+								? "error"
+								: "muted"
+					}
+				>
+					{value}
+				</StatusPill>
 			);
 		},
 	},
@@ -220,9 +218,9 @@ export const columns: ColumnDef<ApplicationList>[] = [
 				<span className="w-40">
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
-							<Button variant="ghost" className="h-8 w-8 p-0">
+							<Button variant="outline" className="h-8 w-8 p-0">
 								<span className="sr-only">Open menu</span>
-								<MoreHorizontal className="h-4 w-4" />
+								<MoreVertical className="h-4 w-4" />
 							</Button>
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end">

@@ -2,11 +2,13 @@ import {
 	assertGitProviderAccess,
 	canViewGitProviderSecrets,
 	createGitlab,
+	filterExcludedRepositories,
 	findGitlabById,
 	getAccessibleGitProviderIds,
 	getGitlabBranches,
 	getGitlabRepositories,
 	haveGitlabRequirements,
+	omitRepositoryExclusions,
 	testGitlabConnection,
 	updateGitlab,
 	updateGitProvider,
@@ -64,6 +66,7 @@ export const gitlabRouter = createTRPCRouter({
 			if (!(await canViewGitProviderSecrets(ctx.session, gitlab.gitProvider))) {
 				return {
 					...gitlab,
+					gitProvider: omitRepositoryExclusions(gitlab.gitProvider),
 					secret: null,
 					accessToken: null,
 					refreshToken: null,
@@ -77,7 +80,7 @@ export const gitlabRouter = createTRPCRouter({
 
 		let result = await db.query.gitlab.findMany({
 			with: {
-				gitProvider: true,
+				gitProvider: { columns: { excludedRepositories: false } },
 			},
 		});
 
@@ -107,7 +110,11 @@ export const gitlabRouter = createTRPCRouter({
 		.query(async ({ input, ctx }) => {
 			const gitlab = await findGitlabById(input.gitlabId);
 			await assertGitProviderAccess(ctx.session, gitlab.gitProvider);
-			return await getGitlabRepositories(input.gitlabId);
+			return await filterExcludedRepositories(
+				gitlab.gitProvider,
+				await getGitlabRepositories(input.gitlabId),
+				(repo) => repo.id,
+			);
 		}),
 
 	getGitlabBranches: protectedProcedure

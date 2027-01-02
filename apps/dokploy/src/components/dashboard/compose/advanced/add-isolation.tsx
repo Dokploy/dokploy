@@ -1,20 +1,14 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { Eye, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { BillingLink } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
@@ -25,7 +19,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -109,45 +102,20 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 		}
 	};
 
+	if (!data?.isolatedDeployment) return null;
+
 	return (
-		<Card className="bg-background">
-			<CardHeader>
-				<CardTitle className="text-xl flex items-center gap-2">
-					Enable Isolated Deployment
-					<Badge variant="yellow">Deprecated</Badge>
-				</CardTitle>
-				<CardDescription>
-					Configure isolated deployment to the compose file.
-					<div className="text-sm text-muted-foreground flex flex-col gap-2">
-						<span>
-							This feature creates an isolated environment for your deployment
-							by adding unique prefixes to all resources. It establishes a
-							dedicated network based on your compose file's name, ensuring your
-							services run in isolation. This prevents conflicts when running
-							multiple instances of the same template or services with identical
-							names.
-						</span>
-						<div className="space-y-4">
-							<div>
-								<h4 className="font-medium mb-2">
-									Resources that will be isolated:
-								</h4>
-								<ul className="list-disc list-inside">
-									<li>Docker networks</li>
-								</ul>
-							</div>
-						</div>
-					</div>
-				</CardDescription>
+		<Card>
+			<CardHeader className="flex flex-row items-center gap-2">
+				<CardTitle>Isolated deployment</CardTitle>
+				<Badge variant="yellow">Deprecated</Badge>
 			</CardHeader>
 			<CardContent>
 				<div className="space-y-4">
-					<AlertBlock type="warning">
-						Isolated deployment is deprecated. Use the Networks section above to
-						attach networks per service and detach them from dokploy-network —
-						it is declarative and does not break on restarts.
-					</AlertBlock>
-					{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
+					<p className="text-sm text-muted-foreground">
+						Use Networking to attach networks per service instead. Turn this off
+						once you have migrated.
+					</p>
 					<Form {...form}>
 						<form
 							onSubmit={form.handleSubmit(onSubmit)}
@@ -155,11 +123,9 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 							className="grid w-full gap-4"
 						>
 							{isError && (
-								<div className="flex flex-row gap-4 rounded-lg items-center bg-red-50 p-2 dark:bg-red-950">
-									<AlertTriangle className="text-red-600 dark:text-red-400" />
-									<span className="text-sm text-red-600 dark:text-red-400">
-										{error?.message}
-									</span>
+								<div className="app-error">
+									{error?.message}
+									<BillingLink message={error?.message} />
 								</div>
 							)}
 
@@ -169,15 +135,10 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 										control={form.control}
 										name="isolatedDeployment"
 										render={({ field }) => (
-											<FormItem className="mt-4 flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs">
-												<div className="space-y-0.5">
-													<FormLabel>
-														Enable Isolated Deployment ({data?.appName})
-													</FormLabel>
-													<FormDescription>
-														Enable isolated deployment to the compose file.
-													</FormDescription>
-												</div>
+											<FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
+												<FormLabel>
+													Isolate networks ({data?.appName})
+												</FormLabel>
 												<FormControl>
 													<Switch
 														checked={field.value}
@@ -188,27 +149,26 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 										)}
 									/>
 								</div>
-
-								<div className="flex flex-col lg:flex-row gap-4 w-full items-end justify-end">
-									<Button
-										form="isolated-deployment-form"
-										type="submit"
-										className="lg:w-fit"
-										isLoading={form.formState.isSubmitting}
-									>
-										Save
-									</Button>
-								</div>
 							</div>
 
-							<div className="flex flex-col lg:flex-row gap-4 w-full items-end justify-end">
+							<div className="flex items-center justify-end gap-2">
 								<Button
+									type="button"
+									size="sm"
+									variant="outline"
 									onClick={generatePreview}
 									isLoading={isPreviewLoading}
-									variant="secondary"
-									className="lg:w-fit"
 								>
-									Preview Compose
+									<Eye />
+									Preview
+								</Button>
+								<Button
+									form="isolated-deployment-form"
+									type="submit"
+									size="sm"
+									isLoading={form.formState.isSubmitting}
+								>
+									Save
 								</Button>
 								<Dialog open={isOpenPreview} onOpenChange={setIsOpenPreview}>
 									<DialogContent className="sm:max-w-6xl max-h-[80vh]">

@@ -121,6 +121,10 @@ export const createCloudServerCheckout = async (params: {
 		payment_method_types: ["card", "link"],
 		customer,
 		customer_update: { name: "auto", address: "auto" },
+		// Checkout only offers cards saved with allow_redisplay "always", and cards saved by a subscription checkout are "limited".
+		saved_payment_method_options: {
+			allow_redisplay_filters: ["always", "limited", "unspecified"],
+		},
 		allow_promotion_codes: true,
 		line_items: [
 			{
@@ -140,11 +144,11 @@ export const createCloudServerCheckout = async (params: {
 		expires_at:
 			Math.floor(Date.now() / 1000) + CHECKOUT_EXPIRATION_MINUTES * 60,
 		success_url: params.fromOnboarding
-			? `${WEBSITE_URL}/dashboard/home?onboarding=cloud`
-			: `${WEBSITE_URL}/dashboard/settings/cloud-servers?checkout=success`,
+			? `${WEBSITE_URL}/onboarding?onboarding=cloud`
+			: `${WEBSITE_URL}/settings/cloud-servers?checkout=success`,
 		cancel_url: params.fromOnboarding
-			? `${WEBSITE_URL}/dashboard/home?onboarding=plan`
-			: `${WEBSITE_URL}/dashboard/settings/cloud-servers?checkout=cancelled`,
+			? `${WEBSITE_URL}/onboarding?onboarding=plan`
+			: `${WEBSITE_URL}/settings/cloud-servers?checkout=cancelled`,
 	});
 };
 
@@ -662,7 +666,6 @@ export const handleCloudServerEvent = async (
 			return true;
 		}
 		case "customer.subscription.created":
-		case "customer.subscription.trial_will_end":
 			return isCloudServerSubscription(event.data.object);
 		case "customer.subscription.updated": {
 			if (!isCloudServerSubscription(event.data.object)) return false;

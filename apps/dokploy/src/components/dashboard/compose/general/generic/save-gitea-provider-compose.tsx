@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { GiteaIcon } from "~/components/icons/data-tools-icons";
 import { AlertBlock } from "~/components/shared/alert-block";
+import { CancelSourceButton } from "~/components/shared/source-picker";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -256,7 +257,7 @@ export const SaveGiteaProviderCompose = ({ composeId }: Props) => {
 																	(repo) =>
 																		repo.name === field.value.repo &&
 																		repo.owner.username === field.value.owner,
-																)?.name ?? "Select repository")}
+																)?.name ?? field.value.repo)}
 													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 												</Button>
 											</FormControl>
@@ -278,8 +279,9 @@ export const SaveGiteaProviderCompose = ({ composeId }: Props) => {
 													<span className="py-6 text-center text-sm">
 														Loading Repositories....
 													</span>
-												) : null}
-												<CommandEmpty>No repositories found.</CommandEmpty>
+												) : (
+													<CommandEmpty>No repositories found.</CommandEmpty>
+												)}
 												<CommandList className="max-h-96">
 													<CommandGroup>
 														{repositories?.map((repo) => (
@@ -361,7 +363,18 @@ export const SaveGiteaProviderCompose = ({ composeId }: Props) => {
 													placeholder="Search branches..."
 													className="h-9"
 												/>
-												<CommandEmpty>No branches found.</CommandEmpty>
+												{!repository?.owner ? (
+													<span className="py-6 text-center text-sm text-muted-foreground">
+														Select a repository
+													</span>
+												) : status === "pending" &&
+													fetchStatus === "fetching" ? (
+													<span className="py-6 text-center text-sm text-muted-foreground">
+														Loading Branches....
+													</span>
+												) : (
+													<CommandEmpty>No branch found.</CommandEmpty>
+												)}
 												<CommandList className="max-h-96">
 													<CommandGroup>
 														{branches?.map((branch) => (
@@ -512,7 +525,8 @@ export const SaveGiteaProviderCompose = ({ composeId }: Props) => {
 						/>
 					</div>
 
-					<div className="flex justify-end">
+					<div className="flex justify-end gap-2">
+						<CancelSourceButton />
 						<Button type="submit" isLoading={isSavingGiteaProvider}>
 							Save
 						</Button>

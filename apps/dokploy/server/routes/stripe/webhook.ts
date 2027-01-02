@@ -76,7 +76,6 @@ export default async function handler(
 		"invoice.payment_failed",
 		"customer.deleted",
 		"checkout.session.completed",
-		"customer.subscription.trial_will_end",
 	];
 
 	if (!webhooksAllowed.includes(event.type)) {
@@ -144,10 +143,7 @@ export default async function handler(
 				newSubscription.id,
 			);
 			// A late event of an older subscription must not replace the current one.
-			if (
-				subscription.status !== "active" &&
-				subscription.status !== "trialing"
-			) {
+			if (subscription.status !== "active") {
 				break;
 			}
 
@@ -193,8 +189,6 @@ export default async function handler(
 				})
 				.where(eq(user.id, admin.id));
 
-			// Paying through checkout cancels the leftover trial subscription;
-			// that is a conversion, not a lost trial.
 			const otherActive = await stripe.subscriptions
 				.list({
 					customer: newSubscription.customer as string,
@@ -203,14 +197,10 @@ export default async function handler(
 				})
 				.catch(() => null);
 			if (otherActive?.data.length === 0) {
-				const endedDuringTrial =
-					!!newSubscription.trial_end &&
-					(newSubscription.ended_at ?? event.created) <=
-						newSubscription.trial_end;
 				await captureEvent({
 					distinctId: admin.id,
 					...analyticsEventId,
-					event: endedDuringTrial ? "trial_ended" : "subscription_canceled",
+					event: "subscription_canceled",
 					properties: {
 						cancellation_reason:
 							newSubscription.cancellation_details?.reason ?? null,
@@ -242,28 +232,7 @@ export default async function handler(
 				break;
 			}
 
-			const previousStatus = (
-				event.data.previous_attributes as Partial<Stripe.Subscription>
-			)?.status;
-			if (
-				previousStatus === "trialing" &&
-				newSubscription.status === "active"
-			) {
-				await captureEvent({
-					distinctId: admin.id,
-					...analyticsEventId,
-					event: "subscription_activated",
-					properties: {
-						source: "trial_converted",
-						$set: { billing_status: "active" },
-					},
-				});
-			}
-
-			if (
-				newSubscription.status === "active" ||
-				newSubscription.status === "trialing"
-			) {
+			if (newSubscription.status === "active") {
 				const serversQuantity = getSubscriptionServersQuantity(
 					newSubscription?.items?.data ?? [],
 				);

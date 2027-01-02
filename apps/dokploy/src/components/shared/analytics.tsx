@@ -88,7 +88,7 @@ const PostHogTracking = () => {
 			defaults: "2025-05-24",
 			person_profiles: "identified_only",
 			tracing_headers: [window.location.hostname],
-			// Replay only runs for trial / no-plan users, started below once billing status is known.
+			// Replay only runs for no-plan users, started below once billing status is known.
 			disable_session_recording: true,
 			session_recording: {
 				maskAllInputs: true,
@@ -122,7 +122,7 @@ const PostHogTracking = () => {
 		isDashboard &&
 		!!billingStatus &&
 		!billingStatus.isEnterpriseCloud &&
-		(billingStatus.isOnTrial || !billingStatus.hasActiveAccess);
+		!billingStatus.hasActiveAccess;
 	useEffect(() => {
 		if (!config || !posthog.__loaded) {
 			return;
@@ -146,7 +146,7 @@ export const resetPostHog = () => {
 
 /**
  * The HubSpot script is loaded app-wide for marketing tracking, but the
- * conversations (chat) widget stays restricted to startup plan customers.
+ * conversations (chat) widget is only for Startup, legacy and Cloud Servers customers.
  */
 export const useHubSpotChat = (enabled: boolean) => {
 	useEffect(() => {

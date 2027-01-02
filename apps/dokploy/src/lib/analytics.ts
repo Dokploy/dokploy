@@ -8,6 +8,7 @@ declare global {
 		HubSpotConversations?: {
 			widget: {
 				load: () => void;
+				open: () => void;
 				remove: () => void;
 			};
 		};

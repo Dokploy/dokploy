@@ -35,11 +35,6 @@ export const infomaniakDnsConfigSchema = z.object({
 	apiToken: z.string().trim().min(1),
 });
 
-export const arvancloudDnsConfigSchema = z.object({
-	providerType: z.literal("arvancloud"),
-	apiKey: z.string().trim().min(1),
-});
-
 export const ovhApiEndpoints = [
 	"ovh-eu",
 	"ovh-ca",
@@ -57,6 +52,11 @@ export const ovhDnsConfigSchema = z.object({
 	applicationSecret: z.string().trim().min(1),
 	consumerKey: z.string().trim().min(1),
 	zone: z.string().trim().min(1).optional(),
+});
+
+export const arvancloudDnsConfigSchema = z.object({
+	providerType: z.literal("arvancloud"),
+	apiToken: z.string().trim().min(1),
 });
 
 export const dnsProviderConfigSchema = z.discriminatedUnion("providerType", [

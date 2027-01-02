@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import {
 	addDomainToCompose,
+	assertRepositorySourceAllowed,
 	assertServiceCredentialAccess,
 	clearOldDeployments,
 	cloneCompose,
@@ -17,11 +18,13 @@ import {
 	findEnvironmentById,
 	findProjectById,
 	findServerById,
+	finishRunningDeployment,
 	getAccessibleServerIds,
 	getComposeContainer,
 	getContainerLogs,
 	getWebServerSettings,
 	IS_CLOUD,
+	IS_DEMO,
 	loadServices,
 	randomizeComposeFile,
 	randomizeIsolatedDeploymentComposeFile,
@@ -32,7 +35,6 @@ import {
 	startCompose,
 	stopCompose,
 	updateCompose,
-	updateDeploymentStatus,
 } from "@dokploy/server";
 import { paths } from "@dokploy/server/constants";
 import { db } from "@dokploy/server/db";
@@ -42,6 +44,7 @@ import {
 	checkEnvironmentAccess,
 	checkPermission,
 	checkServiceAccess,
+	checkServiceCreationAccess,
 	checkServicePermissionAndAccess,
 	findMemberByUserId,
 	getDomainRestriction,
@@ -103,7 +106,7 @@ export const composeRouter = createTRPCRouter({
 				const environment = await findEnvironmentById(input.environmentId);
 				const project = await findProjectById(environment.projectId);
 
-				await checkServiceAccess(ctx, project.projectId, "create");
+				await checkServiceCreationAccess(ctx, environment);
 
 				const webServerSettings = await getWebServerSettings();
 				if (
@@ -140,7 +143,7 @@ export const composeRouter = createTRPCRouter({
 
 				await audit(ctx, {
 					action: "create",
-					resourceType: "service",
+					resourceType: "compose",
 					resourceId: newService.composeId,
 					resourceName: newService.appName,
 				});
@@ -179,6 +182,8 @@ export const composeRouter = createTRPCRouter({
 						return compose.bitbucket?.gitProviderId;
 					case "gitea":
 						return compose.gitea?.gitProviderId;
+					case "azure-devops":
+						return compose.azureDevops?.gitProviderId;
 					default:
 						return null;
 				}
@@ -213,6 +218,10 @@ export const composeRouter = createTRPCRouter({
 				service: ["create"],
 			});
 			await assertServiceCredentialAccess(ctx.session, input);
+			await assertRepositorySourceAllowed(
+				input,
+				await findComposeById(input.composeId),
+			);
 			const updated = await updateCompose(input.composeId, input);
 			await audit(ctx, {
 				action: "update",
@@ -288,7 +297,7 @@ export const composeRouter = createTRPCRouter({
 
 			await audit(ctx, {
 				action: "delete",
-				resourceType: "service",
+				resourceType: "compose",
 				resourceId: composeResult.composeId,
 				resourceName: composeResult.appName,
 			});
@@ -326,7 +335,13 @@ export const composeRouter = createTRPCRouter({
 				deployment: ["cancel"],
 			});
 			const compose = await findComposeById(input.composeId);
-			await killDockerBuild("compose", compose.serverId);
+			await killDockerBuild("compose", compose.appName, compose.serverId);
+			await audit(ctx, {
+				action: "cancel",
+				resourceType: "compose",
+				resourceId: compose.composeId,
+				resourceName: compose.appName,
+			});
 		}),
 
 	loadServices: protectedProcedure
@@ -335,7 +350,10 @@ export const composeRouter = createTRPCRouter({
 			await checkServicePermissionAndAccess(ctx, input.composeId, {
 				service: ["read"],
 			});
-			return await loadServices(input.composeId, input.type);
+			return await loadServices(
+				input.composeId,
+				IS_DEMO ? "cache" : input.type,
+			);
 		}),
 	loadMountsByService: protectedProcedure
 		.input(
@@ -350,10 +368,11 @@ export const composeRouter = createTRPCRouter({
 			});
 			const compose = await findComposeById(input.composeId);
 			const container = await getComposeContainer(compose, input.serviceName);
-			const mounts = container?.Mounts.filter(
-				(mount) => mount.Type === "volume" && mount.Source !== "",
+			return (
+				container?.Mounts.filter(
+					(mount) => mount.Type === "volume" && mount.Source !== "",
+				) ?? []
 			);
-			return mounts;
 		}),
 	fetchSourceType: protectedProcedure
 		.input(apiFindCompose)
@@ -606,7 +625,7 @@ export const composeRouter = createTRPCRouter({
 		.mutation(async ({ ctx, input }) => {
 			const environment = await findEnvironmentById(input.environmentId);
 
-			await checkServiceAccess(ctx, environment.projectId, "create");
+			await checkServiceCreationAccess(ctx, environment);
 
 			const webServerSettings = await getWebServerSettings();
 			if (
@@ -721,7 +740,9 @@ export const composeRouter = createTRPCRouter({
 				await checkPermission(ctx, { service: ["create"] });
 			}
 			try {
-				const githubTemplates = await fetchTemplatesList(input.baseUrl);
+				const githubTemplates = await fetchTemplatesList(
+					IS_DEMO ? undefined : input.baseUrl,
+				);
 
 				if (githubTemplates.length > 0) {
 					return githubTemplates;
@@ -742,7 +763,9 @@ export const composeRouter = createTRPCRouter({
 				await checkPermission(ctx, { service: ["create"] });
 			}
 			try {
-				const githubTemplates = await fetchTemplatesList(input.baseUrl);
+				const githubTemplates = await fetchTemplatesList(
+					IS_DEMO ? undefined : input.baseUrl,
+				);
 				const allTags = githubTemplates.flatMap((template) => template.tags);
 				return _.uniq(allTags);
 			} catch (error) {
@@ -764,6 +787,7 @@ export const composeRouter = createTRPCRouter({
 				composePath: undefined,
 				githubId: null,
 				triggerType: "push",
+				triggerTags: null,
 
 				gitlabRepository: null,
 				gitlabOwner: null,
@@ -781,6 +805,11 @@ export const composeRouter = createTRPCRouter({
 				giteaOwner: null,
 				giteaBranch: null,
 				giteaId: null,
+
+				azureDevopsProject: null,
+				azureDevopsRepository: null,
+				azureDevopsBranch: null,
+				azureDevopsId: null,
 
 				customGitBranch: null,
 				customGitUrl: null,
@@ -1132,12 +1161,7 @@ export const composeRouter = createTRPCRouter({
 						composeStatus: "idle",
 					});
 
-					if (compose.deployments[0]) {
-						await updateDeploymentStatus(
-							compose.deployments[0].deploymentId,
-							"done",
-						);
-					}
+					await finishRunningDeployment(input.composeId, "compose");
 
 					await cancelDeployment({
 						composeId: input.composeId,

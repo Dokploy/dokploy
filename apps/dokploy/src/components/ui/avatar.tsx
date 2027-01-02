@@ -3,6 +3,7 @@
 import { Avatar as AvatarPrimitive } from "radix-ui";
 import type * as React from "react";
 
+import { isSolidColorAvatar } from "~/lib/avatar-utils";
 import { cn } from "~/lib/utils";
 
 function Avatar({
@@ -29,6 +30,16 @@ function AvatarImage({
 	className,
 	...props
 }: React.ComponentProps<typeof AvatarPrimitive.Image>) {
+	if (isSolidColorAvatar(props.src)) {
+		return (
+			<span
+				data-slot="avatar-image"
+				className={cn("absolute inset-0 z-10 rounded-full", className)}
+				style={{ backgroundColor: props.src }}
+			/>
+		);
+	}
+
 	return (
 		<AvatarPrimitive.Image
 			data-slot="avatar-image"
