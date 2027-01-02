@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import {
 	assertServerAccess,
@@ -17,6 +18,7 @@ import {
 	findServerById,
 	findShadowedHostsSafely,
 	findShadowedLetsEncryptHosts,
+	getAccessLogDir,
 	getDockerDiskUsage,
 	getDockerResourceType,
 	getDokployImageTag,
@@ -54,6 +56,7 @@ import {
 	spawnAsync,
 	startLogCleanup,
 	stopLogCleanup,
+	TRAEFIK_ACCESS_LOG_FILE_PATH,
 	togglePanelPort,
 	updateLetsEncryptEmail,
 	updateServerById,
@@ -1138,9 +1141,10 @@ export const settingsRouter = createTRPCRouter({
 			};
 
 			if (input.enable) {
+				fs.mkdirSync(getAccessLogDir(), { recursive: true });
 				const config = {
 					accessLog: {
-						filePath: "/etc/dokploy/traefik/dynamic/access.log",
+						filePath: TRAEFIK_ACCESS_LOG_FILE_PATH,
 						format: "json",
 						bufferingSize: 100,
 					},

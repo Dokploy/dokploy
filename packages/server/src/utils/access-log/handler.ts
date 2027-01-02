@@ -1,12 +1,11 @@
 import fs from "node:fs";
-import path from "node:path";
-import { paths } from "@dokploy/server/constants";
 import {
 	getWebServerSettings,
 	updateWebServerSettings,
 } from "@dokploy/server/services/web-server-settings";
 import { scheduledJobs, scheduleJob } from "node-schedule";
 import { execAsync } from "../process/execAsync";
+import { getAccessLogPath } from "./path";
 
 const LOG_CLEANUP_JOB_NAME = "access-log-cleanup";
 
@@ -21,8 +20,7 @@ export const startLogCleanup = async (
 
 		scheduleJob(LOG_CLEANUP_JOB_NAME, cronExpression, async () => {
 			try {
-				const { DYNAMIC_TRAEFIK_PATH } = paths();
-				const accessLogPath = path.join(DYNAMIC_TRAEFIK_PATH, "access.log");
+				const accessLogPath = getAccessLogPath();
 
 				if (!fs.existsSync(accessLogPath)) {
 					console.error("Access log file does not exist");
