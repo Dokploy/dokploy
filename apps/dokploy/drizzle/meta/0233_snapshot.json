@@ -1,5 +1,5 @@
 {
-  "id": "021d40ff-e4a8-4cf9-a82c-6734b232d8cd",
+  "id": "8253cb14-4daa-4275-a3cb-1c3703410fce",
   "prevId": "a434219d-5f38-4ca9-ae55-c0b81536e623",
   "version": "7",
   "dialect": "postgresql",
@@ -11095,7 +11095,7 @@
         "hetzner",
         "digitalocean",
         "hostinger",
-        "namecheap"
+        "parspack"
       ]
     },
     "public.domainType": {
