@@ -8,7 +8,7 @@ import {
 	compose,
 } from "@dokploy/server/db/schema";
 import {
-	getBuildComposeCommand,
+	getComposeDeploymentCommands,
 	getDeployedComposeConfigCommand,
 	getStartComposeCommand,
 	parseDeployedComposeConfig,
@@ -343,14 +343,16 @@ export const deployCompose = async ({
 			}
 		}
 
+		const build = await getComposeDeploymentCommands(entity);
 		await loginOrganizationRegistries(
 			compose.environment.project.organizationId,
 			compose.serverId,
 			deployment.logPath,
+			build.imagesCommand,
 		);
 		await assertComposeCommandAllowed(compose);
 		command = "set -e;";
-		command += await getBuildComposeCommand(entity);
+		command += build.command;
 		commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
 		const applied = await runWithComposeLimits(compose, () =>
 			compose.serverId
@@ -458,14 +460,16 @@ export const rebuildCompose = async ({
 			}
 		}
 
+		const build = await getComposeDeploymentCommands(compose);
 		await loginOrganizationRegistries(
 			compose.environment.project.organizationId,
 			compose.serverId,
 			deployment.logPath,
+			build.imagesCommand,
 		);
 		await assertComposeCommandAllowed(compose);
 		command = "set -e;";
-		command += await getBuildComposeCommand(compose);
+		command += build.command;
 		commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
 		const applied = await runWithComposeLimits(compose, () =>
 			compose.serverId
