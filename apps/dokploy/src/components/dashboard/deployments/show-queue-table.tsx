@@ -65,8 +65,12 @@ function getJobLabel(row: QueueRow): string {
 	return `${type} ${String(row.id)}`;
 }
 
-export function ShowQueueTable(props: { embedded?: boolean }) {
-	const { embedded: _embedded = false } = props;
+export function ShowQueueTable({
+	search = "",
+}: {
+	embedded?: boolean;
+	search?: string;
+}) {
 	const { data: queueList, isLoading } = api.deployment.queueList.useQuery(
 		undefined,
 		{ refetchInterval: 3000 },
@@ -86,6 +90,14 @@ export function ShowQueueTable(props: { embedded?: boolean }) {
 		onSuccess: () => void utils.deployment.queueList.invalidate(),
 	});
 	const isCancelling = isCancellingApp || isCancellingCompose;
+	const term = search.trim().toLowerCase();
+	const matching = term
+		? queueList?.filter(
+				(row) =>
+					getJobLabel(row).toLowerCase().includes(term) ||
+					String(row.id).toLowerCase().includes(term),
+			)
+		: queueList;
 
 	return (
 		<div className="px-0">
@@ -111,8 +123,8 @@ export function ShowQueueTable(props: { embedded?: boolean }) {
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{queueList?.length ? (
-								queueList.map((row) => {
+							{matching?.length ? (
+								matching.map((row) => {
 									const d = row.data as Record<string, unknown>;
 									const appType = d?.applicationType as string | undefined;
 									const pathInfo = row.servicePath;
@@ -200,9 +212,15 @@ export function ShowQueueTable(props: { embedded?: boolean }) {
 									<TableCell colSpan={9} className="text-center py-12">
 										<div className="flex flex-col items-center justify-center gap-2 text-muted-foreground min-h-[30vh]">
 											<ListTodo className="size-8" />
-											<p className="font-medium">Queue is empty</p>
+											<p className="font-medium">
+												{queueList?.length
+													? "No queued jobs match your search"
+													: "Queue is empty"}
+											</p>
 											<p className="text-sm">
-												Deployment jobs will appear here when they are queued.
+												{queueList?.length
+													? "Try a different label or job ID."
+													: "Deployment jobs will appear here when they are queued."}
 											</p>
 										</div>
 									</TableCell>
