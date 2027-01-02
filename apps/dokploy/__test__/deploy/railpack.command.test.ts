@@ -50,13 +50,14 @@ describe("getRailpackCommand", () => {
 		expect(command).toContain("--build-arg cache-key=");
 	});
 
-	it("installs Railpack through sudo for non-root users", () => {
+	it("installs and runs Railpack from a directory of the build", () => {
 		const command = getRailpackCommand(createApplication());
 
+		expect(command).toContain('RAILPACK_DIR="$(mktemp -d)"');
 		expect(command).toContain(
-			'$SUDO_CMD bash -c "$(curl -fsSL https://railpack.com/install.sh)"',
+			'bash -c "$(curl -fsSL https://railpack.com/install.sh)" -- --bin-dir "$RAILPACK_DIR"',
 		);
-		expect(command).toContain("sudo -n true 2>/dev/null");
+		expect(command).toContain('export PATH="$RAILPACK_DIR:$PATH"');
 	});
 
 	it("changes secrets-hash when an environment value changes", () => {

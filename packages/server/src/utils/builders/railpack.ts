@@ -87,15 +87,12 @@ export const getRailpackCommand = (application: ApplicationNested) => {
 # Ensure we have a builder with containerd (isolated per build)
 
 export RAILPACK_VERSION=${application.railpackVersion}
-# use sudo for non-root so the install can write to /usr/local/bin
-if [ "$(id -u)" -eq 0 ]; then
-	SUDO_CMD=""
-elif sudo -n true 2>/dev/null; then
-	SUDO_CMD="sudo"
-else
-	SUDO_CMD=""
-fi
-$SUDO_CMD bash -c "$(curl -fsSL https://railpack.com/install.sh)"
+# Install into a directory of this build. A shared one is overwritten by concurrent
+# builds while they run the binary ("Text file busy"), maybe with another version.
+RAILPACK_DIR="$(mktemp -d)"
+trap 'rm -rf "$RAILPACK_DIR"' EXIT
+export PATH="$RAILPACK_DIR:$PATH"
+bash -c "$(curl -fsSL https://railpack.com/install.sh)" -- --bin-dir "$RAILPACK_DIR"
 docker buildx create --name ${builderName} --driver docker-container || true
 
 echo "Preparing Railpack build plan..." ;
