@@ -13,7 +13,7 @@ import {
 	withInstanceOwnerLock,
 } from "@dokploy/server/index";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, exists, inArray } from "drizzle-orm";
+import { and, desc, eq, exists, gt, inArray, lte } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
@@ -540,13 +540,15 @@ export const organizationRouter = createTRPCRouter({
 				}
 			}
 
-			// Check for pending invitation
+			// Expired invitations keep the "pending" status, so the date decides.
+			const now = new Date();
+			const pendingInvitation = and(
+				eq(invitation.organizationId, orgId),
+				eq(invitation.email, email),
+				eq(invitation.status, "pending"),
+			);
 			const existingInvitation = await db.query.invitation.findFirst({
-				where: and(
-					eq(invitation.organizationId, orgId),
-					eq(invitation.email, email),
-					eq(invitation.status, "pending"),
-				),
+				where: and(pendingInvitation, gt(invitation.expiresAt, now)),
 			});
 
 			if (existingInvitation) {
@@ -592,18 +594,24 @@ export const organizationRouter = createTRPCRouter({
 				}
 			}
 
-			const [created] = await db
-				.insert(invitation)
-				.values({
-					id: nanoid(),
-					organizationId: orgId,
-					email,
-					role: input.role as any,
-					status: "pending",
-					expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
-					inviterId: ctx.user.id,
-				})
-				.returning();
+			const [created] = await db.transaction(async (tx) => {
+				await tx
+					.delete(invitation)
+					.where(and(pendingInvitation, lte(invitation.expiresAt, now)));
+
+				return await tx
+					.insert(invitation)
+					.values({
+						id: nanoid(),
+						organizationId: orgId,
+						email,
+						role: input.role as any,
+						status: "pending",
+						expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+						inviterId: ctx.user.id,
+					})
+					.returning();
+			});
 
 			if (IS_CLOUD && created) {
 				const host =
