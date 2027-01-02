@@ -26,6 +26,7 @@ import {
 } from "~/components/ui/popover";
 import { Skeleton } from "~/components/ui/skeleton";
 import { api, type RouterOutputs } from "~/utils/api";
+import { normalizeRequestDateRange } from "./date-range";
 import { RequestDistributionChart } from "./request-distribution-chart";
 import { RequestsTable } from "./requests-table";
 
@@ -167,7 +168,7 @@ export const ShowRequests = () => {
 							defaultMonth={dateRange.from}
 							selected={{ from: dateRange.from, to: dateRange.to }}
 							onSelect={(range) =>
-								setDateRange({ from: range?.from, to: range?.to })
+								setDateRange(normalizeRequestDateRange(range))
 							}
 							numberOfMonths={window.innerWidth < 640 ? 1 : 2}
 						/>
