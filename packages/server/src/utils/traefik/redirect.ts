@@ -70,12 +70,11 @@ export const createRedirectMiddleware = async (
 		},
 	};
 
-	if (config?.http) {
-		config.http.middlewares = {
-			...config.http.middlewares,
-			...newMiddleware,
-		};
-	}
+	config.http ??= {};
+	config.http.middlewares = {
+		...config.http.middlewares,
+		...newMiddleware,
+	};
 
 	let appConfig: FileConfig;
 

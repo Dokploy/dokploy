@@ -1,3 +1,4 @@
+import { HealthCheckSwarmSchema } from "@dokploy/server/db/schema";
 import {
 	normalizeSwarmHealthCheck,
 	normalizeSwarmHealthCheckTest,
@@ -95,6 +96,20 @@ describe("Swarm health check normalization", () => {
 		expect(config.HealthCheck).toEqual({
 			Test: ["CMD-SHELL", "wget -q --spider http://localhost/"],
 			Interval: 5_000_000_000,
+		});
+	});
+
+	it("passes the start interval through to the Docker service", () => {
+		const healthCheckSwarm = HealthCheckSwarmSchema.parse({
+			Test: ["CMD", "true"],
+			StartPeriod: 90_000_000_000,
+			StartInterval: 2_000_000_000,
+		});
+
+		expect(generateConfigContainer({ healthCheckSwarm }).HealthCheck).toEqual({
+			Test: ["CMD", "true"],
+			StartPeriod: 90_000_000_000,
+			StartInterval: 2_000_000_000,
 		});
 	});
 

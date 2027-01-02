@@ -3,6 +3,7 @@ import { pgTable, text } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
+import { projectIconSchema } from "../../utils/project-icon-validation";
 import { organization } from "./account";
 import { environments } from "./environment";
 import { projectTags } from "./tag";
@@ -15,6 +16,7 @@ export const projects = pgTable("project", {
 		.$defaultFn(() => nanoid()),
 	name: text("name").notNull(),
 	description: text("description"),
+	icon: text("icon"),
 	createdAt: text("createdAt")
 		.notNull()
 		.$defaultFn(() => new Date().toISOString()),
@@ -35,16 +37,20 @@ export const projectRelations = relations(projects, ({ many, one }) => ({
 	}),
 }));
 
+const icon = projectIconSchema.transform((value) => value || null);
+
 const createSchema = createInsertSchema(projects, {
 	projectId: z.string().min(1),
-	name: z.string().min(1),
+	name: z.string().trim().min(1),
 	description: z.string().optional(),
+	icon: icon.optional(),
 	env: z.string().optional(),
 });
 
 export const apiCreateProject = createSchema.pick({
 	name: true,
 	description: true,
+	icon: true,
 	env: true,
 });
 
@@ -68,8 +74,9 @@ export const apiRemoveProject = createSchema
 
 export const apiUpdateProject = z.object({
 	projectId: z.string().min(1),
-	name: z.string().min(1).optional(),
+	name: z.string().trim().min(1).optional(),
 	description: z.string().nullable().optional(),
+	icon: icon.nullable().optional(),
 	env: z.string().optional(),
 });
 // .omit({ serverId: true });

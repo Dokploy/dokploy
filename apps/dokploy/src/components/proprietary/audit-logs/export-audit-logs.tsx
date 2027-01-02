@@ -1,9 +1,6 @@
-"use client";
-
 import type { AuditLog } from "@dokploy/server/db/schema";
 import { format } from "date-fns";
 import {
-	ChevronDown,
 	Download,
 	FileJson,
 	FileSpreadsheet,
@@ -23,7 +20,10 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { api, type RouterInputs } from "~/utils/api";
 
-export type AuditLogQueryFilters = RouterInputs["auditLog"]["export"];
+export type AuditLogQueryFilters = Omit<
+	RouterInputs["auditLog"]["export"],
+	"offset" | "format"
+>;
 
 const EXPORT_FIELDS = [
 	"id",
@@ -36,6 +36,15 @@ const EXPORT_FIELDS = [
 	"resourceId",
 	"resourceName",
 	"metadata",
+	"status",
+	"operation",
+	"ip",
+	"userAgent",
+	"authMethod",
+	"authClientId",
+	"authClientName",
+	"impersonatedBy",
+	"changes",
 ] as const satisfies readonly (keyof AuditLog)[];
 
 type ExportField = (typeof EXPORT_FIELDS)[number];
@@ -48,10 +57,15 @@ const FORMULA_GUARDED_FIELDS = new Set<ExportField>([
 	"userRole",
 	"resourceName",
 	"metadata",
+	"userAgent",
+	"authClientName",
 ]);
 
 const fieldToString = (log: AuditLog, field: ExportField) => {
 	if (field === "createdAt") return log.createdAt.toISOString();
+	if (field === "changes") {
+		return log.changes ? JSON.stringify(log.changes) : "";
+	}
 	return log[field] ?? "";
 };
 
@@ -119,7 +133,7 @@ const EXPORT_FORMATS = [
 		mimeType: "application/json",
 		build: toJson,
 	},
-];
+] as const;
 
 type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
@@ -138,54 +152,59 @@ const downloadFile = (content: string, filename: string, mimeType: string) => {
 interface ExportAuditLogsProps {
 	filters: AuditLogQueryFilters;
 	total: number;
-	exportLimit?: number;
 }
 
-export function ExportAuditLogs({
-	filters,
-	total,
-	exportLimit,
-}: ExportAuditLogsProps) {
+export function ExportAuditLogs({ filters, total }: ExportAuditLogsProps) {
 	const utils = api.useUtils();
 	const [isExporting, setIsExporting] = React.useState(false);
 	const hasFilters = Object.values(filters).some(
 		(value) => value !== undefined,
 	);
-	const isCapped = exportLimit !== undefined && total > exportLimit;
-	const exportCount = isCapped ? exportLimit : total;
-	const scopeNote = isCapped
-		? `Only the newest ${exportCount.toLocaleString()} of ${total.toLocaleString()} entries are included. Narrow the filters or date range to export older ones.`
-		: hasFilters
-			? "Only entries matching your current filters are included."
-			: "No filters applied, so all entries are included.";
+	const scopeNote = hasFilters
+		? "Only entries matching your current filters are included."
+		: "No filters applied, so all entries are included.";
 
 	const handleExport = async (exportFormat: ExportFormat) => {
 		setIsExporting(true);
+		const toastId = toast.loading("Exporting audit logs…");
 		try {
-			const { logs, total: matching } = await utils.auditLog.export.fetch(
-				filters,
-				{ staleTime: 0, gcTime: 0 },
-			);
+			// New entries would shift the batches, so the export stops at the moment it started.
+			const now = new Date();
+			const to = filters.to && filters.to < now ? filters.to : now;
+			const logs: AuditLog[] = [];
+			let matching = 0;
+			do {
+				const batch = await utils.auditLog.export.fetch(
+					{
+						...filters,
+						to,
+						offset: logs.length,
+						format: exportFormat.extension,
+					},
+					{ staleTime: 0, gcTime: 0 },
+				);
+				if (batch.logs.length === 0) break;
+				logs.push(...batch.logs);
+				matching = batch.total;
+				toast.loading(
+					`Exporting ${logs.length.toLocaleString()} of ${matching.toLocaleString()} entries…`,
+					{ id: toastId },
+				);
+			} while (logs.length < matching);
+
 			downloadFile(
 				exportFormat.build(logs),
 				`audit-logs-${format(new Date(), "yyyyMMdd-HHmmss")}.${exportFormat.extension}`,
 				exportFormat.mimeType,
 			);
-			if (logs.length < matching) {
-				toast.warning(
-					`Exported the newest ${logs.length.toLocaleString()} of ${matching.toLocaleString()} entries`,
-					{
-						description:
-							"Narrow the filters or date range to export older entries.",
-					},
-				);
-			} else {
-				toast.success(
-					`Exported ${logs.length.toLocaleString()} ${logs.length === 1 ? "entry" : "entries"}`,
-				);
-			}
+			toast.success(
+				`Exported ${logs.length.toLocaleString()} ${logs.length === 1 ? "entry" : "entries"}`,
+				{ id: toastId },
+			);
+			void utils.auditLog.all.invalidate();
 		} catch (error) {
 			toast.error("Failed to export audit logs", {
+				id: toastId,
 				description: error instanceof Error ? error.message : undefined,
 			});
 		} finally {
@@ -196,22 +215,29 @@ export function ExportAuditLogs({
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<Button variant="outline" disabled={isExporting || total === 0}>
+				<Button
+					variant="outline"
+					size="icon-sm"
+					className="size-8"
+					aria-label="Export"
+					title="Export"
+					disabled={isExporting || total === 0}
+				>
 					{isExporting ? (
-						<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+						<Loader2 className="size-3.5 animate-spin" />
 					) : (
-						<Download className="mr-2 h-4 w-4" />
+						<Download className="size-3.5" />
 					)}
-					Export <ChevronDown className="ml-2 h-4 w-4" />
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="w-72">
 				<DropdownMenuLabel className="flex flex-col gap-0.5 py-1.5">
 					<span className="text-sm text-foreground">
-						Export {exportCount.toLocaleString()}{" "}
-						{exportCount === 1 ? "entry" : "entries"}
+						Export {total.toLocaleString()} {total === 1 ? "entry" : "entries"}
 					</span>
-					<span className="font-normal">{scopeNote}</span>
+					<span className="font-normal text-xs text-muted-foreground">
+						{scopeNote}
+					</span>
 				</DropdownMenuLabel>
 				<DropdownMenuSeparator />
 				{EXPORT_FORMATS.map((exportFormat) => (

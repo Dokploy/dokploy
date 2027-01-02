@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
 	getBillingStatus,
 	getCurrentPlan as getCurrentPlanForOrganization,
+	hasChatSupport,
 	isCloudServerSubscription,
 	LIVE_SUBSCRIPTION_STATUSES,
 } from "@/server/utils/billing";
@@ -29,11 +30,15 @@ import {
 	protectedProcedure,
 	withPermission,
 } from "../trpc";
+import { audit } from "../utils/audit";
 
 export const stripeRouter = createTRPCRouter({
-	/** Returns the current billing plan for the user's organization. Used to gate features like chat (Startup only). */
 	getCurrentPlan: protectedProcedure.query(async ({ ctx }) => {
 		return getCurrentPlanForOrganization(ctx.session.activeOrganizationId);
+	}),
+
+	hasChatSupport: protectedProcedure.query(async ({ ctx }) => {
+		return hasChatSupport(ctx.session.activeOrganizationId);
 	}),
 
 	getBillingStatus: protectedProcedure.query(async ({ ctx }) => {
@@ -226,11 +231,11 @@ export const stripeRouter = createTRPCRouter({
 				tax_id_collection: { enabled: true },
 				allow_promotion_codes: true,
 				success_url: input.fromOnboarding
-					? `${WEBSITE_URL}/dashboard/home?onboarding=path`
-					: `${WEBSITE_URL}/dashboard/settings/servers?success=true`,
+					? `${WEBSITE_URL}/onboarding?onboarding=path`
+					: `${WEBSITE_URL}/infrastructure?success=true`,
 				cancel_url: input.fromOnboarding
-					? `${WEBSITE_URL}/dashboard/home?onboarding=plan`
-					: `${WEBSITE_URL}/dashboard/settings/billing`,
+					? `${WEBSITE_URL}/onboarding?onboarding=plan`
+					: `${WEBSITE_URL}/settings/billing`,
 			});
 
 			return { sessionId: session.id };
@@ -254,7 +259,7 @@ export const stripeRouter = createTRPCRouter({
 		try {
 			const session = await stripe.billingPortal.sessions.create({
 				customer: stripeCustomerId,
-				return_url: `${WEBSITE_URL}/dashboard/settings/billing`,
+				return_url: `${WEBSITE_URL}/settings/billing`,
 			});
 
 			return { url: session.url };
@@ -334,6 +339,12 @@ export const stripeRouter = createTRPCRouter({
 				proration_behavior: "create_prorations",
 			});
 
+			await audit(ctx, {
+				action: "update",
+				resourceType: "billing",
+				metadata: { type: "upgradeSubscription", ...input },
+			});
+
 			return { ok: true };
 		}),
 
@@ -353,6 +364,11 @@ export const stripeRouter = createTRPCRouter({
 			const owner = await findUserById(ctx.user.ownerId);
 			await updateUser(owner.id, {
 				sendInvoiceNotifications: input.enabled,
+			});
+			await audit(ctx, {
+				action: "update",
+				resourceType: "billing",
+				metadata: { type: "invoiceNotifications", enabled: input.enabled },
 			});
 			return { ok: true };
 		}),

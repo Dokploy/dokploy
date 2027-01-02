@@ -8,9 +8,11 @@ import {
 	requestAuditFields,
 	validateRequest,
 } from "@dokploy/server";
+import { IS_DEMO } from "@dokploy/server/constants";
 import { checkPermission } from "@dokploy/server/services/permission";
 import { type RawData, type WebSocket, WebSocketServer } from "ws";
 import { z } from "zod";
+import { DEMO_TERMINAL_MESSAGE } from "@/lib/demo";
 import { apiExecSandbox, SANDBOX_DEFAULTS } from "@/server/db/schema";
 import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
 import { auditWssConnection } from "./utils";
@@ -45,6 +47,10 @@ export const setupSandboxExecWebSocketServer = (
 	});
 
 	wss.on("connection", async (ws, req) => {
+		if (IS_DEMO) {
+			ws.close(4003, DEMO_TERMINAL_MESSAGE);
+			return;
+		}
 		const url = new URL(req.url || "", `http://${req.headers.host}`);
 		const sandboxId = url.searchParams.get("sandboxId");
 		if (!sandboxId) {

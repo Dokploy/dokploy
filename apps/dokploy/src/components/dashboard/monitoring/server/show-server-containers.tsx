@@ -129,7 +129,8 @@ export const ShowServerContainers = ({
 													className={cn(
 														"size-1.5 rounded-full",
 														container.health === "healthy" && "bg-green-500",
-														container.health === "unhealthy" && "bg-red-500",
+														container.health === "unhealthy" &&
+															"bg-destructive",
 														container.health === "starting" && "bg-yellow-500",
 														!container.health && "bg-muted-foreground",
 													)}

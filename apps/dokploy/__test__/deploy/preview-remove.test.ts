@@ -72,13 +72,18 @@ vi.mock("@dokploy/server/utils/traefik/application", () => ({
 vi.mock("@dokploy/server/utils/traefik/domain", () => ({
 	manageDomain: vi.fn(),
 }));
-vi.mock("@dokploy/server/utils/providers/github", () => ({
-	authGithub: vi.fn(),
+vi.mock("@dokploy/server/utils/process/execAsync", () => ({
+	execAsync: vi.fn(),
+	execAsyncRemote: vi.fn(async (serverId: string, command: string) => {
+		if (command.includes("docker volume rm")) {
+			calls.push(`removeVolumes:${serverId}`);
+			expect(command).toContain("preview-app-abc123-");
+		}
+	}),
 }));
 vi.mock("@dokploy/server/services/domain", () => ({ createDomain: vi.fn() }));
 vi.mock("@dokploy/server/services/github", () => ({
-	findGithubById: vi.fn(),
-	getIssueComment: vi.fn(),
+	commentPreviewStatus: vi.fn(),
 }));
 vi.mock("@dokploy/server/services/web-server-settings", () => ({
 	getWebServerSettings: vi.fn(),
@@ -101,6 +106,7 @@ describe("removePreviewDeployment", () => {
 			"removeDeployments",
 			"removeDirectoryCode",
 			"removeTraefikConfig",
+			"removeVolumes:server-1",
 		]);
 	});
 });

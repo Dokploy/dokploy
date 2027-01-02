@@ -146,7 +146,7 @@ export const resetPostHog = () => {
 
 /**
  * The HubSpot script is loaded app-wide for marketing tracking, but the
- * conversations (chat) widget stays restricted to startup plan customers.
+ * conversations (chat) widget is only for Startup, legacy and Cloud Servers customers.
  */
 export const useHubSpotChat = (enabled: boolean) => {
 	useEffect(() => {

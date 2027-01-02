@@ -9,6 +9,7 @@ import {
 } from "@dokploy/server/db/schema";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { IS_CLOUD } from "../constants";
+import { getApiKeyOrganizationId } from "../lib/api-key-metadata";
 import { getWebServerSettings } from "./web-server-settings";
 
 export const TWO_FACTOR_REQUIRED = "TWO_FACTOR_REQUIRED";
@@ -291,13 +292,7 @@ export const countActiveApiKeysByUser = async (organizationId: string) => {
 	for (const row of rows) {
 		if (row.enabled === false) continue;
 		if (row.expiresAt && row.expiresAt.getTime() < now) continue;
-		let orgId: string | undefined;
-		try {
-			orgId = JSON.parse(row.metadata || "{}")?.organizationId;
-		} catch {
-			continue;
-		}
-		if (orgId !== organizationId) continue;
+		if (getApiKeyOrganizationId(row.metadata) !== organizationId) continue;
 		counts.set(row.referenceId, (counts.get(row.referenceId) ?? 0) + 1);
 	}
 	return counts;

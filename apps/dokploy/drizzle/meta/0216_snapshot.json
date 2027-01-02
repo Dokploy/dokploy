@@ -1,5 +1,5 @@
 {
-  "id": "7a7af933-44cd-41cb-83f1-f709586e148b",
+  "id": "9d535d15-8d4c-4f41-a2fa-40e0ba6483a2",
   "prevId": "6e75e963-e1a3-4c22-a28f-e932ec22e456",
   "version": "7",
   "dialect": "postgresql",
@@ -1603,6 +1603,31 @@
           "notNull": false,
           "default": "'/'"
         },
+        "azureDevopsProject": {
+          "name": "azureDevopsProject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "azureDevopsRepository": {
+          "name": "azureDevopsRepository",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "azureDevopsBranch": {
+          "name": "azureDevopsBranch",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "azureDevopsBuildPath": {
+          "name": "azureDevopsBuildPath",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'/'"
+        },
         "username": {
           "name": "username",
           "type": "text",
@@ -1865,6 +1890,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "azureDevopsId": {
+          "name": "azureDevopsId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "serverId": {
           "name": "serverId",
           "type": "text",
@@ -2000,6 +2031,19 @@
           ],
           "columnsTo": [
             "bitbucketId"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "application_azureDevopsId_azure_devops_azureDevopsId_fk": {
+          "name": "application_azureDevopsId_azure_devops_azureDevopsId_fk",
+          "tableFrom": "application",
+          "tableTo": "azure_devops",
+          "columnsFrom": [
+            "azureDevopsId"
+          ],
+          "columnsTo": [
+            "azureDevopsId"
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
@@ -2463,6 +2507,57 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.azure_devops": {
+      "name": "azure_devops",
+      "schema": "",
+      "columns": {
+        "azureDevopsId": {
+          "name": "azureDevopsId",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organizationUrl": {
+          "name": "organizationUrl",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "personalAccessToken": {
+          "name": "personalAccessToken",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gitProviderId": {
+          "name": "gitProviderId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "azure_devops_gitProviderId_git_provider_gitProviderId_fk": {
+          "name": "azure_devops_gitProviderId_git_provider_gitProviderId_fk",
+          "tableFrom": "azure_devops",
+          "tableTo": "git_provider",
+          "columnsFrom": [
+            "gitProviderId"
+          ],
+          "columnsTo": [
+            "gitProviderId"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2972,6 +3067,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "azureDevopsProject": {
+          "name": "azureDevopsProject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "azureDevopsRepository": {
+          "name": "azureDevopsRepository",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "azureDevopsBranch": {
+          "name": "azureDevopsBranch",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "customGitUrl": {
           "name": "customGitUrl",
           "type": "text",
@@ -3123,6 +3236,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "azureDevopsId": {
+          "name": "azureDevopsId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "serverId": {
           "name": "serverId",
           "type": "text",
@@ -3213,6 +3332,19 @@
           ],
           "columnsTo": [
             "giteaId"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "compose_azureDevopsId_azure_devops_azureDevopsId_fk": {
+          "name": "compose_azureDevopsId_azure_devops_azureDevopsId_fk",
+          "tableFrom": "compose",
+          "tableTo": "azure_devops",
+          "columnsFrom": [
+            "azureDevopsId"
+          ],
+          "columnsTo": [
+            "azureDevopsId"
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
@@ -9817,6 +9949,7 @@
         "gitlab",
         "bitbucket",
         "gitea",
+        "azure-devops",
         "drop"
       ]
     },
@@ -9870,6 +10003,7 @@
         "gitlab",
         "bitbucket",
         "gitea",
+        "azure-devops",
         "raw"
       ]
     },
@@ -9891,8 +10025,7 @@
         "route53",
         "porkbun",
         "infomaniak",
-        "ovh",
-        "hostinger"
+        "ovh"
       ]
     },
     "public.domainType": {
@@ -9911,7 +10044,8 @@
         "github",
         "gitlab",
         "bitbucket",
-        "gitea"
+        "gitea",
+        "azure-devops"
       ]
     },
     "public.mountType": {

@@ -243,4 +243,16 @@ describe("legacy boolean overrides for member", () => {
 			checkPermission(ctx, { gitProviders: ["create"] }),
 		).rejects.toThrow();
 	});
+
+	it("combines the role with the member's own permissions", async () => {
+		const permissions = {
+			service: ["create"],
+			deployment: ["create"],
+		} as never;
+		memberToReturn = mockMemberData("member", { canCreateServices: true });
+		await expect(checkPermission(ctx, permissions)).resolves.toBeUndefined();
+
+		memberToReturn = mockMemberData("member");
+		await expect(checkPermission(ctx, permissions)).rejects.toThrow();
+	});
 });

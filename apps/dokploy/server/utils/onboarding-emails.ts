@@ -50,7 +50,7 @@ export const sendOnboardingReturnEmails = async (now = new Date()) => {
 				const html = await render(
 					OnboardingReturnEmail({
 						userName: recipient.firstName || "User",
-						returnUrl: `${WEBSITE_URL}/dashboard/home?onboarding=resume`,
+						returnUrl: `${WEBSITE_URL}/onboarding?onboarding=resume`,
 						providers: SERVER_PROVIDERS.map(({ name, url, offer }) => ({
 							name,
 							url,

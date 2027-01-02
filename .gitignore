@@ -11,6 +11,7 @@ node_modules
 .env.local
 .env.development.local
 .env.test.local
+.env.production
 .env.production.local
 
 openapi.json
@@ -47,4 +48,3 @@ yarn-error.log*
 
 .playwright-*
 .credentials
-/.pnpm-store

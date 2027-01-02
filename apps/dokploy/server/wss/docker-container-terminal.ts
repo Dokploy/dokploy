@@ -1,8 +1,12 @@
 import type http from "node:http";
 import { findServerById, IS_CLOUD, validateRequest } from "@dokploy/server";
+import { IS_DEMO } from "@dokploy/server/constants";
+import { openSshChannel } from "@dokploy/server/utils/process/sshPool";
 import { spawn } from "node-pty";
-import { Client } from "ssh2";
+import type { ClientChannel } from "ssh2";
 import { WebSocketServer } from "ws";
+import { DEMO_TERMINAL_MESSAGE } from "@/lib/demo";
+import { audit } from "../api/utils/audit";
 import { canAccessDockerOverWss } from "./authorize";
 import { containerBelongsToService } from "./container-ownership";
 import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
@@ -37,6 +41,11 @@ export const setupDockerContainerTerminalWebSocketServer = (
 
 	// eslint-disable-next-line @typescript-eslint/no-misused-promises
 	wssTerm.on("connection", async (ws, req) => {
+		if (IS_DEMO) {
+			ws.send(`${DEMO_TERMINAL_MESSAGE}\r\n`);
+			ws.close(4003, DEMO_TERMINAL_MESSAGE);
+			return;
+		}
 		const url = new URL(req.url || "", `http://${req.headers.host}`);
 		const containerId = url.searchParams.get("containerId");
 		const activeWay = url.searchParams.get("activeWay");
@@ -107,83 +116,76 @@ export const setupDockerContainerTerminalWebSocketServer = (
 
 				if (ws.readyState !== ws.OPEN) return;
 
-				const conn = new Client();
-				ws.once("close", () => conn.destroy());
-				let _stdout = "";
-				let _stderr = "";
-				conn
-					.once("ready", () => {
-						// Use array-style arguments to prevent shell injection
-						const dockerCommand = [
-							"docker",
-							"exec",
-							"-it",
-							"-w",
-							"/",
-							containerId,
-							shell,
-						].join(" ");
-						conn.exec(dockerCommand, { pty: { cols, rows } }, (err, stream) => {
-							if (err) {
-								console.error("SSH exec error:", err);
-								ws.close();
-								conn.end();
-								return;
-							}
+				// Use array-style arguments to prevent shell injection
+				const dockerCommand = [
+					"docker",
+					"exec",
+					"-it",
+					"-w",
+					"/",
+					containerId,
+					shell,
+				].join(" ");
+				const { channel } = await openSshChannel<ClientChannel>(
+					server,
+					(client, done) =>
+						client.exec(dockerCommand, { pty: { cols, rows } }, done),
+				).catch((err) => {
+					console.error("SSH connection error:", err);
+					ws.send(`SSH error: ${err.message}`);
+					ws.close();
+					return { channel: null };
+				});
+				if (!channel) return;
+				if (ws.readyState !== ws.OPEN) {
+					channel.close();
+					return;
+				}
+				ws.once("close", () => channel.close());
+				void audit(
+					{
+						user,
+						req,
+						session: {
+							...session,
+							activeOrganizationId: session.activeOrganizationId ?? "",
+						},
+					},
+					{
+						action: "open",
+						resourceType: "terminal",
+						resourceId: containerId,
+						resourceName: containerId,
+						metadata: { type: "container", shell, serverId, serviceId },
+					},
+				);
 
-							stream
-								.on("close", (code: number, _signal: string) => {
-									ws.send(`\nContainer closed with code: ${code}\n`);
-									conn.end();
-									ws.close();
-								})
-								.on("data", (data: string) => {
-									_stdout += data.toString();
-									ws.send(data.toString());
-								})
-								.stderr.on("data", (data) => {
-									_stderr += data.toString();
-									ws.send(data.toString());
-									console.error("Error: ", data.toString());
-								});
-
-							ws.on("message", (message) => {
-								try {
-									let command: string | Buffer[] | Buffer | ArrayBuffer;
-									if (Buffer.isBuffer(message)) {
-										command = message.toString("utf8");
-									} else {
-										command = message;
-									}
-									const text = command.toString();
-									const resize = parseResizeMessage(text);
-									if (resize) {
-										stream.setWindow(resize.rows, resize.cols, 0, 0);
-										return;
-									}
-									stream.write(text);
-								} catch (error) {
-									// @ts-expect-error
-									const errorMessage = error?.message as unknown as string;
-									ws.send(errorMessage);
-								}
-							});
-						});
+				channel
+					.on("close", (code: number) => {
+						ws.send(`\nContainer closed with code: ${code}\n`);
+						ws.close();
 					})
-					.on("error", (err) => {
-						if (ws.readyState === ws.OPEN) {
-							console.error("SSH connection error:", err);
-							ws.send(`SSH error: ${err.message}`);
-							ws.close();
+					.on("data", (data: Buffer) => ws.send(data.toString()));
+				channel.stderr.on("data", (data: Buffer) => {
+					ws.send(data.toString());
+					console.error("Error: ", data.toString());
+				});
+
+				ws.on("message", (message) => {
+					try {
+						const text = message.toString();
+						const resize = parseResizeMessage(text);
+						if (resize) {
+							channel.setWindow(resize.rows, resize.cols, 0, 0);
+							return;
 						}
-						conn.end();
-					})
-					.connect({
-						host: server.ipAddress,
-						port: server.port,
-						username: server.username,
-						privateKey: server.sshKey?.privateKey,
-					});
+						channel.write(text);
+					} catch (error) {
+						// @ts-expect-error
+						const errorMessage = error?.message as unknown as string;
+						ws.send(errorMessage);
+					}
+				});
 			} else {
 				if (IS_CLOUD) {
 					ws.send("This feature is not available in the cloud version.");
@@ -194,6 +196,24 @@ export const setupDockerContainerTerminalWebSocketServer = (
 					"docker",
 					["exec", "-it", "-w", "/", containerId, shell],
 					{ cols, rows },
+				);
+
+				void audit(
+					{
+						user,
+						req,
+						session: {
+							...session,
+							activeOrganizationId: session.activeOrganizationId ?? "",
+						},
+					},
+					{
+						action: "open",
+						resourceType: "terminal",
+						resourceId: containerId,
+						resourceName: containerId,
+						metadata: { type: "container", shell, serverId, serviceId },
+					},
 				);
 
 				ptyProcess.onData((data) => {

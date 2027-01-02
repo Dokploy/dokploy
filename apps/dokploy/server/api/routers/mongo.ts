@@ -1,4 +1,5 @@
 import {
+	assertResourceLimitsWrite,
 	checkPortInUse,
 	createMongo,
 	createMount,
@@ -29,6 +30,7 @@ import {
 	assertNoTraefikLabels,
 	checkEnvironmentAccess,
 	checkServiceAccess,
+	checkServiceCreationAccess,
 	checkServicePermissionAndAccess,
 	findMemberByUserId,
 } from "@dokploy/server/services/permission";
@@ -58,7 +60,7 @@ import {
 	mongo as mongoTable,
 	projects,
 } from "@/server/db/schema";
-import { cancelJobs } from "@/server/utils/backup";
+import { cancelDatabaseSchedules, cancelJobs } from "@/server/utils/backup";
 export const mongoRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateMongo)
@@ -67,7 +69,7 @@ export const mongoRouter = createTRPCRouter({
 				const environment = await findEnvironmentById(input.environmentId);
 				const project = await findProjectById(environment.projectId);
 
-				await checkServiceAccess(ctx, project.projectId, "create");
+				await checkServiceCreationAccess(ctx, environment);
 
 				const webServerSettings = await getWebServerSettings();
 				if (
@@ -360,6 +362,7 @@ export const mongoRouter = createTRPCRouter({
 			const cleanupOperations = [
 				async () => await removeService(mongo?.appName, mongo.serverId),
 				async () => await cancelJobs(backups),
+				async () => await cancelDatabaseSchedules([input.mongoId]),
 				async () => await removeMongoById(input.mongoId),
 			];
 
@@ -404,6 +407,12 @@ export const mongoRouter = createTRPCRouter({
 			});
 			await assertNoTraefikLabels(ctx, rest.labelsSwarm, () =>
 				findMongoById(mongoId),
+			);
+			await assertResourceLimitsWrite(
+				ctx,
+				"mongo",
+				await findMongoById(mongoId),
+				rest,
 			);
 			const service = await updateMongoById(mongoId, {
 				...rest,

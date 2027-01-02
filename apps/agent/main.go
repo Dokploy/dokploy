@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os/signal"
 	"syscall"
@@ -36,7 +37,16 @@ func main() {
 	host := NewHostCollector(cfg)
 	docker := NewDockerCollector(cfg.DockerSocket)
 	client := &http.Client{Timeout: 10 * time.Second}
+	if cfg.Socket != "" {
+		client.Transport = &http.Transport{
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				var d net.Dialer
+				return d.DialContext(ctx, "unix", cfg.Socket)
+			},
+		}
+	}
 
+	host.info.OS = docker.OS(ctx)
 	host.Collect()
 	if _, err := docker.Collect(ctx); err != nil {
 		log.Printf("docker: %v", err)

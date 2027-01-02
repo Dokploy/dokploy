@@ -4,12 +4,11 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
+	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -17,7 +16,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -26,14 +24,12 @@ import {
 import {
 	Select,
 	SelectContent,
-	SelectGroup,
 	SelectItem,
-	SelectLabel,
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
+import { SwitchRow } from "../schedules/schedule-fields";
 
 const formSchema = z
 	.object({
@@ -115,41 +111,27 @@ export const ShowRollbackSettings = ({ applicationId, children }: Props) => {
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>{children}</DialogTrigger>
-			<DialogContent>
+			<DialogContent className="sm:max-w-md">
 				<DialogHeader>
-					<DialogTitle>Rollback Settings</DialogTitle>
-					<DialogDescription>
-						Configure how rollbacks work for this application
-					</DialogDescription>
-					<AlertBlock>
-						Having rollbacks enabled increases storage usage. Be careful with
-						this option. Note that manually cleaning the cache may delete
-						rollback images, making them unavailable for future rollbacks.
-					</AlertBlock>
+					<DialogTitle>Rollback settings</DialogTitle>
 				</DialogHeader>
-
 				<Form {...form}>
-					<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+					<form
+						onSubmit={form.handleSubmit(onSubmit)}
+						className="flex flex-col gap-4"
+					>
 						<FormField
 							control={form.control}
 							name="rollbackActive"
 							render={({ field }) => (
-								<FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-									<div className="space-y-0.5">
-										<FormLabel className="text-base">
-											Enable Rollbacks
-										</FormLabel>
-										<FormDescription>
-											Allow rolling back to previous deployments
-										</FormDescription>
-									</div>
-									<FormControl>
-										<Switch
-											checked={field.value}
-											onCheckedChange={field.onChange}
-										/>
-									</FormControl>
-								</FormItem>
+								<div className="rounded-lg border border-border">
+									<SwitchRow
+										title="Enable rollbacks"
+										description="Keep each deployed image to roll back to it later."
+										checked={field.value}
+										onCheckedChange={field.onChange}
+									/>
+								</div>
 							)}
 						/>
 
@@ -159,7 +141,7 @@ export const ShowRollbackSettings = ({ applicationId, children }: Props) => {
 								name="rollbackRegistryId"
 								render={({ field }) => (
 									<FormItem>
-										<FormLabel>Rollback Registry</FormLabel>
+										<FormLabel>Registry</FormLabel>
 										<Select
 											onValueChange={field.onChange}
 											value={field.value || "none"}
@@ -170,41 +152,33 @@ export const ShowRollbackSettings = ({ applicationId, children }: Props) => {
 												</SelectTrigger>
 											</FormControl>
 											<SelectContent>
-												<SelectGroup>
-													<SelectItem value="none">
-														<span className="flex items-center gap-2">
-															<span>None</span>
-														</span>
+												<SelectItem value="none">None</SelectItem>
+												{registries?.map((registry) => (
+													<SelectItem
+														key={registry.registryId}
+														value={registry.registryId}
+													>
+														{registry.registryName}
 													</SelectItem>
-													{registries?.map((registry) => (
-														<SelectItem
-															key={registry.registryId}
-															value={registry.registryId}
-														>
-															{registry.registryName}
-														</SelectItem>
-													))}
-													<SelectLabel>
-														Registries ({registries?.length || 0})
-													</SelectLabel>
-												</SelectGroup>
+												))}
 											</SelectContent>
 										</Select>
 										{!registries || registries.length === 0 ? (
-											<FormDescription className="text-amber-600 dark:text-amber-500">
-												No registries available. Please{" "}
+											<p className="text-xs text-yellow-600 dark:text-yellow-500">
+												No registries yet.{" "}
 												<Link
-													to="/dashboard/settings/registry"
-													className="underline font-medium hover:text-amber-700 dark:hover:text-amber-400"
+													to="/settings/$section"
+													params={{ section: "registry" }}
+													className="underline"
 												>
-													configure a registry
+													Add one
 												</Link>{" "}
-												first to enable rollbacks.
-											</FormDescription>
+												to store rollback images.
+											</p>
 										) : (
-											<FormDescription>
-												Select a registry where rollback images will be stored.
-											</FormDescription>
+											<p className="text-xs text-muted-foreground">
+												Rollback images are pushed here and use storage.
+											</p>
 										)}
 										<FormMessage />
 									</FormItem>
@@ -212,9 +186,18 @@ export const ShowRollbackSettings = ({ applicationId, children }: Props) => {
 							/>
 						)}
 
-						<Button type="submit" className="w-full" isLoading={isPending}>
-							Save Settings
-						</Button>
+						<DialogFooter>
+							<Button
+								type="button"
+								variant="secondary"
+								onClick={() => setIsOpen(false)}
+							>
+								Cancel
+							</Button>
+							<Button type="submit" isLoading={isPending}>
+								Save
+							</Button>
+						</DialogFooter>
 					</form>
 				</Form>
 			</DialogContent>

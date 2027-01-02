@@ -12,13 +12,13 @@ import (
 
 type Config struct {
 	URL          string
+	Socket       string
 	Token        string
 	Interval     time.Duration
 	Headers      http.Header
 	ProcPath     string
 	SysPath      string
 	DiskPath     string
-	OSRelease    string
 	DockerSocket string
 }
 
@@ -30,12 +30,16 @@ func loadConfig() (*Config, error) {
 		ProcPath:     envOr("HOST_PROC", "/proc"),
 		SysPath:      envOr("HOST_SYS", "/sys"),
 		DiskPath:     envOr("DISK_PATH", "/"),
-		OSRelease:    envOr("OS_RELEASE", "/etc/os-release"),
 		DockerSocket: envOr("DOCKER_SOCKET", "/var/run/docker.sock"),
 	}
 
 	if cfg.URL == "" || cfg.Token == "" {
 		return nil, errors.New("DOKPLOY_URL and TOKEN are required")
+	}
+
+	if socket, ok := strings.CutPrefix(cfg.URL, "unix://"); ok {
+		cfg.Socket = socket
+		cfg.URL = "http://dokploy/api/agent/metrics"
 	}
 
 	if v := os.Getenv("INTERVAL"); v != "" {

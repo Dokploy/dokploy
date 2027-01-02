@@ -1,4 +1,5 @@
 import {
+	assertServerAccess,
 	createBackup,
 	findBackupById,
 	findBackupsByDbId,
@@ -38,7 +39,9 @@ import {
 import { checkServicePermissionAndAccess } from "@dokploy/server/services/permission";
 import { runComposeBackup } from "@dokploy/server/utils/backups/compose";
 import {
+	getBackupShortId,
 	getS3Credentials,
+	getS3CredentialsOptions,
 	normalizeS3Path,
 } from "@dokploy/server/utils/backups/utils";
 import {
@@ -523,18 +526,11 @@ export const backupRouter = createTRPCRouter({
 						message: "You don't have access to this destination.",
 					});
 				}
-				if (input.serverId) {
-					const targetServer = await findServerById(input.serverId);
-					if (
-						targetServer.organizationId !== ctx.session.activeOrganizationId
-					) {
-						throw new TRPCError({
-							code: "UNAUTHORIZED",
-							message: "You don't have access to this server.",
-						});
-					}
-				}
-				const rcloneFlags = getS3Credentials(destination);
+				await assertServerAccess(ctx.session, input.serverId);
+				const rcloneFlags = getS3Credentials(
+					destination,
+					await getS3CredentialsOptions(input.serverId),
+				);
 				const bucketPath = `:s3:${destination.bucket}`;
 
 				const lastSlashIndex = input.search.lastIndexOf("/");
@@ -663,16 +659,26 @@ export const backupRouter = createTRPCRouter({
 				...folders: string[]
 			) => {
 				const name = input.backupFile.split("/").at(-1) ?? "";
+				const parentFolder = input.backupFile.split("/").at(-2) ?? "";
+				const shortId = /Z-([a-z0-9]{6})\.(sql|bson)\.gz(\.bin)?$/.exec(
+					name,
+				)?.[1];
 				if (
 					input.backupFile.split("/").includes("..") ||
-					// new files start with their backup's appName, older ones sit in <service>/
 					!(
-						backups.some((b) => name.startsWith(`${b.appName}-`)) ||
+						backups.some(
+							(b) =>
+								name.startsWith(`${b.appName}-`) ||
+								(shortId === getBackupShortId(b.appName) &&
+									(folders.includes(parentFolder) ||
+										(input.backupType === "compose" &&
+											parentFolder.startsWith(`${folders[0]}_`)))),
+						) ||
 						folders.some(
 							(folder) =>
 								input.backupFile.startsWith(`${folder}/`) &&
 								(input.backupFile === `${folder}/${name}` ||
-									!name.startsWith("backup-")),
+									(!name.startsWith("backup-") && !shortId)),
 						)
 					)
 				) {

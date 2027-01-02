@@ -1,15 +1,17 @@
+import { serviceIconSchema } from "@dokploy/server/utils/project-icon-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { PenBoxIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { AppIdField } from "~/components/dashboard/shared/app-id-field";
+import { ServiceIconField } from "~/components/dashboard/shared/service-icon-field";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -32,6 +34,7 @@ const updateComposeSchema = z.object({
 		message: "Name is required",
 	}),
 	description: z.string().optional(),
+	icon: serviceIconSchema,
 });
 
 type UpdateCompose = z.infer<typeof updateComposeSchema>;
@@ -56,30 +59,35 @@ export const UpdateCompose = ({ composeId }: Props) => {
 	const form = useForm<UpdateCompose>({
 		defaultValues: {
 			description: data?.description ?? "",
+			icon: data?.icon ?? "",
 			name: data?.name ?? "",
 		},
 		resolver: zodResolver(updateComposeSchema),
 	});
 	useEffect(() => {
-		if (data) {
+		// Also on opening, so changes that were cancelled don't come back.
+		if (data && isOpen) {
 			form.reset({
 				description: data.description ?? "",
+				icon: data.icon ?? "",
 				name: data.name,
 			});
 		}
-	}, [data, form, form.reset]);
+	}, [data, isOpen, form, form.reset]);
 
 	const onSubmit = async (formData: UpdateCompose) => {
 		await mutateAsync({
 			name: formData.name,
 			composeId: composeId,
 			description: formData.description || "",
+			icon: formData.icon === (data?.icon ?? "") ? undefined : formData.icon,
 		})
 			.then(() => {
 				toast.success("Compose updated successfully");
 				utils.compose.one.invalidate({
 					composeId: composeId,
 				});
+				utils.environment.one.invalidate();
 				setIsOpen(false);
 			})
 			.catch(() => {
@@ -93,16 +101,16 @@ export const UpdateCompose = ({ composeId }: Props) => {
 			<DialogTrigger asChild>
 				<Button
 					variant="ghost"
-					size="icon"
-					className="group hover:bg-blue-500/10 "
+					size="icon-sm"
+					className="size-8 text-muted-foreground"
+					aria-label="Edit compose"
 				>
-					<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+					<PenBoxIcon className="size-3.5" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Modify Compose</DialogTitle>
-					<DialogDescription>Update the compose data</DialogDescription>
+					<DialogTitle>Edit compose</DialogTitle>
 				</DialogHeader>
 				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 
@@ -121,7 +129,7 @@ export const UpdateCompose = ({ composeId }: Props) => {
 										<FormItem>
 											<FormLabel>Name</FormLabel>
 											<FormControl>
-												<Input placeholder="Vandelay Industries" {...field} />
+												<Input placeholder="Name" {...field} />
 											</FormControl>
 
 											<FormMessage />
@@ -136,7 +144,7 @@ export const UpdateCompose = ({ composeId }: Props) => {
 											<FormLabel>Description</FormLabel>
 											<FormControl>
 												<Textarea
-													placeholder="Description about your project..."
+													placeholder="Optional"
 													className="resize-none"
 													{...field}
 												/>
@@ -146,13 +154,32 @@ export const UpdateCompose = ({ composeId }: Props) => {
 										</FormItem>
 									)}
 								/>
+								<FormField
+									control={form.control}
+									name="icon"
+									render={({ field }) => (
+										<ServiceIconField
+											type="compose"
+											value={field.value}
+											onChange={field.onChange}
+										/>
+									)}
+								/>
+								<AppIdField appName={data?.appName} />
 								<DialogFooter>
+									<Button
+										type="button"
+										variant="secondary"
+										onClick={() => setIsOpen(false)}
+									>
+										Cancel
+									</Button>
 									<Button
 										isLoading={isPending}
 										form="hook-form-update-compose"
 										type="submit"
 									>
-										Update
+										Save
 									</Button>
 								</DialogFooter>
 							</form>

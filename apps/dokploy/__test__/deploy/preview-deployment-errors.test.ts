@@ -2,10 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
 	findApplicationById: vi.fn(),
-	findGithubById: vi.fn(),
-	authGithub: vi.fn(),
-	createComment: vi.fn(),
-	updateComment: vi.fn(),
+	commentPreviewStatus: vi.fn(),
+	previewFindFirst: vi.fn(),
+	countPreviews: vi.fn(),
 	createDomain: vi.fn(),
 	manageDomain: vi.fn(),
 	createRedirectMiddleware: vi.fn(),
@@ -26,22 +25,27 @@ vi.mock("@dokploy/server/db", () => ({
 				findFirst: mocks.applicationFindFirst,
 			},
 			previewDeployments: {
-				findFirst: vi.fn(),
+				findFirst: mocks.previewFindFirst,
 				findMany: vi.fn(),
 			},
 		},
 		transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) =>
 			cb({
+				select: () => ({ from: () => ({ where: () => ({ for: vi.fn() }) }) }),
+				$count: mocks.countPreviews,
 				insert: vi.fn(() => ({
 					values: vi.fn(() => ({
 						returning: mocks.insertReturning,
+						onConflictDoNothing: () => ({ returning: mocks.insertReturning }),
 					})),
 				})),
 			}),
 		),
 		insert: vi.fn(() => ({
 			values: vi.fn(() => ({
-				returning: mocks.insertReturning,
+				onConflictDoNothing: vi.fn(() => ({
+					returning: mocks.insertReturning,
+				})),
 			})),
 		})),
 		update: vi.fn(() => ({
@@ -63,19 +67,11 @@ vi.mock("@dokploy/server/services/domain", () => ({
 }));
 
 vi.mock("@dokploy/server/services/github", () => ({
-	findGithubById: mocks.findGithubById,
-	getIssueComment: vi.fn(
-		(appName: string, status: string, previewDomain: string) =>
-			`${appName}:${status}:${previewDomain}`,
-	),
+	commentPreviewStatus: mocks.commentPreviewStatus,
 }));
 
 vi.mock("@dokploy/server/services/web-server-settings", () => ({
 	getWebServerSettings: mocks.getWebServerSettings,
-}));
-
-vi.mock("@dokploy/server/utils/providers/github", () => ({
-	authGithub: mocks.authGithub,
 }));
 
 vi.mock("@dokploy/server/utils/traefik/domain", () => ({
@@ -97,7 +93,7 @@ vi.mock("@dokploy/server/utils/traefik/application", () => ({
 	removeTraefikConfig: vi.fn(),
 }));
 
-const { createPreviewDeployment } = await import(
+const { createPreviewDeployment, upsertPreviewDeployment } = await import(
 	"@dokploy/server/services/preview-deployment"
 );
 const { createRedirect } = await import("@dokploy/server/services/redirect");
@@ -122,19 +118,9 @@ describe("Traefik write failures", () => {
 			owner: "acme",
 			repository: "web",
 		});
+		mocks.countPreviews.mockResolvedValue(0);
 		mocks.organizationFindFirst.mockResolvedValue({ ownerId: "user-1" });
 		mocks.applicationFindFirst.mockResolvedValue(undefined);
-		mocks.findGithubById.mockResolvedValue({ githubId: "gh-1" });
-		mocks.authGithub.mockReturnValue({
-			rest: {
-				issues: {
-					createComment: mocks.createComment,
-					updateComment: mocks.updateComment,
-				},
-			},
-		});
-		mocks.createComment.mockResolvedValue({ data: { id: 999 } });
-		mocks.updateComment.mockResolvedValue({});
 		mocks.insertReturning.mockResolvedValue([
 			{ previewDeploymentId: "preview-1" },
 		]);
@@ -154,7 +140,7 @@ describe("Traefik write failures", () => {
 		pullRequestURL: "https://github.com/acme/web/pull/42",
 	};
 
-	it("marks the PR comment as error and rethrows when manageDomain throws", async () => {
+	it("cleans up the partial preview and rethrows when manageDomain throws", async () => {
 		mocks.manageDomain.mockRejectedValue(
 			new Error("Failed to write remote traefik config"),
 		);
@@ -163,39 +149,102 @@ describe("Traefik write failures", () => {
 			"Failed to write remote traefik config",
 		);
 
-		expect(mocks.updateComment).toHaveBeenCalledWith(
-			expect.objectContaining({
-				comment_id: 999,
-				body: expect.stringContaining(":error:"),
-			}),
-		);
+		expect(mocks.previewFindFirst).toHaveBeenCalled();
 		expect(mocks.updateWhere).not.toHaveBeenCalled();
+		expect(mocks.commentPreviewStatus).not.toHaveBeenCalled();
 	});
 
-	it("keeps the original error when the comment update fails too", async () => {
-		mocks.manageDomain.mockRejectedValue(
-			new Error("Failed to write remote traefik config"),
-		);
-		mocks.updateComment.mockRejectedValue(new Error("GitHub is down"));
-		const consoleErrorSpy = vi
-			.spyOn(console, "error")
-			.mockImplementation(() => undefined);
-
-		await expect(createPreviewDeployment(preview)).rejects.toThrow(
-			"Failed to write remote traefik config",
-		);
-
-		consoleErrorSpy.mockRestore();
-	});
-
-	it("leaves the comment alone when the preview is created", async () => {
+	it("comments on the pull request when the preview is created", async () => {
 		mocks.manageDomain.mockResolvedValue(undefined);
 
-		await expect(createPreviewDeployment(preview)).resolves.toEqual({
+		await expect(createPreviewDeployment(preview)).resolves.toMatchObject({
 			previewDeploymentId: "preview-1",
+			domain: { domainId: "domain-1" },
 		});
 
-		expect(mocks.updateComment).not.toHaveBeenCalled();
+		expect(mocks.commentPreviewStatus).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ previewDeploymentId: "preview-1" }),
+			"initializing",
+		);
+	});
+
+	it("keeps the service name and DNS label within 63 characters", async () => {
+		mocks.findApplicationById.mockResolvedValue({
+			applicationId: "app-1",
+			appName: "a".repeat(63),
+			server: { ipAddress: "192.168.100.100" },
+			environment: { project: { organizationId: "org-1" } },
+		});
+		mocks.manageDomain.mockResolvedValue(undefined);
+
+		await createPreviewDeployment(preview);
+
+		const [{ host }] = mocks.createDomain.mock.lastCall as [{ host: string }];
+		expect(host.split(".")[0]?.length).toBeLessThanOrEqual(63);
+		expect(host).toMatch(/-192-168-100-100\.sslip\.io$/);
+	});
+
+	describe("previews by branch", () => {
+		const input = { applicationId: "app-1", branch: "feat/test" };
+		const application = (overrides: Record<string, unknown>) =>
+			mocks.findApplicationById.mockResolvedValue({
+				sourceType: "gitlab",
+				previewLimit: 1,
+				...overrides,
+			});
+
+		it("reuses the preview the branch already has, even at the limit", async () => {
+			application({});
+			const existing = { previewDeploymentId: "existing", domain: {} };
+			mocks.previewFindFirst.mockResolvedValueOnce(existing);
+
+			await expect(upsertPreviewDeployment(input)).resolves.toEqual(existing);
+			expect(mocks.insertReturning).not.toHaveBeenCalled();
+		});
+
+		it("rejects a preview whose domain is still being created", async () => {
+			application({});
+			mocks.previewFindFirst.mockResolvedValueOnce({
+				previewDeploymentId: "existing",
+				domain: null,
+			});
+
+			await expect(upsertPreviewDeployment(input)).rejects.toThrow(
+				"already being created",
+			);
+		});
+
+		it("rejects a new branch over the limit", async () => {
+			application({
+				appName: "my-app",
+				previewWildcard: "*.example.com",
+				environment: { project: { organizationId: "org-1" } },
+			});
+			mocks.countPreviews.mockResolvedValue(1);
+
+			await expect(upsertPreviewDeployment(input)).rejects.toThrow(
+				"limit of 1",
+			);
+			expect(mocks.insertReturning).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			["docker", { branch: "main" }, "need a tag"],
+			["docker", { branch: "main", tag: "pr-1" }, "need a tag"],
+			["docker", {}, "need a tag"],
+			["gitlab", { tag: "pr-1" }, "need a branch"],
+			["gitlab", { branch: "main", tag: "pr-1" }, "need a branch"],
+			["gitlab", {}, "need a branch"],
+			["drop", { branch: "main" }, "Git repository or a Docker image"],
+		])("rejects a %s application with %o", async (sourceType, ref, message) => {
+			application({ sourceType });
+
+			await expect(
+				upsertPreviewDeployment({ applicationId: "app-1", ...ref }),
+			).rejects.toThrow(message);
+			expect(mocks.insertReturning).not.toHaveBeenCalled();
+		});
 	});
 
 	it("awaits createRedirectMiddleware inside createRedirect transaction so write failures reject and roll back", async () => {

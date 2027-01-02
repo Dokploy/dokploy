@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Cloud, CloudOff, XIcon } from "lucide-react";
+import { Cloud, CloudOff, Plus, XIcon } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -39,16 +39,6 @@ export const DNS_RECORD_TYPES = [
 ] as const;
 
 type RecordType = (typeof DNS_RECORD_TYPES)[number];
-
-const HOSTINGER_RECORD_TYPES: RecordType[] = [
-	"A",
-	"AAAA",
-	"CNAME",
-	"MX",
-	"TXT",
-	"SRV",
-	"CAA",
-];
 
 export const PROXIABLE_TYPES: readonly string[] = ["A", "AAAA", "CNAME"];
 
@@ -184,13 +174,7 @@ export const DnsRecordPanel = ({
 	const proxied = form.watch("proxied");
 	const canProxy =
 		provider?.providerType === "cloudflare" && PROXIABLE_TYPES.includes(type);
-	const supportsMultipleValues =
-		provider?.providerType === "route53" ||
-		provider?.providerType === "hostinger";
-	const availableRecordTypes =
-		provider?.providerType === "hostinger"
-			? HOSTINGER_RECORD_TYPES
-			: DNS_RECORD_TYPES;
+	const supportsMultipleValues = provider?.providerType === "route53";
 	const usesAutomaticTtl = canProxy && proxied;
 
 	const onSubmit = async (data: DnsRecordForm) => {
@@ -225,7 +209,7 @@ export const DnsRecordPanel = ({
 					<span className="text-xs text-muted-foreground">{zoneName}</span>
 				</div>
 				<Button
-					variant="ghost"
+					variant="outline"
 					size="icon-sm"
 					onClick={onClose}
 					aria-label="Close panel"
@@ -254,7 +238,7 @@ export const DnsRecordPanel = ({
 										</SelectTrigger>
 									</FormControl>
 									<SelectContent>
-										{availableRecordTypes.map((recordType) => (
+										{DNS_RECORD_TYPES.map((recordType) => (
 											<SelectItem key={recordType} value={recordType}>
 												{recordType}
 											</SelectItem>
@@ -423,10 +407,11 @@ export const DnsRecordPanel = ({
 						)}
 					/>
 					<div className="flex flex-row justify-end gap-2">
-						<Button type="button" variant="ghost" onClick={onClose}>
+						<Button type="button" variant="secondary" onClick={onClose}>
 							Cancel
 						</Button>
 						<Button type="submit" isLoading={isPending}>
+							{!record && <Plus />}
 							{record ? "Update" : "Create"}
 						</Button>
 					</div>

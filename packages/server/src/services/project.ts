@@ -13,7 +13,10 @@ import {
 import { TRPCError } from "@trpc/server";
 import { desc, eq } from "drizzle-orm";
 import type { z } from "zod";
-import { createProductionEnvironment } from "./environment";
+import {
+	createProductionEnvironment,
+	environmentHasServices,
+} from "./environment";
 
 export type Project = typeof projects.$inferSelect;
 
@@ -73,7 +76,7 @@ export const findOrganizationProjectTree = (organizationId: string) =>
 	db.query.projects.findMany({
 		where: eq(projects.organizationId, organizationId),
 		orderBy: desc(projects.createdAt),
-		columns: { projectId: true, name: true, assignedTo: true },
+		columns: { projectId: true, name: true, icon: true, assignedTo: true },
 		with: {
 			environments: {
 				columns: {
@@ -87,6 +90,7 @@ export const findOrganizationProjectTree = (organizationId: string) =>
 						columns: {
 							...projectTreeServiceColumns,
 							applicationId: true,
+							icon: true,
 							applicationStatus: true,
 						},
 					},
@@ -129,6 +133,7 @@ export const findOrganizationProjectTree = (organizationId: string) =>
 						columns: {
 							...projectTreeServiceColumns,
 							composeId: true,
+							icon: true,
 							composeStatus: true,
 						},
 					},
@@ -209,13 +214,20 @@ export const findProjectById = async (projectId: string) => {
 };
 
 export const deleteProject = async (projectId: string) => {
-	const project = await db
+	const { environments } = await findProjectById(projectId);
+	if (environments.some(environmentHasServices)) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message:
+				"Cannot delete project: it has active services. Delete all services first.",
+		});
+	}
+
+	return db
 		.delete(projects)
 		.where(eq(projects.projectId, projectId))
 		.returning()
 		.then((value) => value[0]);
-
-	return project;
 };
 
 export const updateProjectById = async (

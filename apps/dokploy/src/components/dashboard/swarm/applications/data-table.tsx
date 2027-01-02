@@ -12,7 +12,7 @@ import {
 	useReactTable,
 	type VisibilityState,
 } from "@tanstack/react-table";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import React from "react";
 import { Button } from "~/components/ui/button";
 import {
@@ -72,7 +72,7 @@ export function DataTable<TData, TValue>({
 	});
 
 	return (
-		<div className="mt-6 grid gap-4 pb-20 w-full">
+		<div className="mt-6 grid gap-4 w-full">
 			<div className="flex flex-col gap-4  </div>w-full overflow-auto">
 				<div className="flex items-center gap-2 max-sm:flex-wrap">
 					<Input
@@ -177,6 +177,7 @@ export function DataTable<TData, TValue>({
 								onClick={() => table.previousPage()}
 								disabled={!table.getCanPreviousPage()}
 							>
+								<ChevronLeft />
 								Previous
 							</Button>
 							<Button
@@ -186,6 +187,7 @@ export function DataTable<TData, TValue>({
 								disabled={!table.getCanNextPage()}
 							>
 								Next
+								<ChevronRight />
 							</Button>
 						</div>
 					</div>

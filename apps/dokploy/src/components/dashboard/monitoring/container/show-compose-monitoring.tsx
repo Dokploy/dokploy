@@ -1,17 +1,9 @@
-import { Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Loader2, RefreshCw } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { badgeStateColor } from "~/components/dashboard/application/logs/show";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
-import { Label } from "~/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -23,6 +15,9 @@ import {
 } from "~/components/ui/select";
 import { api } from "~/utils/api";
 import { ContainerMonitoring } from "./show-container-monitoring";
+
+// Docker names never start with an underscore, so it can't be a container.
+const ALL = "_all";
 
 interface Props {
 	appName: string;
@@ -48,91 +43,75 @@ export const ComposeMonitoring = ({
 		},
 	);
 
-	const [containerAppName, setContainerAppName] = useState<string | undefined>(
-		"",
-	);
-
-	const [containerId, setContainerId] = useState<string | undefined>();
+	const [selected, setSelected] = useState(ALL);
+	const container =
+		data?.length === 1
+			? data[0]
+			: data?.find((container) => container.name === selected);
 
 	const { mutateAsync: restart, isPending: isRestarting } =
 		api.docker.restartContainer.useMutation();
 
-	useEffect(() => {
-		if (data && data?.length > 0) {
-			setContainerAppName(data[0]?.name);
-			setContainerId(data[0]?.containerId);
-		}
-	}, [data]);
-
 	return (
-		<div>
-			<Card className="bg-background border-0">
-				<CardHeader>
-					<CardTitle className="text-xl">Monitoring</CardTitle>
-					<CardDescription>Watch the usage of your compose</CardDescription>
-				</CardHeader>
-				<CardContent className="flex flex-col gap-4">
-					<Label>Select a container to watch the monitoring</Label>
-					<div className="flex flex-row gap-4">
-						<Select
-							onValueChange={(value) => {
-								setContainerAppName(value);
-								setContainerId(
-									data?.find((container) => container.name === value)
-										?.containerId,
-								);
-							}}
-							value={containerAppName}
-						>
-							<SelectTrigger>
-								{isPending ? (
-									<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground">
-										<span>Loading...</span>
-										<Loader2 className="animate-spin size-4" />
-									</div>
-								) : (
-									<SelectValue placeholder="Select a container" />
-								)}
-							</SelectTrigger>
-							<SelectContent>
-								<SelectGroup>
-									{data?.map((container) => (
-										<SelectItem
-											key={container.containerId}
-											value={container.name}
-										>
-											{container.name} ({container.containerId}){" "}
-											<Badge variant={badgeStateColor(container.state)}>
-												{container.state}
-											</Badge>
-										</SelectItem>
-									))}
-									<SelectLabel>Containers ({data?.length})</SelectLabel>
-								</SelectGroup>
-							</SelectContent>
-						</Select>
+		<ContainerMonitoring
+			appName={container?.name}
+			serviceId={serviceId}
+			serverId={serverId || undefined}
+			toolbar={
+				<>
+					<Select
+						onValueChange={setSelected}
+						value={container?.name ?? (data?.length ? ALL : "")}
+					>
+						<SelectTrigger className="h-9 w-[260px]">
+							{isPending ? (
+								<span className="flex items-center gap-2 text-muted-foreground">
+									<Loader2 className="size-3.5 animate-spin" />
+									Loading containers
+								</span>
+							) : (
+								<SelectValue placeholder="Select a container" />
+							)}
+						</SelectTrigger>
+						<SelectContent>
+							{(data?.length ?? 0) > 1 && (
+								<SelectItem value={ALL}>All containers</SelectItem>
+							)}
+							<SelectGroup>
+								<SelectLabel>Containers ({data?.length})</SelectLabel>
+								{data?.map((container) => (
+									<SelectItem
+										key={container.containerId}
+										value={container.name}
+									>
+										{container.name}
+										<Badge variant={badgeStateColor(container.state)}>
+											{container.state}
+										</Badge>
+									</SelectItem>
+								))}
+							</SelectGroup>
+						</SelectContent>
+					</Select>
+					{container && (
 						<Button
+							variant="outline"
+							className="h-9"
 							isLoading={isRestarting}
 							onClick={async () => {
-								if (!containerId) return;
-								toast.success(`Restarting container ${containerAppName}`);
-								await restart({ containerId }).then(() => {
-									toast.success("Container restarted");
-								});
+								await restart({ containerId: container.containerId }).then(
+									() => {
+										toast.success("Container restarted");
+									},
+								);
 							}}
 						>
+							<RefreshCw />
 							Restart
 						</Button>
-					</div>
-					<div className="flex flex-col gap-4">
-						<ContainerMonitoring
-							appName={containerAppName || ""}
-							serviceId={serviceId}
-							serverId={serverId || undefined}
-						/>
-					</div>
-				</CardContent>
-			</Card>
-		</div>
+					)}
+				</>
+			}
+		/>
 	);
 };

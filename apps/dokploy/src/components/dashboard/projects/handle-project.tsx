@@ -1,11 +1,14 @@
+import { projectIconSchema } from "@dokploy/server/utils/project-icon-validation";
+import { projectNameSchema } from "@dokploy/server/utils/project-name-validation";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { useNavigate } from "@tanstack/react-router";
-import { PlusIcon, SquarePen } from "lucide-react";
+import { useNavigate, useRouter } from "@tanstack/react-router";
+import { Pencil, Plus, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AlertBlock } from "~/components/shared/alert-block";
+import { ProjectAvatar } from "~/components/shared/project-avatar";
 import { TagSelector } from "~/components/shared/tag-selector";
 import { Button } from "~/components/ui/button";
 import {
@@ -31,26 +34,9 @@ import { Textarea } from "~/components/ui/textarea";
 import { api } from "~/utils/api";
 
 const AddProjectSchema = z.object({
-	name: z
-		.string()
-		.min(1, "Project name is required")
-		.refine(
-			(name) => {
-				const trimmedName = name.trim();
-				const validNameRegex =
-					/^[\p{L}\p{N}_-][\p{L}\p{N}\s_.-]*[\p{L}\p{N}_-]$/u;
-				return validNameRegex.test(trimmedName);
-			},
-			{
-				message:
-					"Project name must start and end with a letter, number, hyphen or underscore. Spaces are allowed in between.",
-			},
-		)
-		.refine((name) => !/^\d/.test(name.trim()), {
-			message: "Project name cannot start with a number",
-		})
-		.transform((name) => name.trim()),
+	name: projectNameSchema,
 	description: z.string().optional(),
+	icon: projectIconSchema,
 });
 
 type AddProject = z.infer<typeof AddProjectSchema>;
@@ -81,9 +67,11 @@ export const HandleProject = ({ projectId }: Props) => {
 	const bulkAssignMutation = api.tag.bulkAssign.useMutation();
 
 	const navigate = useNavigate();
+	const router = useRouter();
 	const form = useForm<AddProject>({
 		defaultValues: {
 			description: "",
+			icon: "",
 			name: "",
 		},
 		resolver: standardSchemaResolver(AddProjectSchema),
@@ -92,6 +80,7 @@ export const HandleProject = ({ projectId }: Props) => {
 	useEffect(() => {
 		form.reset({
 			description: data?.description ?? "",
+			icon: data?.icon ?? "",
 			name: data?.name ?? "",
 		});
 		// Load existing tags when editing a project
@@ -107,6 +96,7 @@ export const HandleProject = ({ projectId }: Props) => {
 		await mutateAsync({
 			name: data.name,
 			description: data.description,
+			icon: data.icon,
 			projectId: projectId || "",
 		})
 			.then(async (data) => {
@@ -128,7 +118,6 @@ export const HandleProject = ({ projectId }: Props) => {
 
 				await utils.project.all.invalidate();
 				toast.success(projectId ? "Project Updated" : "Project Created");
-				setIsOpen(false);
 				if (!projectId) {
 					const environmentIdToUse =
 						data && "environment" in data
@@ -136,17 +125,19 @@ export const HandleProject = ({ projectId }: Props) => {
 							: undefined;
 
 					if (environmentIdToUse && projectIdToUse) {
-						navigate({
-							to: "/dashboard/project/$projectId/environment/$environmentId",
-							params: {
-								projectId: projectIdToUse,
-								environmentId: environmentIdToUse,
-							},
+						await navigate({
+							to: "/project/$projectId",
+							params: { projectId: projectIdToUse },
+							search: { environmentId: environmentIdToUse },
 						});
+						if (router.state.location.pathname === "/projects") {
+							toast.error("Could not open the new project");
+						}
 					}
 				} else {
 					refetch();
 				}
+				setIsOpen(false);
 			})
 			.catch(() => {
 				toast.error(
@@ -160,11 +151,11 @@ export const HandleProject = ({ projectId }: Props) => {
 			<DialogTrigger asChild>
 				{projectId ? (
 					<DropdownMenuItem
-						className="w-full cursor-pointer space-x-3"
+						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
-						<SquarePen className="size-4" />
-						<span>Update</span>
+						<Pencil />
+						<span>Update project</span>
 					</DropdownMenuItem>
 				) : (
 					<Button>
@@ -173,7 +164,7 @@ export const HandleProject = ({ projectId }: Props) => {
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:m:max-w-lg ">
+			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>{projectId ? "Update" : "Add a"} project</DialogTitle>
 					<DialogDescription>The home of something big!</DialogDescription>
@@ -221,6 +212,29 @@ export const HandleProject = ({ projectId }: Props) => {
 							)}
 						/>
 
+						<FormField
+							control={form.control}
+							name="icon"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Icon</FormLabel>
+									<div className="flex items-center gap-3">
+										<ProjectAvatar
+											name={form.watch("name")}
+											icon={projectIconSchema.safeParse(field.value).data}
+										/>
+										<FormControl>
+											<Input
+												placeholder="https://example.com/logo.png"
+												{...field}
+											/>
+										</FormControl>
+									</div>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+
 						<div className="min-w-0 space-y-2">
 							<FormLabel>Tags</FormLabel>
 							<TagSelector
@@ -239,9 +253,11 @@ export const HandleProject = ({ projectId }: Props) => {
 					<DialogFooter>
 						<Button
 							isLoading={form.formState.isSubmitting}
+							disabled={!!projectId && !data}
 							form="hook-form-add-project"
 							type="submit"
 						>
+							{!projectId && <Plus />}
 							{projectId ? "Update" : "Create"}
 						</Button>
 					</DialogFooter>

@@ -32,10 +32,16 @@ const isRequiredForOrganization = async (organizationId: string | null) => {
 export const isSensitiveActionAllowed = async ({
 	sessionId,
 	isApiKeyRequest,
+	oauthOrganizationId,
 }: {
 	sessionId: string | undefined;
 	isApiKeyRequest: boolean;
+	oauthOrganizationId?: string;
 }) => {
+	// An OAuth client has nobody at the keyboard to re-verify.
+	if (oauthOrganizationId) {
+		return !(await isRequiredForOrganization(oauthOrganizationId));
+	}
 	if (isApiKeyRequest) return true;
 	if (!sessionId) return false;
 
