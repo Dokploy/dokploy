@@ -20,6 +20,7 @@ import {
 } from "../backups/utils";
 import { sendVolumeBackupNotifications } from "../notifications/volume-backup";
 import { backupVolume, getVolumeServiceAppName } from "./backup";
+import { getVolumeBackupServerId } from "./server";
 
 // Helper functions to extract project info from volume backup
 const getProjectName = (
@@ -145,8 +146,7 @@ const cleanupOldVolumeBackups = async (
 
 export const runVolumeBackup = async (volumeBackupId: string) => {
 	const volumeBackup = await findVolumeBackupById(volumeBackupId);
-	const serverId =
-		volumeBackup.application?.serverId || volumeBackup.compose?.serverId;
+	const serverId = getVolumeBackupServerId(volumeBackup);
 	const projectName = getProjectName(volumeBackup);
 	const organizationId = getOrganizationId(volumeBackup);
 	const projectId = getProjectId(volumeBackup);

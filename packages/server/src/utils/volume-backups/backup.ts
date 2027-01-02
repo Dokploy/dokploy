@@ -12,6 +12,7 @@ import {
 	getUploadRemote,
 	normalizeS3Path,
 } from "../backups/utils";
+import { getVolumeBackupServerId } from "./server";
 
 interface RestartSafeBackupCommandOptions {
 	stopCommand: string;
@@ -74,8 +75,7 @@ export const backupVolume = async (
 ) => {
 	const { serviceType, volumeName, turnOff, prefix } = volumeBackup;
 	const destination = await findDestinationById(volumeBackup.destinationId);
-	const serverId =
-		volumeBackup.application?.serverId || volumeBackup.compose?.serverId;
+	const serverId = getVolumeBackupServerId(volumeBackup);
 	const { VOLUME_BACKUPS_PATH, VOLUME_BACKUP_LOCK_PATH } = paths(!!serverId);
 	const s3AppName = getVolumeServiceAppName(volumeBackup);
 	const backupFileName = `${volumeName}-${getBackupTimestamp()}.tar`;
