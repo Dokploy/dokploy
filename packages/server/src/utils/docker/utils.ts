@@ -196,12 +196,31 @@ else
 fi
 `;
 
+// `prune --all` drops all but one tag of an image even while containers use it, and Swarm can't recreate a task without its tag.
+const keepInUseImageTags = (command: string) => `
+IMAGE_TAGS=$(docker images --no-trunc --format '{{.ID}} {{.Repository}}:{{.Tag}}' | grep -v '<none>')
+${command}
+PRUNE_STATUS=$?
+IN_USE_IMAGES=$(docker ps --all --quiet | xargs -r docker inspect --format '{{.Image}}')
+echo "$IMAGE_TAGS" | while read -r ID TAG; do
+    if [ -n "$ID" ] && echo "$IN_USE_IMAGES" | grep -qxF "$ID" && ! docker image inspect "$TAG" >/dev/null 2>&1; then
+        docker tag "$ID" "$TAG" && echo "Restored in-use image tag: $TAG"
+    fi
+done
+(exit $PRUNE_STATUS)
+`;
+
 const cleanupCommands = {
 	containers: skipIfTraefikStopped("docker container prune --force"),
-	images: "docker image prune --all --force",
+	images: keepInUseImageTags("docker image prune --all --force"),
 	volumes: "docker volume prune --all --force",
 	builders: "docker builder prune --all --force",
-	system: skipIfTraefikStopped("docker system prune --all --force"),
+	// `system prune` clears the build cache after the images; doing it first keeps the time without a tag short.
+	system:
+		skipIfTraefikStopped("docker builder prune --all --force") +
+		keepInUseImageTags(
+			skipIfTraefikStopped("docker system prune --all --force"),
+		),
 };
 
 export const cleanupContainers = async (serverId?: string) => {
@@ -403,31 +422,8 @@ export const cleanupAll = async (serverId?: string) => {
 };
 
 export const cleanupAllBackground = async (serverId?: string) => {
-	Promise.allSettled(
-		(
-			Object.entries(cleanupCommands) as [
-				keyof typeof cleanupCommands,
-				string,
-			][]
-		)
-			.filter(([key]) => !excludedCleanupAllCommands.includes(key))
-			.map(async ([, command]) => {
-				if (serverId) {
-					await execAsyncRemote(serverId, dockerSafeExec(command));
-				} else {
-					await execAsync(dockerSafeExec(command));
-				}
-			}),
-	)
-		.then((results) => {
-			const failed = results.filter((r) => r.status === "rejected");
-			if (failed.length > 0) {
-				console.error(`Docker cleanup: ${failed.length} operations failed`);
-			} else {
-				console.log("Docker cleanup completed successfully");
-			}
-		})
-		.catch((error) => console.error("Error in cleanup:", error));
+	// One at a time: a step that records the tags while another is pruning would miss the ones about to be restored.
+	void cleanupAll(serverId);
 
 	return {
 		status: "scheduled",
