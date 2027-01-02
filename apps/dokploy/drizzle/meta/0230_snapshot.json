@@ -1,5 +1,5 @@
 {
-  "id": "5cc35e3e-5da3-42c9-bab8-c9e01eedf8eb",
+  "id": "5442af52-29e8-46df-947f-9a08d43a7af4",
   "prevId": "0c0cf070-7df8-4c09-b229-4b4d57c0faca",
   "version": "7",
   "dialect": "postgresql",
@@ -11092,7 +11092,7 @@
         "porkbun",
         "infomaniak",
         "ovh",
-        "namecheap"
+        "hetzner"
       ]
     },
     "public.domainType": {

@@ -44,6 +44,7 @@ const providerLabels = {
 	porkbun: "Porkbun",
 	infomaniak: "Infomaniak",
 	ovh: "OVHcloud",
+	hetzner: "Hetzner",
 	namecheap: "Namecheap",
 } as const;
 
@@ -84,6 +85,8 @@ const providerHints: Record<ProviderType, ReactNode> = {
 			<code>/domain/zone/*</code>. The first right must be granted on its own.
 		</>
 	),
+	hetzner:
+		"Read & Write token from your Hetzner Console project, under Security → API tokens.",
 	namecheap:
 		"Enable API access under Profile → Tools and whitelist the public IPv4 of this server, which is also the client IP.",
 };
@@ -101,6 +104,7 @@ const DnsProviderSchema = z.object({
 		"porkbun",
 		"infomaniak",
 		"ovh",
+		"hetzner",
 		"namecheap",
 	]),
 	apiToken: z.string(),
@@ -173,6 +177,11 @@ const buildConfig = (data: DnsProviderForm) => {
 				applicationSecret: data.applicationSecret,
 				consumerKey: data.consumerKey,
 				zone: data.zone.trim() || undefined,
+			};
+		case "hetzner":
+			return {
+				providerType: "hetzner" as const,
+				apiToken: data.apiToken,
 			};
 		case "namecheap":
 			return {
@@ -251,6 +260,9 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					applicationSecret: provider.config.applicationSecret,
 					consumerKey: provider.config.consumerKey,
 					zone: provider.config.zone ?? "",
+				}),
+				...(provider.config.providerType === "hetzner" && {
+					apiToken: provider.config.apiToken,
 				}),
 				...(provider.config.providerType === "namecheap" && {
 					apiUser: provider.config.apiUser,
@@ -406,6 +418,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 										className={cn(
 											providerType !== "cloudflare" &&
 												providerType !== "infomaniak" &&
+												providerType !== "hetzner" &&
 												"sm:col-span-2",
 										)}
 									>
@@ -418,7 +431,8 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 								)}
 							/>
 							{(providerType === "cloudflare" ||
-								providerType === "infomaniak") &&
+								providerType === "infomaniak" ||
+								providerType === "hetzner") &&
 								textField("apiToken", "API token", true)}
 							{providerType === "route53" && (
 								<>
