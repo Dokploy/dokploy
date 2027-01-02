@@ -45,6 +45,8 @@ const providerLabels = {
 	infomaniak: "Infomaniak",
 	ovh: "OVHcloud",
 	hetzner: "Hetzner",
+	digitalocean: "DigitalOcean",
+	hostinger: "Hostinger",
 	parspack: "Parspack",
 } as const;
 
@@ -87,6 +89,13 @@ const providerHints: Record<ProviderType, ReactNode> = {
 	),
 	hetzner:
 		"Read & Write token from your Hetzner Console project, under Security → API tokens.",
+	digitalocean: (
+		<>
+			Token from cloud.digitalocean.com/account/api/tokens with the{" "}
+			<code>domain</code> create, read, update and delete scopes.
+		</>
+	),
+	hostinger: "Create the token in hPanel → Account → API.",
 	parspack: "Parspack API token with access to CDN zones and DNS records.",
 };
 
@@ -104,6 +113,8 @@ const DnsProviderSchema = z.object({
 		"infomaniak",
 		"ovh",
 		"hetzner",
+		"digitalocean",
+		"hostinger",
 		"parspack",
 	]),
 	apiToken: z.string(),
@@ -176,6 +187,16 @@ const buildConfig = (data: DnsProviderForm) => {
 		case "hetzner":
 			return {
 				providerType: "hetzner" as const,
+				apiToken: data.apiToken,
+			};
+		case "digitalocean":
+			return {
+				providerType: "digitalocean" as const,
+				apiToken: data.apiToken,
+			};
+		case "hostinger":
+			return {
+				providerType: "hostinger" as const,
 				apiToken: data.apiToken,
 			};
 		case "parspack":
@@ -255,6 +276,12 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					zone: provider.config.zone ?? "",
 				}),
 				...(provider.config.providerType === "hetzner" && {
+					apiToken: provider.config.apiToken,
+				}),
+				...(provider.config.providerType === "digitalocean" && {
+					apiToken: provider.config.apiToken,
+				}),
+				...(provider.config.providerType === "hostinger" && {
 					apiToken: provider.config.apiToken,
 				}),
 				...(provider.config.providerType === "parspack" && {
@@ -408,6 +435,8 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 											providerType !== "cloudflare" &&
 												providerType !== "infomaniak" &&
 												providerType !== "hetzner" &&
+												providerType !== "digitalocean" &&
+												providerType !== "hostinger" &&
 												providerType !== "parspack" &&
 												"sm:col-span-2",
 										)}
@@ -423,6 +452,8 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 							{(providerType === "cloudflare" ||
 								providerType === "infomaniak" ||
 								providerType === "hetzner" ||
+								providerType === "digitalocean" ||
+								providerType === "hostinger" ||
 								providerType === "parspack") &&
 								textField("apiToken", "API token", true)}
 							{providerType === "route53" && (

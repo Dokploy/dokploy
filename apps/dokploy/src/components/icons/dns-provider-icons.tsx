@@ -126,6 +126,28 @@ export const HetznerIcon = ({ className }: Props) => (
 	</svg>
 );
 
+export const DigitalOceanIcon = ({ className }: Props) => (
+	<svg
+		viewBox="0 0 24 24"
+		fill="currentColor"
+		xmlns="http://www.w3.org/2000/svg"
+		className={className}
+	>
+		<path d="M12.04 0C5.408-.02.005 5.37.005 11.992h4.638c0-4.923 4.882-8.731 10.064-6.855a6.95 6.95 0 014.147 4.148c1.889 5.177-1.924 10.055-6.84 10.064v-4.61H7.391v4.623h4.61V24c7.86 0 13.967-7.588 11.397-15.83-1.115-3.59-3.985-6.446-7.575-7.575A12.8 12.8 0 0012.039 0zM7.39 19.362H3.828v3.564H7.39zm-3.563 0v-2.978H.85v2.978z" />
+	</svg>
+);
+
+export const HostingerIcon = ({ className }: Props) => (
+	<svg
+		viewBox="0 0 24 24"
+		fill="currentColor"
+		xmlns="http://www.w3.org/2000/svg"
+		className={className}
+	>
+		<path d="M10.999 1.002 1.006 6.496v11.01l9.993 5.492 9.992-5.492V6.496L10.999 1.002Zm0 2.31 7.68 4.22v8.936l-7.68 4.22-7.68-4.22V7.532l7.68-4.22Zm-4.17 5.53v6.316l4.17 2.291 4.17-2.291V8.842l-4.17-2.292-4.17 2.292Z" />
+	</svg>
+);
+
 export const dnsProviderIcons = {
 	cloudflare: CloudflareIcon,
 	route53: Route53Icon,
@@ -133,5 +155,7 @@ export const dnsProviderIcons = {
 	infomaniak: InfomaniakIcon,
 	ovh: OvhIcon,
 	hetzner: HetznerIcon,
+	digitalocean: DigitalOceanIcon,
+	hostinger: HostingerIcon,
 	parspack: Cloud,
 } as const;
