@@ -23,6 +23,7 @@ import {
 	listenAgentSocket,
 	reloadTraefikDynamicConfig,
 	removeLegacyRedis,
+	repairEmptyTraefikConfigs,
 	sendDokployRestartNotifications,
 	setupDirectories,
 	startAgentTunnels,
@@ -67,6 +68,7 @@ if (isProd && !IS_CLOUD) {
 	setupDirectories();
 	createDefaultTraefikConfig();
 	createDefaultServerTraefikConfig();
+	repairEmptyTraefikConfigs();
 	console.log("✅ initialization complete");
 }
 
