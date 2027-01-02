@@ -22,6 +22,7 @@ const SENSITIVE_FIELDS: Record<DnsProviderConfig["providerType"], string[]> = {
 	ovh: ["applicationSecret", "consumerKey"],
 	hetzner: ["apiToken"],
 	digitalocean: ["apiToken"],
+	hostinger: ["apiToken"],
 };
 
 export const maskDnsProviderConfig = (

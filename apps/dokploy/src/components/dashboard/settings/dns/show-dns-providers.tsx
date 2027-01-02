@@ -25,6 +25,7 @@ const providerLabels: Record<string, string> = {
 	ovh: "OVHcloud",
 	hetzner: "Hetzner",
 	digitalocean: "DigitalOcean",
+	hostinger: "Hostinger",
 };
 
 export const ShowDnsProviders = () => {

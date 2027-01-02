@@ -12,6 +12,7 @@ export const dnsProviderType = pgEnum("DnsProviderType", [
 	"ovh",
 	"hetzner",
 	"digitalocean",
+	"hostinger",
 ]);
 
 export const cloudflareDnsConfigSchema = z.object({
@@ -65,6 +66,11 @@ export const digitaloceanDnsConfigSchema = z.object({
 	apiToken: z.string().trim().min(1),
 });
 
+export const hostingerDnsConfigSchema = z.object({
+	providerType: z.literal("hostinger"),
+	apiToken: z.string().trim().min(1),
+});
+
 export const dnsProviderConfigSchema = z.discriminatedUnion("providerType", [
 	cloudflareDnsConfigSchema,
 	route53DnsConfigSchema,
@@ -73,6 +79,7 @@ export const dnsProviderConfigSchema = z.discriminatedUnion("providerType", [
 	ovhDnsConfigSchema,
 	hetznerDnsConfigSchema,
 	digitaloceanDnsConfigSchema,
+	hostingerDnsConfigSchema,
 ]);
 
 export type DnsProviderConfig = z.infer<typeof dnsProviderConfigSchema>;
