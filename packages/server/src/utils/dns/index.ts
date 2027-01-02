@@ -1,7 +1,9 @@
 import type { DnsProviderConfig } from "@dokploy/server/db/schema";
 import { arvancloudClient } from "./arvancloud";
 import { cloudflareClient } from "./cloudflare";
+import { digitaloceanClient } from "./digitalocean";
 import { hetznerClient } from "./hetzner";
+import { hostingerClient } from "./hostinger";
 import { infomaniakClient } from "./infomaniak";
 import { ovhClient } from "./ovh";
 import { porkbunClient } from "./porkbun";
@@ -15,6 +17,8 @@ const clients: Record<DnsProviderConfig["providerType"], DnsClient> = {
 	infomaniak: infomaniakClient as DnsClient,
 	ovh: ovhClient as DnsClient,
 	hetzner: hetznerClient as DnsClient,
+	digitalocean: digitaloceanClient as DnsClient,
+	hostinger: hostingerClient as DnsClient,
 	arvancloud: arvancloudClient as DnsClient,
 };
 
