@@ -10,7 +10,10 @@ import {
 } from "react";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
-import { ServiceLayoutContext } from "./service-layout";
+import {
+	ServiceDrawerClosingContext,
+	ServiceLayoutContext,
+} from "./service-layout";
 import type { CanvasService } from "./services";
 import { useCloseService } from "./use-close-service";
 
@@ -184,9 +187,11 @@ const ServiceDrawer = ({
 					}}
 					className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize max-lg:hidden"
 				/>
-				<Suspense fallback={<PanelSkeleton />}>
-					<PanelContent key={service.id} service={service} />
-				</Suspense>
+				<ServiceDrawerClosingContext.Provider value={closing}>
+					<Suspense fallback={<PanelSkeleton />}>
+						<PanelContent key={service.id} service={service} />
+					</Suspense>
+				</ServiceDrawerClosingContext.Provider>
 			</aside>
 		</div>
 	);

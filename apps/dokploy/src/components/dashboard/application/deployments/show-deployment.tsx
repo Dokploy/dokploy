@@ -12,6 +12,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { AnalyzeLogs } from "~/components/dashboard/docker/logs/analyze-logs";
+import { ServiceDrawerClosingContext } from "~/components/dashboard/project/service-layout";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
@@ -293,6 +294,7 @@ export const StackedPanel = ({
 		setTimeout(onClose, 250);
 	};
 	const host = useContext(StackedPanelHost);
+	const drawerClosing = useContext(ServiceDrawerClosingContext);
 	const [frame, setFrame] = useState(measureFrame);
 	const ref = useRef<HTMLElement>(null);
 	const closeRef = useRef(close);
@@ -347,7 +349,7 @@ export const StackedPanel = ({
 			style={frame ?? undefined}
 			className={cn(
 				"fixed right-0 bottom-0 z-40 flex transition-none flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background motion-reduce:animate-none",
-				closing
+				closing || (!host && drawerClosing)
 					? "animate-out slide-out-to-right-full duration-250 ease-[cubic-bezier(0.4,0,1,1)] fill-mode-forwards"
 					: "animate-in slide-in-from-right-full duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]",
 				!frame &&
