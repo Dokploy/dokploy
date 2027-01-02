@@ -10,6 +10,7 @@ import {
 	protectedProcedure,
 	requireSensitiveVerification,
 } from "@/server/api/trpc";
+import { audit } from "@/server/api/utils/audit";
 import {
 	activateLicenseKey,
 	deactivateLicenseKey,
@@ -55,6 +56,10 @@ export const licenseKeyRouter = createTRPCRouter({
 						isValidEnterpriseLicense: true,
 					})
 					.where(eq(user.id, currentUserId));
+				await audit(ctx, {
+					action: "create",
+					resourceType: "licenseKey",
+				});
 				return { success: true };
 			} catch (error) {
 				throw new TRPCError({
@@ -153,6 +158,12 @@ export const licenseKeyRouter = createTRPCRouter({
 					console.error("Failed to deactivate license key remotely:", err);
 				}
 
+				// Audit entries are only stored while the license is valid.
+				await audit(ctx, {
+					action: "delete",
+					resourceType: "licenseKey",
+				});
+
 				await db
 					.update(user)
 					.set({
@@ -224,12 +235,33 @@ export const licenseKeyRouter = createTRPCRouter({
 					});
 				}
 
+				// Audit entries are only stored while the license is valid.
+				if (!input.enableEnterpriseFeatures) {
+					await audit(ctx, {
+						action: "update",
+						resourceType: "licenseKey",
+						metadata: {
+							enableEnterpriseFeatures: input.enableEnterpriseFeatures,
+						},
+					});
+				}
+
 				await db
 					.update(user)
 					.set({
 						enableEnterpriseFeatures: input.enableEnterpriseFeatures,
 					})
 					.where(eq(user.id, currentUserId));
+
+				if (input.enableEnterpriseFeatures) {
+					await audit(ctx, {
+						action: "update",
+						resourceType: "licenseKey",
+						metadata: {
+							enableEnterpriseFeatures: input.enableEnterpriseFeatures,
+						},
+					});
+				}
 
 				return true;
 			} catch (error) {

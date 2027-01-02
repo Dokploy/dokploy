@@ -1,6 +1,7 @@
 import {
 	createWSClient,
 	httpBatchLink,
+	httpBatchStreamLink,
 	httpLink,
 	splitLink,
 	TRPCClientError,
@@ -12,11 +13,17 @@ import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import { observable } from "@trpc/server/observable";
 import superjson from "superjson";
 import type { AppRouter } from "@/server/api/root";
+import { isDemoReadOnlyError } from "~/lib/demo";
+import { onDemoBlocked } from "~/lib/demo-notice";
 import {
 	isSensitiveVerificationError,
 	requestSensitiveVerification,
 	VERIFICATION_CANCELLED_MESSAGE,
 } from "~/lib/sensitive-action";
+import {
+	isSignInRequirementError,
+	SIGN_IN_REQUIREMENT_PATH,
+} from "~/lib/sign-in-requirement";
 
 const getBaseUrl = () => {
 	if (typeof window !== "undefined") return "";
@@ -84,9 +91,44 @@ const sensitiveActionLink: TRPCLink<AppRouter> =
 			};
 		});
 
+const signInRequirementLink: TRPCLink<AppRouter> =
+	() =>
+	({ next, op }) =>
+		observable((observer) =>
+			next(op).subscribe({
+				next: (value) => observer.next(value),
+				complete: () => observer.complete(),
+				error: (error) => {
+					if (
+						isSignInRequirementError(error) &&
+						window.location.pathname !== SIGN_IN_REQUIREMENT_PATH
+					) {
+						window.location.assign(SIGN_IN_REQUIREMENT_PATH);
+					}
+					observer.error(error);
+				},
+			}),
+		);
+
+const demoReadOnlyLink: TRPCLink<AppRouter> =
+	() =>
+	({ next, op }) =>
+		observable((observer) =>
+			next(op).subscribe({
+				next: (value) => observer.next(value),
+				complete: () => observer.complete(),
+				error: (error) => {
+					if (isDemoReadOnlyError(error)) onDemoBlocked();
+					observer.error(error);
+				},
+			}),
+		);
+
 export const links =
 	typeof window !== "undefined"
 		? [
+				demoReadOnlyLink,
+				signInRequirementLink,
 				sensitiveActionLink,
 				splitLink({
 					condition: (op) => op.type === "subscription",
@@ -101,7 +143,7 @@ export const links =
 							url: `${getBaseUrl()}/api/trpc`,
 							transformer: superjson,
 						}),
-						false: httpBatchLink({
+						false: httpBatchStreamLink({
 							url: `${getBaseUrl()}/api/trpc`,
 							transformer: superjson,
 						}),

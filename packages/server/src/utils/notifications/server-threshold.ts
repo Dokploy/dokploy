@@ -23,7 +23,6 @@ interface ServerThresholdPayload {
 	Threshold: number;
 	Message: string;
 	Timestamp: string;
-	Token: string;
 	ServerName: string;
 }
 

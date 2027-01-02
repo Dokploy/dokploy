@@ -1,16 +1,15 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { BillingLink } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -149,7 +148,7 @@ export const UpdateVolume = ({
 				mountId,
 			})
 				.then(() => {
-					toast.success("Mount Update");
+					toast.success("Mount updated");
 					setIsOpen(false);
 				})
 				.catch(() => {
@@ -163,7 +162,7 @@ export const UpdateVolume = ({
 				mountId,
 			})
 				.then(() => {
-					toast.success("Mount Update");
+					toast.success("Mount updated");
 					setIsOpen(false);
 				})
 				.catch(() => {
@@ -179,7 +178,7 @@ export const UpdateVolume = ({
 				expectedContent: diskContent,
 			})
 				.then(() => {
-					toast.success("Mount Update");
+					toast.success("Mount updated");
 					setIsOpen(false);
 				})
 				.catch(() => {
@@ -200,23 +199,23 @@ export const UpdateVolume = ({
 			<DialogTrigger asChild>
 				<Button
 					variant="ghost"
-					size="icon"
-					className="group hover:bg-blue-500/10 "
+					size="icon-sm"
+					className="text-muted-foreground"
+					aria-label="Edit volume"
 					isLoading={isPending}
 				>
-					<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+					<Pencil className="size-3.5" />
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-3xl">
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle>Update</DialogTitle>
-					<DialogDescription>Update the mount</DialogDescription>
+					<DialogTitle>Edit mount</DialogTitle>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
-				{type === "file" && (
-					<AlertBlock type="warning">
-						Updating the mount will recreate the file or directory.
-					</AlertBlock>
+				{isError && (
+					<div className="app-error">
+						{error?.message}
+						<BillingLink message={error?.message} />
+					</div>
 				)}
 
 				<Form {...form}>
@@ -232,9 +231,9 @@ export const UpdateVolume = ({
 									name="hostPath"
 									render={({ field }) => (
 										<FormItem>
-											<FormLabel>Host Path</FormLabel>
+											<FormLabel>Host path</FormLabel>
 											<FormControl>
-												<Input placeholder="Host Path" {...field} />
+												<Input placeholder="/opt/data" {...field} />
 											</FormControl>
 
 											<FormMessage />
@@ -248,10 +247,10 @@ export const UpdateVolume = ({
 									name="volumeName"
 									render={({ field }) => (
 										<FormItem>
-											<FormLabel>Volume Name</FormLabel>
+											<FormLabel>Volume name</FormLabel>
 											<FormControl>
 												<Input
-													placeholder="Volume Name"
+													placeholder="my-data"
 													{...field}
 													value={field.value || ""}
 												/>
@@ -268,7 +267,7 @@ export const UpdateVolume = ({
 										control={form.control}
 										name="content"
 										render={({ field }) => (
-											<FormItem className="w-full max-w-180">
+											<FormItem>
 												<FormLabel>Content</FormLabel>
 												<FormControl>
 													<FormControl>
@@ -277,7 +276,7 @@ export const UpdateVolume = ({
 															placeholder={`NODE_ENV=production
 PORT=3000
 `}
-															className="h-96 font-mono w-full"
+															wrapperClassName="h-64 font-mono"
 															{...field}
 															disabled={isReadingDisk}
 														/>
@@ -293,7 +292,7 @@ PORT=3000
 										name="filePath"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>File Path</FormLabel>
+												<FormLabel>File name</FormLabel>
 												<FormControl>
 													<Input
 														disabled
@@ -301,6 +300,9 @@ PORT=3000
 														{...field}
 													/>
 												</FormControl>
+												<p className="text-xs text-yellow-600 dark:text-yellow-500">
+													Saving recreates the file in the container.
+												</p>
 												<FormMessage />
 											</FormItem>
 										)}
@@ -313,10 +315,10 @@ PORT=3000
 									name="mountPath"
 									render={({ field }) => (
 										<FormItem>
-											<FormLabel>Mount Path (In the container)</FormLabel>
+											<FormLabel>Mount path</FormLabel>
 											<FormControl>
 												<Input
-													placeholder="Mount Path"
+													placeholder="/app/data"
 													{...field}
 													disabled={isReadingDisk}
 												/>
@@ -330,11 +332,14 @@ PORT=3000
 						</div>
 						<DialogFooter>
 							<Button
-								isLoading={isPending || isReadingDisk}
-								// form="hook-form-update-volume"
-								type="submit"
+								type="button"
+								variant="secondary"
+								onClick={() => setIsOpen(false)}
 							>
-								Update
+								Cancel
+							</Button>
+							<Button isLoading={isPending || isReadingDisk} type="submit">
+								Save
 							</Button>
 						</DialogFooter>
 					</form>

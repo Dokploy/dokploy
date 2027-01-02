@@ -5,7 +5,6 @@ import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -95,7 +94,6 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 	const onSubmit = async (formData: any) => {
 		setIsLoading(true);
 		try {
-			// If no type is selected, send null to clear the database
 			if (!formData.type) {
 				await mutateAsync({
 					applicationId: id || "",
@@ -107,7 +105,7 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 					libsqlId: id || "",
 					modeSwarm: null,
 				});
-				toast.success("Mode updated successfully");
+				toast.success("Mode updated");
 				refetch();
 				setIsLoading(false);
 				return;
@@ -136,10 +134,10 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 				modeSwarm: modeData,
 			});
 
-			toast.success("Mode updated successfully");
+			toast.success("Mode updated");
 			refetch();
 		} catch {
-			toast.error("Error updating mode");
+			toast.error("Couldn't update mode");
 		} finally {
 			setIsLoading(false);
 		}
@@ -147,53 +145,56 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-				<FormField
-					control={form.control}
-					name="type"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Mode Type</FormLabel>
-							<FormDescription>
-								Choose between replicated or global service mode
-							</FormDescription>
-							<Select onValueChange={field.onChange} value={field.value}>
-								<FormControl>
-									<SelectTrigger>
-										<SelectValue placeholder="Select mode type" />
-									</SelectTrigger>
-								</FormControl>
-								<SelectContent>
-									<SelectItem value="Replicated">Replicated</SelectItem>
-									<SelectItem value="Global">Global</SelectItem>
-								</SelectContent>
-							</Select>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
-
-				{modeType === "Replicated" && (
+			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+				<div className="grid gap-4 sm:grid-cols-2">
 					<FormField
 						control={form.control}
-						name="Replicas"
+						name="type"
 						render={({ field }) => (
 							<FormItem>
-								<FormLabel>Replicas</FormLabel>
-								<FormDescription>Number of replicas to run</FormDescription>
-								<FormControl>
-									<Input type="number" placeholder="1" {...field} />
-								</FormControl>
+								<FormLabel>Mode</FormLabel>
+								<Select onValueChange={field.onChange} value={field.value}>
+									<FormControl>
+										<SelectTrigger>
+											<SelectValue placeholder="Docker default" />
+										</SelectTrigger>
+									</FormControl>
+									<SelectContent>
+										<SelectItem value="Replicated">Replicated</SelectItem>
+										<SelectItem value="Global">Global</SelectItem>
+									</SelectContent>
+								</Select>
 								<FormMessage />
 							</FormItem>
 						)}
 					/>
-				)}
+
+					{modeType === "Replicated" && (
+						<FormField
+							control={form.control}
+							name="Replicas"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Replicas</FormLabel>
+									<FormControl>
+										<Input
+											type="number"
+											placeholder="1"
+											{...field}
+											value={field.value ?? ""}
+										/>
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+					)}
+				</div>
 
 				<div className="flex justify-end gap-2">
 					<Button
 						type="button"
-						variant="outline"
+						variant="ghost"
 						onClick={() => {
 							form.reset({
 								type: undefined,
@@ -204,7 +205,7 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 						Clear
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
-						Save Mode
+						Save
 					</Button>
 				</div>
 			</form>

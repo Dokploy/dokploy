@@ -1,76 +1,71 @@
 "use client";
 
-import { Link, type LinkProps } from "@tanstack/react-router";
-import { Loader2, Lock } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { KeyRound, Loader2, Lock, Mail } from "lucide-react";
+import { EmptyState } from "~/components/shared/list-states";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
 import { api } from "~/utils/api";
 
 interface EnterpriseFeatureLockedProps {
-	/** Optional title override */
 	title?: string;
-	/** Optional description override */
 	description?: string;
-	/** Optional custom CTA label */
 	ctaLabel?: string;
-	/** Optional CTA href (default: /dashboard/settings/license) */
-	ctaHref?: LinkProps["to"];
-	/** Compact variant (less padding, smaller icon) */
 	compact?: boolean;
 }
 
-/**
- * Displays a locked state for enterprise features when the user has no valid license.
- * Use standalone or via EnterpriseFeatureGate.
- */
 export function EnterpriseFeatureLocked({
 	title = "Enterprise feature",
 	description = "This feature is part of Dokploy Enterprise. Add a valid license to use it.",
-	ctaLabel = "Go to License",
-	ctaHref = "/dashboard/settings/license",
+	ctaLabel = "Add license",
 	compact = false,
 }: EnterpriseFeatureLockedProps) {
+	const actions = (
+		<>
+			<Button asChild size="sm">
+				<Link to="/settings/$section" params={{ section: "license" }}>
+					<KeyRound />
+					{ctaLabel}
+				</Link>
+			</Button>
+			<Button asChild variant="ghost" size="sm">
+				<a href="https://dokploy.com/contact" target="_blank" rel="noreferrer">
+					<Mail />
+					Contact us ↗
+				</a>
+			</Button>
+		</>
+	);
+
+	if (!compact) {
+		return (
+			<StackedCard title="Enterprise" className="p-0">
+				<EmptyState
+					icon={Lock}
+					title={title}
+					description={description}
+					action={actions}
+				/>
+			</StackedCard>
+		);
+	}
+
 	return (
-		<Card className="border-dashed bg-transparent">
-			<CardHeader className={compact ? "pb-2" : undefined}>
-				<div className="flex flex-col items-center gap-3 text-center">
-					<div
-						className={
-							compact
-								? "rounded-full bg-muted p-3"
-								: "rounded-full bg-muted p-4"
-						}
-					>
-						<Lock
-							className={
-								compact
-									? "size-6 text-muted-foreground"
-									: "size-8 text-muted-foreground"
-							}
-						/>
-					</div>
-					<div className="space-y-1">
-						<CardTitle className="text-lg">{title}</CardTitle>
-						<CardDescription className="max-w-sm mx-auto">
-							{description}
-						</CardDescription>
-					</div>
-				</div>
-			</CardHeader>
-			<CardContent className={compact ? "pt-0" : undefined}>
-				<div className="flex justify-center">
-					<Button asChild variant="secondary" size={compact ? "sm" : "default"}>
-						<Link to={ctaHref}>{ctaLabel}</Link>
-					</Button>
-				</div>
-			</CardContent>
-		</Card>
+		<div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-6 text-center">
+			<div className="flex size-9 items-center justify-center rounded-lg border bg-card shadow-xs">
+				<Lock className="size-4 text-muted-foreground" />
+			</div>
+			<div className="flex max-w-md flex-col items-center gap-1.5">
+				<span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+					Enterprise
+				</span>
+				<span className="text-sm font-medium text-foreground">{title}</span>
+				<span className="text-[13px] leading-relaxed text-muted-foreground">
+					{description}
+				</span>
+			</div>
+			<div className="flex items-center gap-2 pt-1">{actions}</div>
+		</div>
 	);
 }
 

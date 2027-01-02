@@ -1,15 +1,21 @@
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
 import type * as React from "react";
+import { markNestedPopupClosed } from "~/components/ui/nested-popup-context";
 import { cn } from "~/lib/utils";
 
 function Select({
 	onValueChange,
+	onOpenChange,
 	...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
 	return (
 		<SelectPrimitive.Root
 			data-slot="select"
+			onOpenChange={(open) => {
+				if (!open) markNestedPopupClosed();
+				onOpenChange?.(open);
+			}}
 			onValueChange={(value) => {
 				if (value !== "") onValueChange?.(value);
 			}}
@@ -68,8 +74,11 @@ function SelectContent({
 	children,
 	position = "popper",
 	align = "center",
+	emptyMessage = "No options",
 	...props
-}: React.ComponentProps<typeof SelectPrimitive.Content>) {
+}: React.ComponentProps<typeof SelectPrimitive.Content> & {
+	emptyMessage?: React.ReactNode;
+}) {
 	return (
 		<SelectPrimitive.Portal>
 			<SelectPrimitive.Content
@@ -90,10 +99,17 @@ function SelectContent({
 					data-position={position}
 					className={cn(
 						"p-1 data-[position=popper]:h-(--radix-select-trigger-height) data-[position=popper]:w-full data-[position=popper]:min-w-(--radix-select-trigger-width)",
-						position === "popper" && "",
+						"[&:has([role=option])>[data-slot=select-empty]]:hidden",
 					)}
 				>
 					{children}
+					{/* Shown by CSS only when no item rendered, so callers don't have to count their options. */}
+					<div
+						data-slot="select-empty"
+						className="px-2 py-1.5 text-sm text-muted-foreground"
+					>
+						{emptyMessage}
+					</div>
 				</SelectPrimitive.Viewport>
 				<SelectScrollDownButton />
 			</SelectPrimitive.Content>

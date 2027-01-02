@@ -1,10 +1,10 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { FileIcon } from "lucide-react";
+import { Variable } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { BillingLink } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { useEnvCompletionSource } from "~/components/shared/env-autocomplete";
 import { VaultImportDialog } from "~/components/shared/vault-import-dialog";
@@ -12,7 +12,6 @@ import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -24,7 +23,6 @@ import {
 	FormControl,
 	FormField,
 	FormItem,
-	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { api } from "~/utils/api";
@@ -67,13 +65,13 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 		},
 		resolver: zodResolver(updateProjectSchema),
 	});
+	// Read formState during render so React Hook Form subscribes to
+	// isDirty; reading it only in event callbacks can miss early edits.
+	const { isDirty } = form.formState;
+
 	useEffect(() => {
-		if (data) {
-			form.reset({
-				env: data.env ?? "",
-			});
-		}
-	}, [data, form, form.reset]);
+		if (!isOpen) form.reset({ env: data?.env ?? "" });
+	}, [isOpen, data?.env, form]);
 
 	const onSubmit = async (formData: UpdateProject) => {
 		await mutateAsync({
@@ -81,7 +79,8 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 			projectId: projectId,
 		})
 			.then(() => {
-				toast.success("Project env updated successfully");
+				toast.success("Project variables updated");
+				setIsOpen(false);
 				utils.project.all.invalidate();
 				utils.project.one.invalidate({ projectId });
 			})
@@ -120,27 +119,36 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 			<DialogTrigger asChild>
 				{children ?? (
 					<DropdownMenuItem
-						className="w-full cursor-pointer space-x-3"
+						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
-						<FileIcon className="size-4" />
-						<span>Project Environment</span>
+						<Variable />
+						<span>Project variables</span>
 					</DropdownMenuItem>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-6xl">
+			<DialogContent
+				className="sm:max-w-6xl"
+				onEscapeKeyDown={(e) => {
+					if (isDirty && !confirm("Discard unsaved changes?")) {
+						e.preventDefault();
+					}
+				}}
+				onInteractOutside={(e) => {
+					if (isDirty && !confirm("Discard unsaved changes?")) {
+						e.preventDefault();
+					}
+				}}
+			>
 				<DialogHeader>
-					<DialogTitle>Project Environment</DialogTitle>
-					<DialogDescription>
-						Update the env Environment variables that are accessible to all
-						services of this project.
-					</DialogDescription>
+					<DialogTitle>Project variables</DialogTitle>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
-				<AlertBlock type="info">
-					Use this syntax to reference project-level variables in your service
-					environments: <code>DATABASE_URL=${"{{project.DATABASE_URL}}"}</code>
-				</AlertBlock>
+				{isError && (
+					<div className="app-error">
+						{error?.message}
+						<BillingLink message={error?.message} />
+					</div>
+				)}
 				<div className="grid gap-4">
 					<div className="grid items-center gap-4">
 						<Form {...form}>
@@ -154,7 +162,14 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 									render={({ field }) => (
 										<FormItem>
 											<div className="flex items-center justify-between">
-												<FormLabel>Environment variables</FormLabel>
+												<p className="text-xs text-muted-foreground">
+													Shared by every service of this project. Reference
+													with{" "}
+													<code className="font-mono">
+														${"{{project.NAME}}"}
+													</code>
+													.
+												</p>
 												<VaultImportDialog
 													projectId={projectId}
 													currentEnv={field.value ?? ""}
@@ -169,11 +184,11 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 													lineWrapping
 													language="properties"
 													readOnly={!canWrite}
-													wrapperClassName="h-140 font-mono"
+													minHeight="18rem"
+													maxHeight="min(60vh, 35rem)"
+													wrapperClassName="font-mono"
 													placeholder={`NODE_ENV=production
-PORT=3000
-
-                                                    `}
+PORT=3000`}
 													{...field}
 												/>
 											</FormControl>
@@ -186,8 +201,15 @@ PORT=3000
 								/>
 								{canWrite && (
 									<DialogFooter>
+										<Button
+											type="button"
+											variant="secondary"
+											onClick={() => setIsOpen(false)}
+										>
+											Cancel
+										</Button>
 										<Button isLoading={isPending} type="submit">
-											Update
+											Save
 										</Button>
 									</DialogFooter>
 								)}

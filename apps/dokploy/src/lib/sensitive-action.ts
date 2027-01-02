@@ -44,10 +44,12 @@ export const subscribeSensitiveVerification = (listener: () => void) => {
 
 export const isSensitiveVerificationPending = () => pending !== null;
 
-export const saveReauthContext = (context: {
+export type ReauthContext = {
 	organizationId: string;
 	userId: string;
-}) => {
+};
+
+export const saveReauthContext = (context: ReauthContext) => {
 	try {
 		sessionStorage.setItem(REAUTH_STORAGE_KEY, JSON.stringify(context));
 	} catch {}
@@ -59,10 +61,7 @@ export const clearReauthContext = () => {
 	} catch {}
 };
 
-export const takeReauthContext = (): {
-	organizationId: string;
-	userId: string;
-} | null => {
+export const takeReauthContext = (): ReauthContext | null => {
 	try {
 		const raw = sessionStorage.getItem(REAUTH_STORAGE_KEY);
 		sessionStorage.removeItem(REAUTH_STORAGE_KEY);

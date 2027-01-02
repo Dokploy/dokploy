@@ -32,13 +32,14 @@ export const EditPatchDialog = ({
 		{ patchId },
 		{ enabled: !!patchId },
 	);
+	const [open, setOpen] = useState(false);
 	const [content, setContent] = useState("");
 
 	useEffect(() => {
-		if (patch) {
+		if (patch && open) {
 			setContent(patch.content);
 		}
-	}, [patch]);
+	}, [patch, open]);
 
 	const utils = api.useUtils();
 	const updatePatch = api.patch.update.useMutation();
@@ -49,6 +50,8 @@ export const EditPatchDialog = ({
 			.then(() => {
 				toast.success("Patch saved");
 				utils.patch.byEntityId.invalidate({ id: entityId, type });
+				utils.patch.one.invalidate({ patchId });
+				setOpen(false);
 				onSuccess?.();
 			})
 			.catch((err) => {
@@ -57,15 +60,20 @@ export const EditPatchDialog = ({
 	};
 
 	return (
-		<Dialog>
+		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button variant="ghost" size="icon" title="Edit patch">
-					<Pencil className="h-4 w-4" />
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					className="text-muted-foreground"
+					aria-label="Edit patch"
+				>
+					<Pencil className="size-3.5" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-4xl max-h-[85vh] flex flex-col p-0">
 				<DialogHeader className="px-6 pt-6 pb-4">
-					<DialogTitle>Edit Patch</DialogTitle>
+					<DialogTitle>Edit patch</DialogTitle>
 					<DialogDescription>
 						{patch ? `Editing: ${patch.filePath}` : "Loading patch..."}
 					</DialogDescription>
@@ -85,14 +93,11 @@ export const EditPatchDialog = ({
 						/>
 					</div>
 				)}
-				<DialogFooter className="px-6 ">
+				<DialogFooter className="px-6 pb-6">
 					<DialogClose asChild>
-						<Button variant="outline">Cancel</Button>
+						<Button variant="secondary">Cancel</Button>
 					</DialogClose>
 					<Button onClick={handleSave} isLoading={updatePatch.isPending}>
-						{updatePatch.isPending && (
-							<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-						)}
 						Save
 					</Button>
 				</DialogFooter>

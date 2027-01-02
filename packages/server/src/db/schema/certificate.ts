@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { boolean, pgTable, text } from "drizzle-orm/pg-core";
+import { pgTable, text } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
@@ -19,7 +19,6 @@ export const certificates = pgTable("certificate", {
 		.notNull()
 		.$defaultFn(() => generateAppName("certificate"))
 		.unique(),
-	autoRenew: boolean("autoRenew"),
 	organizationId: text("organizationId")
 		.notNull()
 		.references(() => organization.id, { onDelete: "cascade" }),
@@ -43,7 +42,6 @@ export const apiCreateCertificate = createInsertSchema(certificates, {
 	name: z.string().min(1),
 	certificateData: z.string().min(1),
 	privateKey: z.string().min(1),
-	autoRenew: z.boolean().optional(),
 	serverId: z.string().optional(),
 }).omit({ certificatePath: true });
 

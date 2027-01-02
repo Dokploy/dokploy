@@ -1,11 +1,9 @@
 import { exec, execFile } from "node:child_process";
 import util from "node:util";
 import { findServerById } from "@dokploy/server/services/server";
-import { Client } from "ssh2";
+import type { ClientChannel, SFTPWrapper } from "ssh2";
 import { ExecError } from "./ExecError";
-
-// ~2 min without replies before a silent host is treated as dead.
-export const sshKeepalive = { keepaliveInterval: 15_000, keepaliveCountMax: 8 };
+import { openSshChannel } from "./sshPool";
 
 export class WriteFileRemoteError extends Error {
 	constructor(
@@ -185,112 +183,77 @@ export const execAsyncRemote = async (
 	const server = await findServerById(serverId);
 	if (!server.sshKeyId) throw new Error("No SSH key available for this server");
 
-	let stdout = "";
-	let stderr = "";
-	return new Promise((resolve, reject) => {
-		const conn = new Client();
+	const toExecError = (err: Error & { level?: string }) => {
+		if (err.level === "client-authentication") {
+			const friendlyMessage = [
+				"",
+				"❌ Couldn't connect to your server — the SSH key was not accepted.",
+				"",
+				"This usually means the key doesn't match what's on the server, or the key format is invalid.",
+				"",
+				`Technical details: Error: ${err.message} ${err.level}`,
+				"",
+				"💡 Hints:",
+				"  • Check that the SSH key you added in Dokploy is the same one installed on the server (e.g. in ~/.ssh/authorized_keys).",
+				"  • Try generating a new SSH key in Dokploy and add only the public key to the server, then try again.",
+				"  • Make sure to follow the instructions on the Setup Server Button on the SSH Keys tab and then click on deployments tab and check the logs for more details.",
+			].join("\n");
+			onData?.(friendlyMessage);
+			return new ExecError(
+				`Authentication failed: Invalid SSH private key. ${friendlyMessage}`,
+				{ command, serverId, originalError: err },
+			);
+		}
+		const errorMsg = `SSH connection error: ${err.message}`;
+		onData?.(errorMsg);
+		return new ExecError(errorMsg, { command, serverId, originalError: err });
+	};
 
-		sleep(1000);
-		conn
-			.once("ready", () => {
-				conn.exec(command, (err, stream) => {
-					if (err) {
-						onData?.(err.message);
-						reject(
-							new ExecError(`Remote command execution failed: ${err.message}`, {
-								command,
-								serverId,
-								originalError: err,
-							}),
-						);
-						return;
-					}
-					stream
-						.on("close", (code: number, _signal: string) => {
-							conn.end();
-							if (code === 0) {
-								resolve({ stdout, stderr });
-							} else {
-								reject(
-									new ExecError(
-										`Remote command failed with exit code ${code}`,
-										{
-											command,
-											stdout,
-											stderr,
-											exitCode: code,
-											serverId,
-										},
-									),
-								);
-							}
-						})
-						.on("data", (data: string) => {
-							stdout += data.toString();
-							onData?.(data.toString());
-						})
-						.stderr.on("data", (data) => {
-							stderr += data.toString();
-							onData?.(data.toString());
-						});
-					if (input !== undefined) {
-						stream.on("error", (error: Error) => {
-							conn.end();
-							reject(error);
-						});
-						stream.end(input);
-					}
-				});
-			})
-			.on("error", (err) => {
-				conn.end();
-				if (err.level === "client-authentication") {
-					const technicalDetail = `Error: ${err.message} ${err.level}`;
-					const friendlyMessage = [
-						"",
-						"❌ Couldn't connect to your server — the SSH key was not accepted.",
-						"",
-						"This usually means the key doesn't match what's on the server, or the key format is invalid.",
-						"",
-						`Technical details: ${technicalDetail}`,
-						"",
-						"💡 Hints:",
-						"  • Check that the SSH key you added in Dokploy is the same one installed on the server (e.g. in ~/.ssh/authorized_keys).",
-						"  • Try generating a new SSH key in Dokploy and add only the public key to the server, then try again.",
-						"  • Make sure to follow the instructions on the Setup Server Button on the SSH Keys tab and then click on deployments tab and check the logs for more details.",
-					].join("\n");
-					const errorMsg = `Authentication failed: Invalid SSH private key. ❌ Error: ${err.message} ${err.level}`;
-					onData?.(friendlyMessage);
-					reject(
-						new ExecError(
-							`Authentication failed: Invalid SSH private key. ${friendlyMessage}`,
-							{
-								command,
-								serverId,
-								originalError: err,
-							},
-						),
-					);
+	const { client, channel } = await openSshChannel<ClientChannel>(
+		server,
+		(client, done) => client.exec(command, done),
+	).catch((err) => {
+		throw toExecError(err);
+	});
+
+	return new Promise((resolve, reject) => {
+		let stdout = "";
+		let stderr = "";
+		const onConnectionError = (err: Error) => reject(toExecError(err));
+		client.once("error", onConnectionError);
+
+		channel
+			.on("close", (code: number) => {
+				client.off("error", onConnectionError);
+				if (code === 0) {
+					resolve({ stdout, stderr });
 				} else {
-					const errorMsg = `SSH connection error: ${err.message}`;
-					onData?.(errorMsg);
 					reject(
-						new ExecError(errorMsg, {
+						new ExecError(`Remote command failed with exit code ${code}`, {
 							command,
+							stdout,
+							stderr,
+							exitCode: code,
 							serverId,
-							originalError: err,
 						}),
 					);
 				}
 			})
-			.connect({
-				host: server.ipAddress,
-				port: server.port,
-				username: server.username,
-				privateKey: server.sshKey?.privateKey,
-				timeout: 99999,
-				...sshKeepalive,
+			.on("data", (data: Buffer) => {
+				stdout += data.toString();
+				onData?.(data.toString());
+			})
+			.stderr.on("data", (data: Buffer) => {
+				stderr += data.toString();
+				onData?.(data.toString());
 			});
+		if (input !== undefined) {
+			channel.on("error", (error: Error) => {
+				channel.close();
+				reject(error);
+			});
+			channel.end(input);
+		}
 	});
 };
 
@@ -302,55 +265,34 @@ export const writeFileRemote = async (
 	const server = await findServerById(serverId);
 	if (!server.sshKeyId) throw new Error("No SSH key available for this server");
 
+	const toWriteError = (message: string, originalError: Error) =>
+		new WriteFileRemoteError(`${message}: ${originalError.message}`, {
+			remotePath,
+			serverId,
+			originalError,
+		});
+
+	const { client, channel: sftp } = await openSshChannel<SFTPWrapper>(
+		server,
+		(client, done) => client.sftp(done),
+	).catch((err) => {
+		throw toWriteError("SSH connection error", err);
+	});
+
 	return new Promise((resolve, reject) => {
-		const conn = new Client();
-		conn
-			.once("ready", () => {
-				conn.sftp((err, sftp) => {
-					if (err) {
-						conn.end();
-						reject(
-							new WriteFileRemoteError(`SFTP session failed: ${err.message}`, {
-								remotePath,
-								serverId,
-								originalError: err,
-							}),
-						);
-						return;
-					}
-					sftp.writeFile(remotePath, content, (writeErr) => {
-						conn.end();
-						if (writeErr) {
-							reject(
-								new WriteFileRemoteError(
-									`Failed to write remote file ${remotePath}: ${writeErr.message}`,
-									{ remotePath, serverId, originalError: writeErr },
-								),
-							);
-							return;
-						}
-						resolve();
-					});
-				});
-			})
-			.on("error", (err) => {
-				conn.end();
-				reject(
-					new WriteFileRemoteError(`SSH connection error: ${err.message}`, {
-						remotePath,
-						serverId,
-						originalError: err,
-					}),
-				);
-			})
-			.connect({
-				host: server.ipAddress,
-				port: server.port,
-				username: server.username,
-				privateKey: server.sshKey?.privateKey,
-				timeout: 99999,
-				...sshKeepalive,
-			});
+		const onConnectionError = (err: Error) =>
+			reject(toWriteError("SSH connection error", err));
+		client.once("error", onConnectionError);
+
+		sftp.writeFile(remotePath, content, (err) => {
+			client.off("error", onConnectionError);
+			sftp.end();
+			if (err) {
+				reject(toWriteError(`Failed to write remote file ${remotePath}`, err));
+			} else {
+				resolve();
+			}
+		});
 	});
 };
 

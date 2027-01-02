@@ -1,4 +1,5 @@
 import { apiKey } from "@better-auth/api-key";
+import { oauthProvider } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { scim } from "@better-auth/scim";
 import { sso } from "@better-auth/sso";
@@ -32,6 +33,11 @@ export const auth = betterAuth({
 	},
 	plugins: [
 		apiKey({ enableMetadata: true, references: "user" }),
+		oauthProvider({
+			loginPage: "/api/mcp-oauth/login",
+			consentPage: "/api/mcp-oauth/consent",
+			disableJwtPlugin: true,
+		}),
 		sso({
 			trustEmailVerified: true,
 			domainVerification: {

@@ -153,14 +153,6 @@ export const initializeJobs = async () => {
 
 	const backupsResult = await db.query.backups.findMany({
 		where: eq(backups.enabled, true),
-		with: {
-			mariadb: true,
-			mysql: true,
-			postgres: true,
-			mongo: true,
-			libsql: true,
-			compose: true,
-		},
 	});
 
 	for (const backup of backupsResult) {
@@ -180,19 +172,38 @@ export const initializeJobs = async () => {
 		where: eq(schedules.enabled, true),
 		with: {
 			application: {
-				columns: {
-					applicationId: true,
-				},
-				with: {
-					server: true,
-				},
+				columns: {},
+				with: { server: { columns: { serverStatus: true } } },
 			},
 			compose: {
-				with: {
-					server: true,
-				},
+				columns: {},
+				with: { server: { columns: { serverStatus: true } } },
 			},
-			server: true,
+			server: { columns: { serverStatus: true } },
+			postgres: {
+				columns: {},
+				with: { server: { columns: { serverStatus: true } } },
+			},
+			mysql: {
+				columns: {},
+				with: { server: { columns: { serverStatus: true } } },
+			},
+			mariadb: {
+				columns: {},
+				with: { server: { columns: { serverStatus: true } } },
+			},
+			mongo: {
+				columns: {},
+				with: { server: { columns: { serverStatus: true } } },
+			},
+			redis: {
+				columns: {},
+				with: { server: { columns: { serverStatus: true } } },
+			},
+			libsql: {
+				columns: {},
+				with: { server: { columns: { serverStatus: true } } },
+			},
 		},
 	});
 
@@ -207,6 +218,14 @@ export const initializeJobs = async () => {
 			if (schedule.compose) {
 				return schedule.compose.server?.serverStatus === "active";
 			}
+			const database =
+				schedule.postgres ||
+				schedule.mysql ||
+				schedule.mariadb ||
+				schedule.mongo ||
+				schedule.redis ||
+				schedule.libsql;
+			return database?.server?.serverStatus === "active";
 		},
 	);
 
@@ -231,17 +250,12 @@ export const initializeJobs = async () => {
 		where: eq(volumeBackups.enabled, true),
 		with: {
 			application: {
-				columns: {
-					applicationId: true,
-				},
-				with: {
-					server: true,
-				},
+				columns: {},
+				with: { server: { columns: { serverStatus: true } } },
 			},
 			compose: {
-				with: {
-					server: true,
-				},
+				columns: {},
+				with: { server: { columns: { serverStatus: true } } },
 			},
 		},
 	});

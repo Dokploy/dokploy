@@ -4,6 +4,7 @@ import {
 	buildAppName,
 	redis,
 } from "@dokploy/server/db/schema";
+import { resolveServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import { generatePassword } from "@dokploy/server/templates";
 import { buildRedis } from "@dokploy/server/utils/databases/redis";
 import {
@@ -122,6 +123,10 @@ export const deployRedis = async (
 		}
 
 		await buildRedis(redis);
+		for (const line of (await resolveServiceResources(redis, "redis"))
+			.adjustments) {
+			onData?.(line);
+		}
 		await waitForSwarmServiceConvergence(redis.appName, redis.serverId);
 		await updateRedisById(redisId, {
 			applicationStatus: "done",

@@ -24,6 +24,7 @@ import {
 import { findApplicationById } from "@dokploy/server/services/application";
 import { createFileMount } from "@dokploy/server/services/mount";
 import { isValidMountFilePath } from "@dokploy/server/utils/docker/utils";
+import { escapeRegExp } from "@dokploy/server/utils/escape-reg-exp";
 import { manageDomain } from "@dokploy/server/utils/traefik/domain";
 import { createRedirectMiddleware } from "@dokploy/server/utils/traefik/redirect";
 import { createSecurityMiddleware } from "@dokploy/server/utils/traefik/security";
@@ -102,9 +103,6 @@ const regenerateAppName = (type: string, oldAppName: string): string => {
 		lastHyphen === -1 ? safe : safe.slice(0, lastHyphen),
 	);
 };
-
-const escapeRegExp = (value: string) =>
-	value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const replaceAppNames = (
 	text: string,
@@ -263,6 +261,7 @@ type ImportContext = {
 	usedRoutes: Set<string>;
 	serverId: string | null;
 	assignedTo: string;
+	keepResourceLimitsOverride: boolean;
 	warnings: string[];
 	fileMountIds: string[];
 	applicationIds: string[];
@@ -403,6 +402,13 @@ const insertService = async (
 	row.environmentId = environmentId;
 	row.serverId = ctx.serverId;
 	row.assignedTo = ctx.assignedTo;
+	if (!ctx.keepResourceLimitsOverride) {
+		row.resourceLimitsOverride = false;
+		if (type === "compose") {
+			row.overrideMemoryLimit = null;
+			row.overrideCpuLimit = null;
+		}
+	}
 
 	if (type === "compose") {
 		row.composeStatus = "idle";
@@ -444,6 +450,8 @@ export type ImportOptions = {
 	serverId: string | null;
 	/** User everything imported is assigned to. */
 	assignedTo: string;
+	/** Only callers allowed to override resource limits keep the bundle's override. */
+	keepResourceLimitsOverride?: boolean;
 };
 
 export type ImportResult = {
@@ -561,6 +569,7 @@ export const importBundle = async (
 			usedRoutes,
 			serverId: options.serverId,
 			assignedTo: options.assignedTo,
+			keepResourceLimitsOverride: options.keepResourceLimitsOverride ?? false,
 			warnings,
 			fileMountIds,
 			applicationIds,

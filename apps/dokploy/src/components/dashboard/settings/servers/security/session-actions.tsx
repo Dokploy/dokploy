@@ -45,7 +45,7 @@ export const SessionActions = ({
 	const target = `${user} on ${terminal}${from ? ` (${from})` : ""}`;
 
 	return (
-		<div className="flex justify-end gap-2">
+		<div className="flex justify-end gap-1.5">
 			<DialogAction
 				title="Disconnect session"
 				description={
@@ -65,6 +65,7 @@ export const SessionActions = ({
 				</Button>
 			</DialogAction>
 			<DialogAction
+				type="destructive"
 				title="Disconnect and ban IP"
 				description={`${target} will be disconnected and ${from} banned on every port until you unban it from the Fail2ban tab.`}
 				onClick={() => run(from ?? undefined)}

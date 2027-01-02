@@ -21,9 +21,8 @@ jobs:
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version: 24.22.1
+          node-version: 26.15.1
           cache: "pnpm"
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm server:build
       - run: pnpm ${{ matrix.job }}

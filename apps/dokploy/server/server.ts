@@ -8,18 +8,24 @@ import {
 	createDefaultMiddlewares,
 	createDefaultServerTraefikConfig,
 	createDefaultTraefikConfig,
+	getMcpOAuthMetadata,
+	getMcpResourceMetadata,
 	getPublicWhitelabelingConfig,
 	IS_CLOUD,
+	IS_DEMO,
+	initAgentMetricsJob,
 	initCancelDeployments,
 	initCronJobs,
 	initEnterpriseBackupCronJobs,
 	initializeNetwork,
 	initSchedules,
 	initVolumeBackupsCronJobs,
-	keepTraefikServiceConnected,
+	listenAgentSocket,
 	reloadTraefikDynamicConfig,
+	removeLegacyRedis,
 	sendDokployRestartNotifications,
 	setupDirectories,
+	startAgentTunnels,
 } from "@dokploy/server";
 import type { ViteDevServer } from "vite";
 import { auditHttpRequest } from "@/server/utils/http-audit";
@@ -27,12 +33,12 @@ import { initInactiveAccountsJob } from "@/server/utils/inactive-accounts";
 import { initOnboardingEmailJobs } from "@/server/utils/onboarding-emails";
 import { setupDockerContainerLogsWebSocketServer } from "@/server/wss/docker-container-logs";
 import { setupDockerContainerTerminalWebSocketServer } from "@/server/wss/docker-container-terminal";
-import { setupDockerStatsMonitoringSocketServer } from "@/server/wss/docker-stats";
 import { setupDrawerLogsWebSocketServer } from "@/server/wss/drawer-logs";
 import { setupDeploymentLogsWebSocketServer } from "@/server/wss/listen-deployment";
 import { setupSandboxExecWebSocketServer } from "@/server/wss/sandbox-exec";
 import { setupTerminalWebSocketServer } from "@/server/wss/terminal";
 import packageInfo from "../package.json";
+import { DEMO_READ_ONLY_MESSAGE } from "../src/lib/demo";
 import {
 	DOCUMENT_PROPS_ENDPOINT,
 	type DocumentProps,
@@ -73,7 +79,9 @@ type ApiRoute = () => Promise<{
 }>;
 
 const staticApiRoutes: Record<string, ApiRoute> = {
+	"/api/mcp": () => import("./routes/mcp"),
 	"/api/health": () => import("./routes/health"),
+	"/api/agent/metrics": () => import("./routes/agent/metrics"),
 	"/api/deploy/github": () => import("./routes/deploy/github"),
 	"/api/stripe/webhook": () => import("./routes/stripe/webhook"),
 	"/api/providers/github/setup": () =>
@@ -90,8 +98,37 @@ const staticApiRoutes: Record<string, ApiRoute> = {
 		import("./routes/providers/gitea/callback"),
 };
 
+const DEMO_AUTH_REQUESTS = new Set([
+	"GET /api/auth/get-session",
+	"POST /api/auth/sign-in/email",
+	"POST /api/auth/sign-out",
+]);
+
+const toSegments = (pathname: string) =>
+	pathname.split("/").filter(Boolean).map(decodeURIComponent);
+
+const isBlockedInDemo = (method: string, pathname: string) => {
+	const segments = toSegments(pathname);
+	const routePath = `/${segments.join("/")}`;
+	const [, first] = segments;
+	if (first === "auth") {
+		return !DEMO_AUTH_REQUESTS.has(`${method} ${routePath}`);
+	}
+	if (
+		first === "trpc" ||
+		routePath === "/api/health" ||
+		routePath === "/api/agent/metrics"
+	) {
+		return false;
+	}
+	return (
+		method !== "GET" ||
+		["deploy", "stripe", "providers", "connect"].includes(first ?? "")
+	);
+};
+
 const findApiRoute = (pathname: string): [ApiRoute, string] | null => {
-	const segments = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+	const segments = toSegments(pathname);
 	const [, first, second, third] = segments;
 	const staticRoute = staticApiRoutes[`/${segments.join("/")}`];
 	if (staticRoute) return [staticRoute, ""];
@@ -112,6 +149,13 @@ const findApiRoute = (pathname: string): [ApiRoute, string] | null => {
 	if (first === "deploy" && second && segments.length === 3) {
 		return [() => import("./routes/deploy/refresh-token"), second];
 	}
+	if (
+		first === "mcp-oauth" &&
+		(second === "login" || second === "consent") &&
+		segments.length === 3
+	) {
+		return [() => import("./routes/mcp-oauth"), second];
+	}
 	if (first === "connect" && second && segments.length === 3) {
 		return [() => import("./routes/connect"), second];
 	}
@@ -120,6 +164,13 @@ const findApiRoute = (pathname: string): [ApiRoute, string] | null => {
 		return [() => import("./routes/openapi"), segments.slice(1).join("/")];
 	}
 	return null;
+};
+
+// RFC 8414 and RFC 9728 put the path after the well-known segment, outside /api.
+const oauthMetadataRoutes: Record<string, () => Promise<object | null>> = {
+	"/.well-known/oauth-authorization-server/api/auth": getMcpOAuthMetadata,
+	"/api/auth/.well-known/oauth-authorization-server": getMcpOAuthMetadata,
+	"/.well-known/oauth-protected-resource/api/mcp": getMcpResourceMetadata,
 };
 
 const isLoopback = (req: http.IncomingMessage) => {
@@ -201,6 +252,9 @@ const handleApi = async (
 	if (url.pathname === DOCUMENT_PROPS_ENDPOINT) {
 		return sendJson(res, 200, await getDocumentProps(req));
 	}
+	if (IS_DEMO && isBlockedInDemo(req.method ?? "GET", url.pathname)) {
+		return sendJson(res, 403, { message: DEMO_READ_ONLY_MESSAGE });
+	}
 	const route = findApiRoute(url.pathname);
 	if (!route) {
 		return sendJson(res, 404, { error: "Not Found" });
@@ -274,6 +328,16 @@ const main = async () => {
 			}
 			try {
 				const url = new URL(req.url ?? "/", "http://localhost");
+				const getMetadata = oauthMetadataRoutes[url.pathname];
+				if (getMetadata) {
+					const metadata = await getMetadata();
+					sendJson(
+						res,
+						metadata ? 200 : 404,
+						metadata ?? { error: "Not Found" },
+					);
+					return;
+				}
 				if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
 					await handleApi(req, res, url);
 					return;
@@ -295,9 +359,6 @@ const main = async () => {
 	setupDockerContainerTerminalWebSocketServer(server);
 	setupTerminalWebSocketServer(server);
 	setupSandboxExecWebSocketServer(server);
-	if (!IS_CLOUD) {
-		setupDockerStatsMonitoringSocketServer(server);
-	}
 	handleUi = isHeadless
 		? (_req: http.IncomingMessage, res: http.ServerResponse) =>
 				sendJson(res, 404, {
@@ -310,21 +371,44 @@ const main = async () => {
 		console.error("Dokploy server error", error);
 		process.exit(1);
 	});
+	if (isProd && !IS_CLOUD) {
+		await initCancelDeployments();
+	}
 	server.listen(PORT, HOST);
 	console.log(`Server Started on: http://${HOST}:${PORT}`);
+
+	if (!IS_CLOUD) {
+		const handleAgent: http.RequestListener = async (req, res) => {
+			if (req.url !== "/api/agent/metrics") {
+				return sendJson(res, 404, { error: "Not Found" });
+			}
+			try {
+				const { default: handler } = await import("./routes/agent/metrics");
+				await handler(req, res);
+			} catch (error) {
+				console.error("Agent report error", error);
+				if (!res.headersSent) {
+					res.writeHead(500, { "content-type": "text/plain" });
+				}
+				res.end("Internal Server Error");
+			}
+		};
+		startAgentTunnels(handleAgent);
+		if (isProd) listenAgentSocket(handleAgent);
+	}
 
 	if (isProd && !IS_CLOUD) {
 		createDefaultMiddlewares();
 		await initializeNetwork();
+		await removeLegacyRedis();
 		reloadTraefikDynamicConfig();
-		void keepTraefikServiceConnected();
 		await initCronJobs();
 		await initSchedules();
-		await initCancelDeployments();
 		await initVolumeBackupsCronJobs();
 		await sendDokployRestartNotifications();
 	}
 	await initEnterpriseBackupCronJobs();
+	initAgentMetricsJob();
 	if (IS_CLOUD) {
 		initOnboardingEmailJobs();
 		initInactiveAccountsJob();
@@ -341,6 +425,14 @@ const main = async () => {
 		await startDeploymentWorker();
 	}
 };
+
+process.on("unhandledRejection", (reason) => {
+	console.error("Unhandled rejection", reason);
+});
+
+process.on("uncaughtException", (error) => {
+	console.error("Uncaught exception", error);
+});
 
 main().catch((error) => {
 	console.error("Failed to start the Dokploy server", error);

@@ -1,0 +1,2 @@
+ALTER TABLE "webServerSettings" ADD COLUMN "s3EnvAuthOrganizationId" text;--> statement-breakpoint
+ALTER TABLE "webServerSettings" ADD CONSTRAINT "webServerSettings_s3EnvAuthOrganizationId_organization_id_fk" FOREIGN KEY ("s3EnvAuthOrganizationId") REFERENCES "public"."organization"("id") ON DELETE set null ON UPDATE no action;

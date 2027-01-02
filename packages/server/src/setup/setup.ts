@@ -37,6 +37,19 @@ export const initializeNetwork = async () => {
 	}
 };
 
+export const removeLegacyRedis = async () => {
+	try {
+		await docker.getService("dokploy-redis").remove();
+		console.log("Removed the unused dokploy-redis service");
+	} catch (error: any) {
+		if (error?.statusCode !== 404) {
+			console.warn(
+				`Could not remove the unused dokploy-redis service: ${error?.message ?? error}`,
+			);
+		}
+	}
+};
+
 export const dockerNetworkInitialized = async () => {
 	try {
 		await docker.getNetwork("dokploy-network").inspect();

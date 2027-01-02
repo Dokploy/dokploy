@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { compose } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
+import { auditWebhookDeploy } from "@/server/services/webhook-audit";
 import { deploy } from "@/server/utils/deploy";
 import { readBody, sendJson } from "../../http";
 import {
@@ -185,6 +186,12 @@ export default async function handler(
 				sendJson(res, 301, { message: "Branch Not Match" });
 				return;
 			}
+		} else if (sourceType === "azure-devops") {
+			const branchName = extractBranchName(req.headers, body);
+			if (!branchName || branchName !== composeResult.azureDevopsBranch) {
+				sendJson(res, 301, { message: "Branch Not Match" });
+				return;
+			}
 		}
 
 		try {
@@ -212,6 +219,7 @@ export default async function handler(
 					},
 				);
 			}
+			await auditWebhookDeploy(req, body, jobData);
 		} catch (error) {
 			logWebhookError("Error deploying Compose:", error);
 			sendJson(res, 400, { message: "Error deploying Compose" });

@@ -1,0 +1,158 @@
+import type { ServiceType } from "@dokploy/server/db/schema";
+import { getRouteApi } from "@tanstack/react-router";
+import { LayoutGrid, Workflow } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BreadcrumbSeparator } from "~/components/layouts/breadcrumbs";
+import { HeaderSlot } from "~/components/layouts/header";
+import { ViewToggle } from "~/components/shared/view-toggle";
+import { readProjectView, saveProjectView } from "~/lib/project-view";
+import { cn } from "~/lib/utils";
+import { api } from "~/utils/api";
+import { Canvas } from "./canvas";
+import { EnvironmentSwitcher } from "./environment-switcher";
+import { ProjectMenu } from "./project-menu";
+import { ProjectSwitcher } from "./project-switcher";
+import {
+	preloadServicePanel,
+	ServiceDetails,
+	ServicePage,
+} from "./service-details";
+import { ServicesGrid } from "./services-grid";
+import { useLiveServices } from "./use-live-services";
+
+const route = getRouteApi("/_app/project/$projectId");
+
+const VIEWS = [
+	{ id: "canvas", label: "Canvas", icon: Workflow },
+	{ id: "grid", label: "Grid", icon: LayoutGrid },
+] as const;
+
+export const ProjectPage = () => {
+	const { projectId } = route.useParams();
+	const search = route.useSearch();
+	const navigate = route.useNavigate();
+	const [view, setView] = useState(readProjectView);
+	const [phoneBar, setPhoneBar] = useState<HTMLElement | null>(null);
+	const { data: environments } = api.environment.byProjectId.useQuery({
+		projectId,
+	});
+	// byProjectId only lists environments the user can access, so an unknown id falls back to the default.
+	const requestedEnvironmentId =
+		search.environmentId &&
+		(!environments ||
+			environments.some((e) => e.environmentId === search.environmentId))
+			? search.environmentId
+			: undefined;
+	const environmentId =
+		requestedEnvironmentId ??
+		(environments?.find((e) => e.isDefault) ?? environments?.[0])
+			?.environmentId ??
+		"";
+	const { environment, services } = useLiveServices(environmentId);
+	const selected = services.find((s) => s.id === search.service);
+
+	const types = [...new Set(services.map((s) => s.type))].sort().join();
+	useEffect(() => {
+		if (!types) return;
+		// Hover alone is too late for a quick click, and never happens on touch screens.
+		const timer = setTimeout(() => {
+			for (const type of types.split(",") as ServiceType[]) {
+				preloadServicePanel({ type });
+			}
+		}, 500);
+		return () => clearTimeout(timer);
+	}, [types]);
+
+	const openService = (service?: string, tab?: string) =>
+		navigate({
+			search: (prev) => ({
+				...prev,
+				service,
+				tab,
+				deployment: undefined,
+				backup: undefined,
+			}),
+		});
+
+	const controls = (
+		<>
+			<ViewToggle
+				label="Services view"
+				views={VIEWS}
+				value={view}
+				onChange={(next) => {
+					setView(next);
+					// Grid shows a service as a full page, which would hide the grid just asked for.
+					if (next === "grid" && selected) openService();
+					saveProjectView(next);
+				}}
+			/>
+			{environmentId && (
+				<ProjectMenu projectId={projectId} environmentId={environmentId} />
+			)}
+		</>
+	);
+
+	return (
+		<div className="flex min-h-0 flex-1 flex-col">
+			<HeaderSlot>
+				<BreadcrumbSeparator />
+				<ProjectSwitcher
+					projectId={projectId}
+					projectName={environment?.project.name}
+				/>
+				<BreadcrumbSeparator />
+				{environments && (
+					<EnvironmentSwitcher
+						projectId={projectId}
+						environments={environments}
+						currentId={environmentId}
+						onSelect={(id) => navigate({ search: { environmentId: id } })}
+					/>
+				)}
+				<div className="flex flex-none items-center gap-2 max-sm:hidden">
+					{controls}
+				</div>
+			</HeaderSlot>
+			{/* On a phone they would push the project and environment names out of the header. */}
+			<div
+				ref={setPhoneBar}
+				className="flex flex-none items-center gap-2 border-b border-border px-4 py-2 sm:hidden"
+			>
+				{controls}
+			</div>
+			{environmentId && (
+				<div className="relative flex min-h-0 flex-1 overflow-hidden">
+					{view === "canvas" ? (
+						<Canvas
+							services={services}
+							selectedId={selected?.id}
+							environmentId={environmentId}
+							environmentName={environment?.name}
+							projectName={environment?.project.name}
+							loading={!environment}
+							onOpen={openService}
+						/>
+					) : (
+						<>
+							{/* Stays mounted behind an open service so going back keeps its filters. */}
+							<div className={cn("flex min-w-0 flex-1", selected && "hidden")}>
+								<ServicesGrid
+									key={environmentId}
+									services={services}
+									environmentId={environmentId}
+									projectName={environment?.project.name}
+									loading={!environment}
+									phoneBar={selected ? null : phoneBar}
+									onOpen={openService}
+								/>
+							</div>
+							{selected && <ServicePage service={selected} />}
+						</>
+					)}
+					{view === "canvas" && <ServiceDetails service={selected} />}
+				</div>
+			)}
+		</div>
+	);
+};

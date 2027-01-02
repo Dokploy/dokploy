@@ -3,6 +3,7 @@ import {
 	execAsync,
 	execAsyncRemote,
 } from "@dokploy/server/utils/process/execAsync";
+import { quote } from "shell-quote";
 import { resolveBuildsConcurrency } from "./concurrency";
 import { processDeploymentJob } from "./deployments-queue";
 import { type InMemoryJob, InMemoryQueue } from "./in-memory-queue";
@@ -122,25 +123,20 @@ export const cleanAllDeploymentQueue = async () => {
 
 export const killDockerBuild = async (
 	type: "application" | "compose",
+	appName: string,
 	serverId: string | null,
 ) => {
 	try {
-		if (type === "application") {
-			const command = `pkill -2 -f "docker build"`;
+		const pattern =
+			type === "application"
+				? `docker (buildx )?build .*(-t |,name=)${appName}( |$)`
+				: `docker compose .*(-p |--project-name[ =])${appName}( |$)`;
+		const command = `pkill -2 -f ${quote([pattern])}`;
 
-			if (serverId) {
-				await execAsyncRemote(serverId, command);
-			} else {
-				await execAsync(command);
-			}
-		} else if (type === "compose") {
-			const command = `pkill -2 -f "docker compose"`;
-
-			if (serverId) {
-				await execAsyncRemote(serverId, command);
-			} else {
-				await execAsync(command);
-			}
+		if (serverId) {
+			await execAsyncRemote(serverId, command);
+		} else {
+			await execAsync(command);
 		}
 	} catch (error) {
 		console.error(error);

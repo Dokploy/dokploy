@@ -1,11 +1,15 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
 import {
+	Check,
+	ChevronLeft,
+	ChevronRight,
 	CopyIcon,
 	DownloadIcon,
-	KeyRound,
 	RefreshCw,
+	Settings,
 	ShieldOff,
+	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -67,6 +71,11 @@ export const Configure2FA = () => {
 	const [password, setPassword] = useState("");
 	const [backupCodes, setBackupCodes] = useState<string[]>([]);
 	const [showDisableConfirm, setShowDisableConfirm] = useState(false);
+	const { data: requiringOrgs } = api.user.signInRequirementOrgs.useQuery(
+		undefined,
+		{ enabled: showDisableConfirm },
+	);
+	const twoFactorOrgNames = requiringOrgs?.twoFactor.map((o) => o.name) ?? [];
 	const [isDisabling, setIsDisabling] = useState(false);
 	const [isRegenerating, setIsRegenerating] = useState(false);
 
@@ -227,17 +236,17 @@ export const Configure2FA = () => {
 		<>
 			<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 				<DialogTrigger asChild>
-					<Button variant="secondary">
-						<KeyRound className="size-4 text-muted-foreground" />
+					<Button variant="outline" size="sm">
+						<Settings />
 						Manage 2FA
 					</Button>
 				</DialogTrigger>
 				<DialogContent className="sm:max-w-xl">
 					<DialogHeader>
 						<DialogTitle>
-							{step === "password" && "Verify Your Identity"}
-							{step === "actions" && "2FA Configuration"}
-							{step === "backup-codes" && "New Backup Codes"}
+							{step === "password" && "Verify your identity"}
+							{step === "actions" && "Two-factor authentication"}
+							{step === "backup-codes" && "New backup codes"}
 						</DialogTitle>
 						<DialogDescription>
 							{step === "password" &&
@@ -278,13 +287,14 @@ export const Configure2FA = () => {
 								<div className="flex justify-end gap-4">
 									<Button
 										type="button"
-										variant="outline"
+										variant="secondary"
 										onClick={() => setIsDialogOpen(false)}
 									>
 										Cancel
 									</Button>
 									<Button type="submit" isLoading={isRegenerating}>
 										Continue
+										<ChevronRight />
 									</Button>
 								</div>
 							</form>
@@ -347,6 +357,7 @@ export const Configure2FA = () => {
 									variant="outline"
 									onClick={() => setIsDialogOpen(false)}
 								>
+									<X />
 									Close
 								</Button>
 							</div>
@@ -360,7 +371,7 @@ export const Configure2FA = () => {
 									{backupCodes.map((code, index) => (
 										<code
 											key={`${code}-${index}`}
-											className="bg-background p-2 rounded text-sm font-mono text-center"
+											className="bg-(--field) p-2 rounded text-sm font-mono text-center"
 										>
 											{code}
 										</code>
@@ -394,9 +405,13 @@ export const Configure2FA = () => {
 
 							<div className="flex justify-end gap-4">
 								<Button variant="outline" onClick={handleCloseDialog}>
+									<ChevronLeft />
 									Back to Actions
 								</Button>
-								<Button onClick={() => setIsDialogOpen(false)}>Done</Button>
+								<Button onClick={() => setIsDialogOpen(false)}>
+									<Check />
+									Done
+								</Button>
 							</div>
 						</div>
 					)}
@@ -413,6 +428,8 @@ export const Configure2FA = () => {
 						<AlertDialogDescription>
 							This will permanently disable Two-Factor Authentication for your
 							account. Your account will be less secure without 2FA enabled.
+							{twoFactorOrgNames.length > 0 &&
+								` ${twoFactorOrgNames.join(", ")} ${twoFactorOrgNames.length === 1 ? "requires" : "require"} two-factor authentication: you won't be able to use ${twoFactorOrgNames.length === 1 ? "it" : "them"} until you set it up again.`}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

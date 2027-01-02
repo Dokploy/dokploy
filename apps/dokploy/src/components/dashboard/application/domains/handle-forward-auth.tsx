@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
@@ -196,17 +196,15 @@ export const HandleForwardAuth = ({ domainId, applicationId }: Props) => {
 			<DialogTrigger asChild>
 				<Button
 					variant="ghost"
-					size="icon"
-					className="group hover:bg-emerald-500/10"
-					title="SSO authentication"
+					size="icon-sm"
+					className={
+						isEnabled
+							? "text-green-600 dark:text-green-500"
+							: "text-muted-foreground"
+					}
+					aria-label="SSO authentication"
 				>
-					<ShieldCheck
-						className={`size-4 ${
-							isEnabled
-								? "text-emerald-500"
-								: "text-primary group-hover:text-emerald-500"
-						}`}
-					/>
+					<ShieldCheck className="size-3.5" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent>
@@ -275,6 +273,7 @@ export const HandleForwardAuth = ({ domainId, applicationId }: Props) => {
 
 				<DialogFooter>
 					<Button variant="outline" onClick={() => setIsOpen(false)}>
+						<X />
 						Close
 					</Button>
 				</DialogFooter>

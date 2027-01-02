@@ -1,15 +1,17 @@
+import { serviceIconSchema } from "@dokploy/server/utils/project-icon-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { PenBoxIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { AppIdField } from "~/components/dashboard/shared/app-id-field";
+import { ServiceIconField } from "~/components/dashboard/shared/service-icon-field";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -32,6 +34,7 @@ const updateApplicationSchema = z.object({
 		message: "Name is required",
 	}),
 	description: z.string().optional(),
+	icon: serviceIconSchema,
 });
 
 type UpdateApplication = z.infer<typeof updateApplicationSchema>;
@@ -56,30 +59,33 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 	const form = useForm<UpdateApplication>({
 		defaultValues: {
 			description: data?.description ?? "",
+			icon: data?.icon ?? "",
 			name: data?.name ?? "",
 		},
 		resolver: zodResolver(updateApplicationSchema),
 	});
 	useEffect(() => {
-		if (data) {
+		// Also on opening, so changes that were cancelled don't come back.
+		if (data && isOpen) {
 			form.reset({
 				description: data.description ?? "",
+				icon: data.icon ?? "",
 				name: data.name,
 			});
 		}
-	}, [data, form, form.reset]);
+	}, [data, isOpen, form, form.reset]);
 
 	const onSubmit = async (formData: UpdateApplication) => {
 		await mutateAsync({
 			name: formData.name,
 			applicationId: applicationId,
 			description: formData.description || "",
+			icon: formData.icon === (data?.icon ?? "") ? undefined : formData.icon,
 		})
 			.then(() => {
 				toast.success("Application updated successfully");
-				utils.application.one.invalidate({
-					applicationId: applicationId,
-				});
+				utils.application.one.invalidate({ applicationId });
+				utils.environment.one.invalidate();
 				setIsOpen(false);
 			})
 			.catch(() => {
@@ -93,18 +99,23 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 			<DialogTrigger asChild>
 				<Button
 					variant="ghost"
-					size="icon"
-					className="group hover:bg-blue-500/10 "
+					size="icon-sm"
+					className="size-8 text-muted-foreground"
+					aria-label="Edit application"
 				>
-					<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+					<PenBoxIcon className="size-3.5" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Modify Application</DialogTitle>
-					<DialogDescription>Update the application data</DialogDescription>
+					<DialogTitle>Edit application</DialogTitle>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
+				{isError && (
+					<div className="app-error">
+						{error?.message}
+						<BillingLink message={error?.message} />
+					</div>
+				)}
 
 				<div className="grid gap-4">
 					<div className="grid items-center gap-4">
@@ -121,7 +132,7 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 										<FormItem>
 											<FormLabel>Name</FormLabel>
 											<FormControl>
-												<Input placeholder="Vandelay Industries" {...field} />
+												<Input placeholder="Frontend" {...field} />
 											</FormControl>
 
 											<FormMessage />
@@ -136,7 +147,7 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 											<FormLabel>Description</FormLabel>
 											<FormControl>
 												<Textarea
-													placeholder="Description about your project..."
+													placeholder="Optional"
 													className="resize-none"
 													{...field}
 												/>
@@ -146,13 +157,32 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 										</FormItem>
 									)}
 								/>
+								<FormField
+									control={form.control}
+									name="icon"
+									render={({ field }) => (
+										<ServiceIconField
+											type="application"
+											value={field.value}
+											onChange={field.onChange}
+										/>
+									)}
+								/>
+								<AppIdField appName={data?.appName} />
 								<DialogFooter>
+									<Button
+										type="button"
+										variant="secondary"
+										onClick={() => setIsOpen(false)}
+									>
+										Cancel
+									</Button>
 									<Button
 										isLoading={isPending}
 										form="hook-form-update-application"
 										type="submit"
 									>
-										Update
+										Save
 									</Button>
 								</DialogFooter>
 							</form>

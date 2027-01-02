@@ -1,4 +1,4 @@
-import { Fingerprint, Loader2, Plus, Trash2 } from "lucide-react";
+import { Fingerprint, Loader2, Plus, Settings, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DateTooltip } from "~/components/shared/date-tooltip";
@@ -8,7 +8,6 @@ import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -28,6 +27,15 @@ export const ManagePasskeys = () => {
 			enabled: isDialogOpen,
 		},
 	);
+	const { data: requiringOrgs } = api.user.signInRequirementOrgs.useQuery(
+		undefined,
+		{ enabled: isDialogOpen },
+	);
+	const passkeyOrgNames = requiringOrgs?.passkey.map((o) => o.name) ?? [];
+	const lastPasskeyWarning =
+		passkeys?.length === 1 && passkeyOrgNames.length > 0
+			? ` ${passkeyOrgNames.join(", ")} ${passkeyOrgNames.length === 1 ? "requires" : "require"} signing in with a passkey.`
+			: "";
 	const [name, setName] = useState("");
 	const [isAdding, setIsAdding] = useState(false);
 	const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -81,18 +89,14 @@ export const ManagePasskeys = () => {
 	return (
 		<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 			<DialogTrigger asChild>
-				<Button variant="secondary">
-					<Fingerprint className="size-4 text-muted-foreground" />
-					Passkeys
+				<Button variant="outline" size="sm">
+					<Settings />
+					Manage passkeys
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>Passkeys</DialogTitle>
-					<DialogDescription>
-						Sign in without a password using your device's biometrics, security
-						key, or password manager.
-					</DialogDescription>
 				</DialogHeader>
 
 				<div className="space-y-4">
@@ -130,12 +134,13 @@ export const ManagePasskeys = () => {
 										)}
 									</div>
 									<DialogAction
+										type="destructive"
 										title="Remove this passkey?"
-										description="You will no longer be able to sign in with it. This action cannot be undone."
+										description={`You will no longer be able to sign in with it. This action cannot be undone.${lastPasskeyWarning}`}
 										onClick={() => handleDeletePasskey(passkey.id)}
 									>
 										<Button
-											variant="ghost"
+											variant="outline"
 											size="icon"
 											isLoading={deletingId === passkey.id}
 											className="text-muted-foreground hover:text-destructive"

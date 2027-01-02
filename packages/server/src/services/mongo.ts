@@ -6,7 +6,9 @@ import {
 	compose,
 	mongo,
 } from "@dokploy/server/db/schema";
+import { resolveServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import { generatePassword } from "@dokploy/server/templates";
+import { startBackupSchedules } from "@dokploy/server/utils/backups/utils";
 import { buildMongo } from "@dokploy/server/utils/databases/mongo";
 import {
 	pullImage,
@@ -74,7 +76,6 @@ export const findMongoById = async (mongoId: string) => {
 							encryptionKey: false,
 						},
 					},
-					deployments: true,
 				},
 			},
 		},
@@ -173,6 +174,11 @@ export const deployMongo = async (
 		}
 
 		await buildMongo(mongo);
+		await startBackupSchedules(mongoId, "mongo", onData);
+		for (const line of (await resolveServiceResources(mongo, "mongo"))
+			.adjustments) {
+			onData?.(line);
+		}
 		await waitForSwarmServiceConvergence(mongo.appName, mongo.serverId);
 		await updateMongoById(mongoId, {
 			applicationStatus: "done",

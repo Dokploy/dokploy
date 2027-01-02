@@ -1,5 +1,7 @@
+import { ChevronDown, Globe, ListX, RotateCw, ScrollText } from "lucide-react";
 import { toast } from "sonner";
 import { UpdateServerIp } from "~/components/dashboard/settings/web-server/update-server-ip";
+import { DialogAction } from "~/components/shared/dialog-action";
 import { Button } from "~/components/ui/button";
 import {
 	DropdownMenu,
@@ -28,9 +30,10 @@ export const ShowDokployActions = () => {
 			<DropdownMenuTrigger asChild disabled={isPending}>
 				<Button isLoading={isPending} variant="outline">
 					Server
+					<ChevronDown className="opacity-60" />
 				</Button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent className="w-56" align="start">
+			<DropdownMenuContent className="w-56" align="start" collisionPadding={32}>
 				<DropdownMenuLabel>Actions</DropdownMenuLabel>
 				<DropdownMenuSeparator />
 				<DropdownMenuGroup>
@@ -46,6 +49,7 @@ export const ShowDokployActions = () => {
 						}}
 						className="cursor-pointer"
 					>
+						<RotateCw />
 						<span>Reload</span>
 					</DropdownMenuItem>
 					<TerminalModal serverId="local">
@@ -56,6 +60,7 @@ export const ShowDokployActions = () => {
 							className="cursor-pointer"
 							onSelect={(e) => e.preventDefault()}
 						>
+							<ScrollText />
 							View Logs
 						</DropdownMenuItem>
 					</ShowModalLogs>
@@ -65,13 +70,16 @@ export const ShowDokployActions = () => {
 							className="cursor-pointer"
 							onSelect={(e) => e.preventDefault()}
 						>
+							<Globe />
 							Update Server IP
 						</DropdownMenuItem>
 					</UpdateServerIp>
 					<TogglePanelPort />
 
-					<DropdownMenuItem
-						className="cursor-pointer"
+					<DialogAction
+						title="Clean the deployment queue?"
+						description="Removes every queued deployment. Deployments already running are not affected."
+						type="destructive"
 						onClick={async () => {
 							await cleanAllDeploymentQueue()
 								.then(() => {
@@ -82,8 +90,14 @@ export const ShowDokployActions = () => {
 								});
 						}}
 					>
-						Clean all deployment queue
-					</DropdownMenuItem>
+						<DropdownMenuItem
+							className="cursor-pointer"
+							onSelect={(e) => e.preventDefault()}
+						>
+							<ListX />
+							Clean all deployment queue
+						</DropdownMenuItem>
+					</DialogAction>
 				</DropdownMenuGroup>
 			</DropdownMenuContent>
 		</DropdownMenu>

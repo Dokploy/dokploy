@@ -5,7 +5,11 @@ import { IS_CLOUD, paths } from "@dokploy/server/constants";
 import type { Destination } from "@dokploy/server/services/destination";
 import { reloginAllRegistries } from "@dokploy/server/services/registry";
 import { quote } from "shell-quote";
-import { getDownloadRemote, getRcloneFlags } from "../backups/utils";
+import {
+	getDownloadRemote,
+	getRcloneFlags,
+	getS3CredentialsOptions,
+} from "../backups/utils";
 import { execAsync } from "../process/execAsync";
 
 export const restoreWebServerBackup = async (
@@ -18,7 +22,11 @@ export const restoreWebServerBackup = async (
 	}
 	try {
 		const backupPath = getDownloadRemote(destination, backupFile);
-		const rcloneFlags = getRcloneFlags(destination, backupPath);
+		const rcloneFlags = getRcloneFlags(
+			destination,
+			backupPath,
+			await getS3CredentialsOptions(),
+		);
 		const { BASE_PATH } = paths();
 
 		// Create a temporary directory outside of BASE_PATH
@@ -50,24 +58,7 @@ export const restoreWebServerBackup = async (
 				`cd ${quote([tempDir])} && unzip ${quote([backupFile])} > /dev/null 2>&1`,
 			);
 
-			// Restore filesystem first
-			emit("Restoring filesystem...");
-			emit(`Copying from ${tempDir}/filesystem/* to ${BASE_PATH}/`);
-
-			// First clean the target directory
-			emit("Cleaning target directory...");
-			await execAsync(`rm -rf "${BASE_PATH}/"*`);
-
-			// Ensure the target directory exists
-			emit("Setting up target directory...");
-			await execAsync(`mkdir -p "${BASE_PATH}"`);
-
-			// Copy files preserving permissions
-			emit("Copying files...");
-			await execAsync(`cp -rp "${tempDir}/filesystem/"* "${BASE_PATH}/"`);
-
-			// Now handle database restore
-			emit("Starting database restore...");
+			emit("Validating backup before wiping target directory...");
 
 			// Check if database.sql.gz exists and decompress it
 			const { stdout: hasGzFile } = await execAsync(
@@ -86,6 +77,13 @@ export const restoreWebServerBackup = async (
 				throw new Error("Database file not found after extraction");
 			}
 
+			const { stdout: hasFilesystem } = await execAsync(
+				`ls -ld ${tempDir}/filesystem || true`,
+			);
+			if (!hasFilesystem.startsWith("d")) {
+				throw new Error("Filesystem backup not found after extraction");
+			}
+
 			const { stdout: postgresContainer } = await execAsync(
 				`docker ps --filter "name=dokploy-postgres" --filter "status=running" -q | head -n 1`,
 			);
@@ -95,6 +93,34 @@ export const restoreWebServerBackup = async (
 			}
 
 			const postgresContainerId = postgresContainer.trim();
+
+			emit("Copying backup file into container...");
+			await execAsync(
+				`docker cp ${tempDir}/database.sql ${postgresContainerId}:/tmp/database.sql`,
+			);
+
+			emit("Checking database backup...");
+			try {
+				await execAsync(
+					`docker exec ${postgresContainerId} pg_restore --list /tmp/database.sql > /dev/null`,
+				);
+			} catch {
+				throw new Error("Database file is not a valid backup");
+			}
+
+			emit("Restoring filesystem...");
+			emit(`Copying from ${tempDir}/filesystem/* to ${BASE_PATH}/`);
+
+			emit("Cleaning target directory...");
+			await execAsync(`rm -rf "${BASE_PATH}/"*`);
+
+			emit("Setting up target directory...");
+			await execAsync(`mkdir -p "${BASE_PATH}"`);
+
+			emit("Copying files...");
+			await execAsync(`cp -rp "${tempDir}/filesystem/"* "${BASE_PATH}/"`);
+
+			emit("Starting database restore...");
 
 			// Drop and recreate database
 			emit("Disconnecting all users from database...");
@@ -110,18 +136,6 @@ export const restoreWebServerBackup = async (
 			emit("Creating fresh database...");
 			await execAsync(
 				`docker exec ${postgresContainerId} psql -U dokploy postgres -c "CREATE DATABASE dokploy;"`,
-			);
-
-			// Copy the backup file into the container
-			emit("Copying backup file into container...");
-			await execAsync(
-				`docker cp ${tempDir}/database.sql ${postgresContainerId}:/tmp/database.sql`,
-			);
-
-			// Verify file in container
-			emit("Verifying file in container...");
-			await execAsync(
-				`docker exec ${postgresContainerId} ls -l /tmp/database.sql`,
 			);
 
 			// Restore from the copied file

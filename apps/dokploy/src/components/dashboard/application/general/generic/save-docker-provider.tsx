@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { CancelSourceButton } from "~/components/shared/source-picker";
 import { Button } from "~/components/ui/button";
 import {
 	Form,
@@ -162,7 +163,8 @@ export const SaveDockerProvider = ({ applicationId }: Props) => {
 					</div>
 				</div>
 
-				<div className="flex flex-row justify-end">
+				<div className="flex flex-row justify-end gap-2">
+					<CancelSourceButton />
 					<Button
 						type="submit"
 						className="w-fit"

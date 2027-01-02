@@ -7,17 +7,22 @@ import {
 	findPreviewDeploymentByApplicationId,
 	findPreviewDeploymentsByPullRequestIdForGithub,
 	IS_CLOUD,
+	isPullRequestOpen,
 	removePreviewDeployment,
 	shouldDeploy,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
 import { Webhooks } from "@octokit/webhooks";
+import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import { applications, compose, github } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
+import { queuePreviewDeployment } from "@/server/services/preview-deployment";
+import { auditWebhookDeploy } from "@/server/services/webhook-audit";
 import { deploy } from "@/server/utils/deploy";
 import { partitionPreviewApps } from "@/utils/preview-deployment";
+import { matchesTriggerTags } from "@/utils/tag-triggers";
 import { readBody, sendJson } from "../../http";
 import {
 	extractCommitMessage,
@@ -129,12 +134,19 @@ export default async function handler(
 		req.headers["x-github-event"] === "push" &&
 		githubBody?.ref?.startsWith("refs/tags/")
 	) {
+		if (githubBody.deleted) {
+			sendJson(res, 200, {
+				message: "Tag deletion does not trigger deployment",
+			});
+			return;
+		}
 		try {
 			const tagName = githubBody?.ref.replace("refs/tags/", "");
 			const repository = githubBody?.repository?.name;
 			const owner = getGithubRepositoryOwner(githubBody);
 			const deploymentTitle = `Tag created: ${tagName}`;
-			const deploymentHash = extractHash(req.headers, githubBody);
+			const deploymentDescription = `Tag: ${tagName}`;
+			const auditDescription = `Hash: ${extractHash(req.headers, githubBody)}`;
 
 			// Find applications configured to deploy on tag
 			const apps = await db.query.applications.findMany({
@@ -148,16 +160,24 @@ export default async function handler(
 				),
 			});
 
-			for (const app of apps) {
+			const matchingApps = apps.filter((app) =>
+				matchesTriggerTags(tagName, app.triggerTags),
+			);
+			for (const app of matchingApps) {
 				const jobData: DeploymentJob = {
 					applicationId: app.applicationId as string,
 					titleLog: deploymentTitle,
-					descriptionLog: `Hash: ${deploymentHash}`,
+					descriptionLog: deploymentDescription,
 					type: "deploy",
 					applicationType: "application",
 					server: !!app.serverId,
 					serverId: app.serverId ?? undefined,
 				};
+
+				await auditWebhookDeploy(req, body, {
+					...jobData,
+					descriptionLog: auditDescription,
+				});
 
 				if (IS_CLOUD && app.serverId) {
 					deploy(jobData).catch((error) => {
@@ -187,16 +207,24 @@ export default async function handler(
 				),
 			});
 
-			for (const composeApp of composeApps) {
+			const matchingComposeApps = composeApps.filter((app) =>
+				matchesTriggerTags(tagName, app.triggerTags),
+			);
+			for (const composeApp of matchingComposeApps) {
 				const jobData: DeploymentJob = {
 					composeId: composeApp.composeId as string,
 					titleLog: deploymentTitle,
 					type: "deploy",
 					applicationType: "compose",
-					descriptionLog: `Hash: ${deploymentHash}`,
+					descriptionLog: deploymentDescription,
 					server: !!composeApp.serverId,
 					serverId: composeApp.serverId ?? undefined,
 				};
+
+				await auditWebhookDeploy(req, body, {
+					...jobData,
+					descriptionLog: auditDescription,
+				});
 
 				if (IS_CLOUD && composeApp.serverId) {
 					deploy(jobData).catch((error) => {
@@ -215,10 +243,12 @@ export default async function handler(
 				);
 			}
 
-			const totalApps = apps.length + composeApps.length;
+			const totalApps = matchingApps.length + matchingComposeApps.length;
 
 			if (totalApps === 0) {
-				sendJson(res, 200, { message: "No apps configured to deploy on tag" });
+				sendJson(res, 200, {
+					message: "No apps configured to deploy on this tag",
+				});
 				return;
 			}
 
@@ -279,6 +309,8 @@ export default async function handler(
 					continue;
 				}
 
+				await auditWebhookDeploy(req, body, jobData);
+
 				if (IS_CLOUD && app.serverId) {
 					deploy(jobData).catch((error) => {
 						console.error("Background deployment failed:", error);
@@ -326,6 +358,8 @@ export default async function handler(
 				if (!shouldDeployPaths) {
 					continue;
 				}
+				await auditWebhookDeploy(req, body, jobData);
+
 				if (IS_CLOUD && composeApp.serverId) {
 					deploy(jobData).catch((error) => {
 						console.error("Background deployment failed:", error);
@@ -371,7 +405,11 @@ export default async function handler(
 			let cleanupFailed = false;
 			for (const previewDeployment of previewDeploymentResult) {
 				try {
-					await removePreviewDeployment(previewDeployment.previewDeploymentId);
+					await withPreviewLock(
+						`${previewDeployment.applicationId}:${prId}`,
+						() =>
+							removePreviewDeployment(previewDeployment.previewDeploymentId),
+					);
 				} catch (error) {
 					cleanupFailed = true;
 					console.error("Error removing preview deployment:", error);
@@ -382,6 +420,12 @@ export default async function handler(
 				return;
 			}
 			sendJson(res, 200, { message: "Preview Deployment Closed" });
+			return;
+		}
+
+		// GitHub also sends label changes of closed pull requests.
+		if (githubBody?.pull_request?.state === "closed") {
+			sendJson(res, 200, { message: "Pull request is closed" });
 			return;
 		}
 
@@ -430,9 +474,6 @@ export default async function handler(
 					eq(applications.owner, owner),
 					eq(applications.githubId, githubResult.githubId),
 				),
-				with: {
-					previewDeployments: true,
-				},
 			});
 
 			const { authorizedApps, blockedAppNames, authorPermission } =
@@ -489,15 +530,6 @@ export default async function handler(
 						previewDeploymentResult?.previewDeploymentId || "";
 
 					if (!previewDeploymentResult && shouldCreateDeployment) {
-						// The limit only applies to new previews, existing ones must
-						// still be redeployed when the pull request is updated.
-						const previewLimit = app?.previewLimit ?? 3;
-						if ((app?.previewDeployments?.length ?? 0) >= previewLimit) {
-							console.warn(
-								`⚠️ Preview deployment limit (${previewLimit}) reached for ${app.name}, skipping preview for pull request #${prNumber}`,
-							);
-							return;
-						}
 						const previewDeployment = await createPreviewDeployment({
 							applicationId: app.applicationId as string,
 							branch: prBranch,
@@ -505,56 +537,34 @@ export default async function handler(
 							pullRequestNumber: prNumber,
 							pullRequestTitle: prTitle,
 							pullRequestURL: prURL,
-						}).catch(async (error) => {
-							// The row is saved before the domain; drop it so a retry can recreate it.
-							await findPreviewDeploymentByApplicationId(
-								app.applicationId,
-								prId,
-							)
-								.then(
-									(partial) =>
-										partial &&
-										removePreviewDeployment(partial.previewDeploymentId),
-								)
-								.catch((cleanupError) =>
-									console.error(
-										"Failed to clean up partial preview deployment:",
-										cleanupError,
-									),
-								);
-							throw error;
 						});
 						previewDeploymentId = previewDeployment.previewDeploymentId;
+
+						// If it was closed meanwhile, that delivery had no preview to remove yet.
+						if (!(await isPullRequestOpen(app, prNumber))) {
+							await removePreviewDeployment(previewDeploymentId);
+							return;
+						}
 					}
 
 					if (!previewDeploymentId) return;
 
-					const jobData: DeploymentJob = {
-						applicationId: app.applicationId as string,
+					await queuePreviewDeployment(previewDeploymentId, {
+						type: "deploy",
 						titleLog: "Preview Deployment",
 						descriptionLog: `Hash: ${deploymentHash}`,
-						type: "deploy",
-						applicationType: "application-preview",
-						server: !!app.serverId,
-						serverId: app.serverId ?? undefined,
-						previewDeploymentId,
-					};
-
-					if (IS_CLOUD && app.serverId) {
-						deploy(jobData).catch((error) => {
-							console.error("Background deployment failed:", error);
-						});
+					});
+				}).catch((error) => {
+					// Over the limit there is nothing for GitHub to retry.
+					if (
+						error instanceof TRPCError &&
+						error.code === "PRECONDITION_FAILED"
+					) {
+						console.warn(
+							`⚠️ Skipping preview for pull request #${prNumber} in ${app.name}: ${error.message}`,
+						);
 						return;
 					}
-					await myQueue.add(
-						"deployments",
-						{ ...jobData },
-						{
-							removeOnComplete: true,
-							removeOnFail: true,
-						},
-					);
-				}).catch((error) => {
 					console.error(
 						`Error creating preview deployment for ${app.name}:`,
 						error,
