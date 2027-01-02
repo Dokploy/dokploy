@@ -6,6 +6,7 @@ type MockCreateServiceOptions = {
 	TaskTemplate?: {
 		LogDriver?: { Name: string; Options?: Record<string, string> };
 		ContainerSpec?: {
+			Image?: string;
 			HealthCheck?: {
 				Test?: string[];
 			};
@@ -27,6 +28,11 @@ const {
 	getServiceMock,
 	createServiceMock,
 	listTasksMock,
+	imageInspectMock,
+	imageTagMock,
+	getImageMock,
+	containerInspectMock,
+	getContainerMock,
 	getRemoteDockerMock,
 	waitForSwarmServiceUpdateMock,
 } = vi.hoisted(() => {
@@ -36,16 +42,42 @@ const {
 		(opts: MockCreateServiceOptions) => Promise<void>
 	>(async () => undefined);
 	const listTasks = vi.fn(async (): Promise<unknown[]> => []);
+	const imageInspect = vi.fn<() => Promise<{ Id?: string }>>(async () => ({
+		Id: "sha256:111111111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+	}));
+	const imageTag = vi.fn<
+		(opts: { repo: string; tag: string }) => Promise<void>
+	>(async () => undefined);
+	const getImage = vi.fn(() => ({
+		inspect: imageInspect,
+		tag: imageTag,
+	}));
+	const containerInspect = vi.fn<() => Promise<{ Image?: string }>>(
+		async () => ({
+			Image:
+				"sha256:000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		}),
+	);
+	const getContainer = vi.fn(() => ({
+		inspect: containerInspect,
+	}));
 	const getRemoteDocker = vi.fn(async () => ({
 		getService,
 		createService,
 		listTasks,
+		getImage,
+		getContainer,
 	}));
 	return {
 		inspectMock: inspect,
 		getServiceMock: getService,
 		createServiceMock: createService,
 		listTasksMock: listTasks,
+		imageInspectMock: imageInspect,
+		imageTagMock: imageTag,
+		getImageMock: getImage,
+		containerInspectMock: containerInspect,
+		getContainerMock: getContainer,
 		getRemoteDockerMock: getRemoteDocker,
 		waitForSwarmServiceUpdateMock: vi.fn(async () => undefined),
 	};
@@ -105,6 +137,19 @@ describe("mechanizeDockerContainer", () => {
 		createServiceMock.mockClear();
 		getRemoteDockerMock.mockClear();
 		waitForSwarmServiceUpdateMock.mockReset();
+		imageInspectMock.mockReset();
+		imageInspectMock.mockResolvedValue({
+			Id: "sha256:111111111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		});
+		imageTagMock.mockReset();
+		imageTagMock.mockResolvedValue(undefined);
+		getImageMock.mockClear();
+		containerInspectMock.mockReset();
+		containerInspectMock.mockResolvedValue({
+			Image:
+				"sha256:000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		});
+		getContainerMock.mockClear();
 		listTasksMock.mockReset();
 		listTasksMock.mockResolvedValue([
 			{ Spec: { ForceUpdate: 0 }, Status: { State: "running" } },
@@ -114,6 +159,8 @@ describe("mechanizeDockerContainer", () => {
 			getService: getServiceMock,
 			createService: createServiceMock,
 			listTasks: listTasksMock,
+			getImage: getImageMock,
+			getContainer: getContainerMock,
 		});
 	});
 
@@ -509,5 +556,331 @@ describe("mechanizeDockerContainer", () => {
 
 		expect(createServiceMock).toHaveBeenCalledTimes(1);
 		expect(waitForSwarmServiceUpdateMock).not.toHaveBeenCalled();
+	});
+
+	describe("local image pinning for Swarm rollbacks", () => {
+		const updateMock = vi.fn<(opts: MockCreateServiceOptions) => Promise<void>>(
+			async () => undefined,
+		);
+
+		const createLocalBuildApp = (overrides: Partial<ApplicationNested> = {}) =>
+			createApplication({
+				sourceType: "github",
+				dockerImage: null,
+				registry: null,
+				buildRegistry: null,
+				...overrides,
+			});
+
+		it("pins locally built images to an immutable sha tag using the inspected image ID", async () => {
+			const imageId =
+				"sha256:ABCDEF1234567890abcdef1234567890abcdef1234567890abcdef1234567890";
+			imageInspectMock.mockResolvedValueOnce({
+				Id: imageId,
+			});
+
+			await mechanizeDockerContainer(createLocalBuildApp());
+
+			expect(getImageMock).toHaveBeenNthCalledWith(1, "test-app:latest");
+			expect(getImageMock).toHaveBeenNthCalledWith(2, imageId);
+			expect(imageTagMock).toHaveBeenCalledWith({
+				repo: "test-app",
+				tag: "sha-abcdef123456",
+			});
+			const [settings] = createServiceMock.mock.calls[0] ?? [];
+			expect(settings?.TaskTemplate?.ContainerSpec?.Image).toBe(
+				"test-app:sha-abcdef123456",
+			);
+		});
+
+		it("does not inspect or retag docker-source images", async () => {
+			await mechanizeDockerContainer(
+				createApplication({
+					sourceType: "docker",
+					dockerImage: "nginx:alpine",
+				}),
+			);
+
+			expect(getImageMock).not.toHaveBeenCalled();
+			const [settings] = createServiceMock.mock.calls[0] ?? [];
+			expect(settings?.TaskTemplate?.ContainerSpec?.Image).toBe("nginx:alpine");
+		});
+
+		it("falls back to :latest when local image inspection fails", async () => {
+			const warnSpy = vi
+				.spyOn(console, "warn")
+				.mockImplementation(() => undefined);
+			imageInspectMock.mockRejectedValueOnce(new Error("image inspect failed"));
+
+			try {
+				await mechanizeDockerContainer(createLocalBuildApp());
+			} finally {
+				warnSpy.mockRestore();
+			}
+
+			const [settings] = createServiceMock.mock.calls[0] ?? [];
+			expect(settings?.TaskTemplate?.ContainerSpec?.Image).toBe(
+				"test-app:latest",
+			);
+		});
+
+		it("restores :latest to the rolled-back image when Swarm completes a rollback", async () => {
+			updateMock.mockClear();
+			inspectMock
+				.mockResolvedValueOnce({
+					Version: { Index: 7 },
+					Spec: {
+						TaskTemplate: {
+							ForceUpdate: 2,
+							ContainerSpec: { Image: "test-app:sha-111111111111" },
+						},
+					},
+				} as never)
+				.mockResolvedValueOnce({
+					Version: { Index: 9 },
+					UpdateStatus: { State: "rollback_completed" },
+					Spec: {
+						TaskTemplate: {
+							ForceUpdate: 2,
+							ContainerSpec: { Image: "test-app:sha-111111111111" },
+						},
+					},
+				} as never);
+			getServiceMock.mockReturnValue({
+				inspect: inspectMock,
+				update: updateMock,
+			} as never);
+			imageInspectMock.mockResolvedValueOnce({
+				Id: "sha256:222222222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+			});
+			waitForSwarmServiceUpdateMock.mockRejectedValueOnce(
+				new Error("Swarm service update rolled back"),
+			);
+
+			await expect(
+				mechanizeDockerContainer(createLocalBuildApp()),
+			).rejects.toThrow("Swarm service update rolled back");
+
+			expect(updateMock).toHaveBeenCalledWith(
+				expect.objectContaining({
+					TaskTemplate: expect.objectContaining({
+						ContainerSpec: expect.objectContaining({
+							Image: "test-app:sha-222222222222",
+						}),
+					}),
+				}),
+			);
+			expect(getImageMock).toHaveBeenCalledWith("test-app:sha-111111111111");
+			expect(imageTagMock).toHaveBeenCalledWith({
+				repo: "test-app",
+				tag: "latest",
+			});
+		});
+
+		it("falls back to stripping the digest suffix when restoring :latest after rollback", async () => {
+			updateMock.mockClear();
+			inspectMock
+				.mockResolvedValueOnce({
+					Version: { Index: 7 },
+					Spec: {
+						TaskTemplate: {
+							ForceUpdate: 2,
+							ContainerSpec: {
+								Image: "test-app:sha-111111111111@sha256:deadbeef",
+							},
+						},
+					},
+				} as never)
+				.mockResolvedValueOnce({
+					Version: { Index: 9 },
+					UpdateStatus: { State: "rollback_completed" },
+					Spec: {
+						TaskTemplate: {
+							ForceUpdate: 2,
+							ContainerSpec: {
+								Image: "test-app:sha-111111111111@sha256:deadbeef",
+							},
+						},
+					},
+				} as never);
+			getServiceMock.mockReturnValue({
+				inspect: inspectMock,
+				update: updateMock,
+			} as never);
+			imageInspectMock.mockResolvedValueOnce({
+				Id: "sha256:222222222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+			});
+			imageTagMock
+				.mockResolvedValueOnce(undefined)
+				.mockRejectedValueOnce(new Error("no such image"))
+				.mockResolvedValueOnce(undefined);
+			waitForSwarmServiceUpdateMock.mockRejectedValueOnce(
+				new Error("Swarm service update rolled back"),
+			);
+
+			await expect(
+				mechanizeDockerContainer(createLocalBuildApp()),
+			).rejects.toThrow("Swarm service update rolled back");
+
+			expect(getImageMock).toHaveBeenCalledWith(
+				"test-app:sha-111111111111@sha256:deadbeef",
+			);
+			expect(getImageMock).toHaveBeenCalledWith("test-app:sha-111111111111");
+			expect(imageTagMock).toHaveBeenLastCalledWith({
+				repo: "test-app",
+				tag: "latest",
+			});
+		});
+
+		it("does not retag :latest when the update fails without a completed rollback", async () => {
+			updateMock.mockClear();
+			inspectMock
+				.mockResolvedValueOnce({
+					Version: { Index: 7 },
+					Spec: {
+						TaskTemplate: {
+							ForceUpdate: 2,
+							ContainerSpec: { Image: "test-app:sha-111111111111" },
+						},
+					},
+				} as never)
+				.mockResolvedValueOnce({
+					Version: { Index: 8 },
+					UpdateStatus: { State: "paused" },
+					Spec: {
+						TaskTemplate: {
+							ForceUpdate: 3,
+							ContainerSpec: { Image: "test-app:sha-222222222222" },
+						},
+					},
+				} as never);
+			getServiceMock.mockReturnValue({
+				inspect: inspectMock,
+				update: updateMock,
+			} as never);
+			imageInspectMock.mockResolvedValueOnce({
+				Id: "sha256:222222222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+			});
+			waitForSwarmServiceUpdateMock.mockRejectedValueOnce(
+				new Error("Swarm service update paused"),
+			);
+
+			await expect(
+				mechanizeDockerContainer(createLocalBuildApp()),
+			).rejects.toThrow("Swarm service update paused");
+
+			expect(imageTagMock).toHaveBeenCalledTimes(1);
+			expect(imageTagMock).toHaveBeenCalledWith({
+				repo: "test-app",
+				tag: "sha-222222222222",
+			});
+		});
+
+		it("preserves :latest for an existing :latest service before updating and keeps it on rollback", async () => {
+			const previousImageId =
+				"sha256:111111111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+			const newImageId =
+				"sha256:222222222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+			updateMock.mockClear();
+			inspectMock.mockResolvedValueOnce({
+				Version: { Index: 7 },
+				Spec: {
+					TaskTemplate: {
+						ForceUpdate: 2,
+						ContainerSpec: { Image: "test-app:latest" },
+					},
+				},
+			} as never);
+			getServiceMock.mockReturnValue({
+				inspect: inspectMock,
+				update: updateMock,
+			} as never);
+			listTasksMock
+				.mockResolvedValueOnce([
+					{
+						Spec: { ForceUpdate: 2 },
+						Status: {
+							State: "running",
+							ContainerStatus: { ContainerID: "running-container-id" },
+						},
+					},
+				])
+				.mockResolvedValueOnce([
+					{ Spec: { ForceUpdate: 3 }, Status: { State: "running" } },
+				]);
+			containerInspectMock.mockResolvedValueOnce({ Image: previousImageId });
+			imageInspectMock.mockResolvedValueOnce({ Id: newImageId });
+			waitForSwarmServiceUpdateMock.mockRejectedValueOnce(
+				new Error("Swarm service update rolled back"),
+			);
+
+			const callOrder: string[] = [];
+			imageTagMock.mockImplementation(async (opts) => {
+				callOrder.push(`tag:${opts.tag}`);
+			});
+			updateMock.mockImplementation(async () => {
+				callOrder.push("service.update");
+			});
+
+			await expect(
+				mechanizeDockerContainer(createLocalBuildApp()),
+			).rejects.toThrow("Swarm service update rolled back");
+
+			expect(getContainerMock).toHaveBeenCalledWith("running-container-id");
+			expect(callOrder).toEqual([
+				"tag:sha-222222222222",
+				"tag:latest",
+				"service.update",
+			]);
+			expect(getImageMock).toHaveBeenCalledWith(previousImageId);
+			expect(imageTagMock).toHaveBeenLastCalledWith({
+				repo: "test-app",
+				tag: "latest",
+			});
+		});
+
+		it("retags :latest to the new image after a legacy :latest service rollout succeeds", async () => {
+			const previousImageId =
+				"sha256:111111111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+			const newImageId =
+				"sha256:222222222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+			updateMock.mockClear();
+			inspectMock.mockResolvedValueOnce({
+				Version: { Index: 7 },
+				Spec: {
+					TaskTemplate: {
+						ForceUpdate: 2,
+						ContainerSpec: { Image: "test-app:latest" },
+					},
+				},
+			} as never);
+			getServiceMock.mockReturnValue({
+				inspect: inspectMock,
+				update: updateMock,
+			} as never);
+			listTasksMock
+				.mockResolvedValueOnce([
+					{
+						Spec: { ForceUpdate: 2 },
+						Status: {
+							State: "running",
+							ContainerStatus: { ContainerID: "running-container-id" },
+						},
+					},
+				])
+				.mockResolvedValueOnce([
+					{ Spec: { ForceUpdate: 3 }, Status: { State: "running" } },
+				]);
+			containerInspectMock.mockResolvedValueOnce({ Image: previousImageId });
+			imageInspectMock.mockResolvedValueOnce({ Id: newImageId });
+
+			await mechanizeDockerContainer(createLocalBuildApp());
+
+			expect(getImageMock).toHaveBeenLastCalledWith(newImageId);
+			expect(imageTagMock).toHaveBeenLastCalledWith({
+				repo: "test-app",
+				tag: "latest",
+			});
+		});
 	});
 });
