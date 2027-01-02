@@ -177,6 +177,92 @@ export const cloneGitlabRepository = async ({
 	return command;
 };
 
+const fetchGitlabPages = async <T>(
+	url: string,
+	accessToken: string | null,
+	onError: (response: Response) => Error,
+): Promise<T[]> => {
+	const perPage = 100;
+	const concurrency = 4;
+	const maxConcurrentPages = 200;
+	const separator = url.includes("?") ? "&" : "?";
+
+	const fetchPage = async (page: number) => {
+		const response = await fetch(
+			`${url}${separator}page=${page}&per_page=${perPage}`,
+			{
+				headers: {
+					Authorization: `Bearer ${accessToken}`,
+				},
+			},
+		);
+
+		if (!response.ok) {
+			throw onError(response);
+		}
+
+		const items = (await response.json()) as T[];
+		return { items, headers: response.headers };
+	};
+
+	const first = await fetchPage(1);
+	if (first.items.length === 0) {
+		return [];
+	}
+
+	const results = [...first.items];
+	const totalPages = Number(first.headers.get("x-total-pages"));
+
+	if (
+		Number.isSafeInteger(totalPages) &&
+		totalPages > 0 &&
+		totalPages <= maxConcurrentPages
+	) {
+		for (let page = 2; page <= totalPages; page += concurrency) {
+			const batchSize = Math.min(concurrency, totalPages - page + 1);
+			const batch = Array.from({ length: batchSize }, (_, i) =>
+				fetchPage(page + i),
+			);
+			for (const { items } of await Promise.all(batch)) {
+				results.push(...items);
+			}
+		}
+		return results;
+	}
+
+	// GitLab omits x-total-pages above 10,000 items, so fall back to sequential pagination
+	const isLastPage = (headers: Headers, itemCount: number) => {
+		const nextPage = headers.get("x-next-page");
+		if (nextPage !== null) {
+			return nextPage.trim() === "";
+		}
+		const total = Number(headers.get("x-total"));
+		if (Number.isSafeInteger(total) && total > 0) {
+			return results.length >= total;
+		}
+		return itemCount < perPage;
+	};
+
+	if (isLastPage(first.headers, first.items.length)) {
+		return results;
+	}
+
+	let page = 2;
+	while (true) {
+		const { items, headers } = await fetchPage(page);
+		if (items.length === 0) {
+			break;
+		}
+		results.push(...items);
+		if (isLastPage(headers, items.length)) {
+			break;
+		}
+		page++;
+	}
+
+	return results;
+};
+
 export const getGitlabRepositories = async (gitlabId?: string) => {
 	if (!gitlabId) {
 		return [];
@@ -186,7 +272,9 @@ export const getGitlabRepositories = async (gitlabId?: string) => {
 
 	const gitlabProvider = await findGitlabById(gitlabId);
 
-	const allProjects = await validateGitlabProvider(gitlabProvider);
+	const allProjects = await validateGitlabProvider(gitlabProvider, {
+		simple: true,
+	});
 
 	const filteredRepos = allProjects.filter((repo: any) => {
 		const { full_path, kind } = repo.namespace;
@@ -233,53 +321,21 @@ export const getGitlabBranches = async (input: {
 	}
 
 	const gitlabProvider = await findGitlabById(input.gitlabId);
-
-	const allBranches = [];
-	let page = 1;
-	const perPage = 100; // GitLab's max per page is 100
 	const baseUrl = (
 		gitlabProvider.gitlabInternalUrl || gitlabProvider.gitlabUrl
 	).replace(/\/+$/, "");
 
-	while (true) {
-		const branchesResponse = await fetch(
-			`${baseUrl}/api/v4/projects/${input.id}/repository/branches?page=${page}&per_page=${perPage}`,
-			{
-				headers: {
-					Authorization: `Bearer ${gitlabProvider.accessToken}`,
-				},
-			},
-		);
-
-		if (!branchesResponse.ok) {
-			throw new Error(
-				`Failed to fetch branches: ${branchesResponse.statusText}`,
-			);
-		}
-
-		const branches = await branchesResponse.json();
-
-		if (branches.length === 0) {
-			break;
-		}
-
-		allBranches.push(...branches);
-		page++;
-
-		// Check if we've reached the total using headers (optional optimization)
-		const total = branchesResponse.headers.get("x-total");
-		if (total && allBranches.length >= Number.parseInt(total)) {
-			break;
-		}
-	}
-
-	return allBranches as {
+	return fetchGitlabPages<{
 		id: string;
 		name: string;
 		commit: {
 			id: string;
 		};
-	}[];
+	}>(
+		`${baseUrl}/api/v4/projects/${input.id}/repository/branches`,
+		gitlabProvider.accessToken,
+		(response) => new Error(`Failed to fetch branches: ${response.statusText}`),
+	);
 };
 
 export const testGitlabConnection = async (
@@ -295,7 +351,9 @@ export const testGitlabConnection = async (
 
 	const gitlabProvider = await findGitlabById(gitlabId);
 
-	const repositories = await validateGitlabProvider(gitlabProvider);
+	const repositories = await validateGitlabProvider(gitlabProvider, {
+		simple: true,
+	});
 
 	const filteredRepos = repositories.filter((repo: any) => {
 		const { full_path, kind } = repo.namespace;
@@ -313,49 +371,22 @@ export const testGitlabConnection = async (
 	return filteredRepos.length;
 };
 
-export const validateGitlabProvider = async (gitlabProvider: Gitlab) => {
-	try {
-		const allProjects = [];
-		let page = 1;
-		const perPage = 100; // GitLab's max per page is 100
-		const baseUrl = (
-			gitlabProvider.gitlabInternalUrl || gitlabProvider.gitlabUrl
-		).replace(/\/+$/, "");
+export const validateGitlabProvider = async (
+	gitlabProvider: Gitlab,
+	{ simple = false }: { simple?: boolean } = {},
+) => {
+	const baseUrl = (
+		gitlabProvider.gitlabInternalUrl || gitlabProvider.gitlabUrl
+	).replace(/\/+$/, "");
+	const simpleQuery = simple ? "&simple=true" : "";
 
-		while (true) {
-			const response = await fetch(
-				`${baseUrl}/api/v4/projects?membership=true&page=${page}&per_page=${perPage}`,
-				{
-					headers: {
-						Authorization: `Bearer ${gitlabProvider.accessToken}`,
-					},
-				},
-			);
-
-			if (!response.ok) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: `Failed to fetch repositories: ${response.statusText}`,
-				});
-			}
-
-			const projects = await response.json();
-
-			if (projects.length === 0) {
-				break;
-			}
-
-			allProjects.push(...projects);
-			page++;
-
-			const total = response.headers.get("x-total");
-			if (total && allProjects.length >= Number.parseInt(total)) {
-				break;
-			}
-		}
-
-		return allProjects;
-	} catch (error) {
-		throw error;
-	}
+	return fetchGitlabPages<any>(
+		`${baseUrl}/api/v4/projects?membership=true${simpleQuery}`,
+		gitlabProvider.accessToken,
+		(response) =>
+			new TRPCError({
+				code: "BAD_REQUEST",
+				message: `Failed to fetch repositories: ${response.statusText}`,
+			}),
+	);
 };
