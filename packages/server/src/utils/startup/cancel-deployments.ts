@@ -7,6 +7,7 @@ import {
 } from "@dokploy/server/db/schema";
 import { eq, inArray, or } from "drizzle-orm";
 import { db } from "../../db/index";
+import { startServiceStoppedByBackup } from "../volume-backups/utils";
 
 export const initCancelDeployments = async () => {
 	try {
@@ -101,6 +102,12 @@ export const initCancelDeployments = async () => {
 						)
 					: eq(previewDeployments.previewStatus, "running"),
 			);
+
+		for (const { volumeBackupId } of result) {
+			if (volumeBackupId) {
+				await startServiceStoppedByBackup(volumeBackupId).catch(console.error);
+			}
+		}
 
 		console.log(`Cancelled ${result.length} deployments`);
 	} catch (error) {
