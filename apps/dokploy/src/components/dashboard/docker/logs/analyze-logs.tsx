@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
 import {
 	Popover,
@@ -44,18 +43,13 @@ export function AnalyzeLogs({ logs, context }: Props) {
 	const { data: providers } = api.ai.getEnabledProviders.useQuery(undefined, {
 		enabled: open,
 	});
-	const { mutate, isPending, data, reset } = api.ai.analyzeLogs.useMutation({
-		onError: (error) => {
-			toast.error("Analysis failed", {
-				description: error.message,
-			});
-		},
-	});
+	const { mutate, isPending, data, reset, error } =
+		api.ai.analyzeLogs.useMutation();
 
 	if (!permissions?.ai.read) return null;
 
 	const handleAnalyze = () => {
-		if (!aiId || logs.length === 0) return;
+		if (!aiId || isPending || logs.length === 0) return;
 
 		const logsText = logs
 			.slice(-MAX_LOG_LINES)
@@ -76,6 +70,7 @@ export function AnalyzeLogs({ logs, context }: Props) {
 
 	return (
 		<Popover
+			modal
 			open={open}
 			onOpenChange={(isOpen) => {
 				setOpen(isOpen);
@@ -98,6 +93,9 @@ export function AnalyzeLogs({ logs, context }: Props) {
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent
+				onInteractOutside={(event) => {
+					if (isPending) event.preventDefault();
+				}}
 				className="w-[calc(100vw-2rem)] p-0 sm:w-[550px]"
 				align="end"
 			>
@@ -110,7 +108,12 @@ export function AnalyzeLogs({ logs, context }: Props) {
 						variant="ghost"
 						size="icon"
 						className="h-6 w-6"
-						onClick={() => setOpen(false)}
+						aria-label="Close analysis"
+						onClick={() => {
+							setOpen(false);
+							reset();
+							setAiId("");
+						}}
 					>
 						<X className="h-3.5 w-3.5" />
 					</Button>
@@ -132,7 +135,11 @@ export function AnalyzeLogs({ logs, context }: Props) {
 							</div>
 						) : (
 							<>
-								<Select value={aiId} onValueChange={setAiId}>
+								<Select
+									value={aiId}
+									onValueChange={setAiId}
+									disabled={isPending}
+								>
 									<SelectTrigger className="h-9 text-sm">
 										<SelectValue placeholder="Select AI provider..." />
 									</SelectTrigger>
@@ -144,10 +151,20 @@ export function AnalyzeLogs({ logs, context }: Props) {
 										))}
 									</SelectContent>
 								</Select>
+								{error && (
+									<p
+										role="alert"
+										className="text-sm text-destructive wrap-break-word"
+									>
+										Analysis failed: {error.message}
+									</p>
+								)}
 								<Button
+									type="button"
 									size="sm"
 									className="w-full"
-									disabled={!aiId || isPending || logs.length === 0}
+									disabled={!aiId || logs.length === 0}
+									aria-disabled={isPending}
 									onClick={handleAnalyze}
 								>
 									{isPending ? (
