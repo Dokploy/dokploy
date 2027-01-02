@@ -13,6 +13,7 @@ export const dnsProviderType = pgEnum("DnsProviderType", [
 	"hetzner",
 	"digitalocean",
 	"hostinger",
+	"parspack",
 	"arvancloud",
 ]);
 
@@ -72,6 +73,11 @@ export const hostingerDnsConfigSchema = z.object({
 	apiToken: z.string().trim().min(1),
 });
 
+export const parspackDnsConfigSchema = z.object({
+	providerType: z.literal("parspack"),
+	apiToken: z.string().trim().min(1),
+});
+
 export const arvancloudDnsConfigSchema = z.object({
 	providerType: z.literal("arvancloud"),
 	apiToken: z.string().trim().min(1),
@@ -86,6 +92,7 @@ export const dnsProviderConfigSchema = z.discriminatedUnion("providerType", [
 	hetznerDnsConfigSchema,
 	digitaloceanDnsConfigSchema,
 	hostingerDnsConfigSchema,
+	parspackDnsConfigSchema,
 	arvancloudDnsConfigSchema,
 ]);
 

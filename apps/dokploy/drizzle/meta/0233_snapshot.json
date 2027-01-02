@@ -1,5 +1,5 @@
 {
-  "id": "9bd02b70-0d19-4a64-b980-09b97437b02a",
+  "id": "8253cb14-4daa-4275-a3cb-1c3703410fce",
   "prevId": "a434219d-5f38-4ca9-ae55-c0b81536e623",
   "version": "7",
   "dialect": "postgresql",
@@ -11095,7 +11095,7 @@
         "hetzner",
         "digitalocean",
         "hostinger",
-        "arvancloud"
+        "parspack"
       ]
     },
     "public.domainType": {

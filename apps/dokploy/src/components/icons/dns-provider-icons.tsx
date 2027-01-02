@@ -1,3 +1,5 @@
+import { Cloud } from "lucide-react";
+
 interface Props {
 	className?: string;
 }
@@ -167,5 +169,6 @@ export const dnsProviderIcons = {
 	hetzner: HetznerIcon,
 	digitalocean: DigitalOceanIcon,
 	hostinger: HostingerIcon,
+	parspack: Cloud,
 	arvancloud: ArvanCloudIcon,
 } as const;

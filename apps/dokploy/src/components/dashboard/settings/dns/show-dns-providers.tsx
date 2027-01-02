@@ -26,6 +26,7 @@ const providerLabels: Record<string, string> = {
 	hetzner: "Hetzner",
 	digitalocean: "DigitalOcean",
 	hostinger: "Hostinger",
+	parspack: "Parspack",
 	arvancloud: "ArvanCloud",
 };
 
