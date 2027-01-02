@@ -4,7 +4,7 @@ import {
 	destinations,
 } from "@dokploy/server/db/schema";
 import { TRPCError } from "@trpc/server";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { z } from "zod";
 
 export type Destination = typeof destinations.$inferSelect;
@@ -95,3 +95,10 @@ export const updateDestinationById = async (
 
 	return result[0];
 };
+
+export const findDestinationOptionsByOrganization = (organizationId: string) =>
+	db.query.destinations.findMany({
+		columns: { destinationId: true, name: true, encryptionEnabled: true },
+		where: eq(destinations.organizationId, organizationId),
+		orderBy: [desc(destinations.createdAt)],
+	});

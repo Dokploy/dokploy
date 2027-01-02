@@ -63,7 +63,7 @@ export const getContainers = async (serverId?: string | null) => {
 			.filter(
 				(container) =>
 					!container.name.includes("dokploy") ||
-					container.name.includes("dokploy-monitoring"),
+					container.name.includes("dokploy-agent"),
 			);
 
 		return containers;
@@ -212,7 +212,7 @@ const getStackTaskContainers = async (appName: string, serverId?: string) => {
 			const currentState = parts[3]
 				? parts[3].replace("CurrentState: ", "").trim()
 				: "";
-			const error = parts[4] ? parts[4].replace("Error: ", "").trim() : "";
+			const error = parts[4] ? parts[4].replace(/^Error:\s*/, "").trim() : "";
 			const containerId = containerIdByTask.get(taskId) ?? "";
 
 			containers.push({
@@ -278,7 +278,7 @@ export const getStackContainersByAppName = async (
 			const currentState = parts[4]
 				? parts[4].replace("CurrentState: ", "").trim()
 				: "";
-			const error = parts[5] ? parts[5].replace("Error: ", "").trim() : "";
+			const error = parts[5] ? parts[5].replace(/^Error:\s*/, "").trim() : "";
 			return {
 				containerId,
 				name,
@@ -344,7 +344,7 @@ export const getServiceContainersByAppName = async (
 			const currentState = parts[4]
 				? parts[4].replace("CurrentState: ", "").trim()
 				: "";
-			const error = parts[5] ? parts[5].replace("Error: ", "").trim() : "";
+			const error = parts[5] ? parts[5].replace(/^Error:\s*/, "").trim() : "";
 			return {
 				containerId,
 				name,
@@ -467,9 +467,12 @@ export const getContainerLogs = async (
 	}
 
 	const sinceFlag = since === "all" ? "" : `--since ${since}`;
-	const logsCommand = isService
-		? `docker service logs --timestamps --raw`
-		: `docker container logs --timestamps`;
+	const dockerLogsCommand = isService
+		? "docker service logs --timestamps --raw"
+		: "docker container logs --timestamps";
+	// docker logs can hang forever (e.g. on the deleted log file of a removed
+	// container) and nothing kills it when the request gives up.
+	const logsCommand = `timeout -k 5 60 ${dockerLogsCommand}`;
 
 	// exec rejects with the output read so far when it exceeds maxBuffer;
 	// return that output instead of failing.

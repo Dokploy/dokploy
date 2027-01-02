@@ -40,10 +40,9 @@ const proxyUrl = () =>
 const loadOrEmptyMiddlewares = async (
 	serverId: string | null,
 ): Promise<FileConfig> => {
+	if (serverId) return loadRemoteMiddlewares(serverId);
 	try {
-		return serverId
-			? await loadRemoteMiddlewares(serverId)
-			: loadMiddlewares<FileConfig>();
+		return loadMiddlewares<FileConfig>();
 	} catch {
 		return { http: { middlewares: {} } };
 	}

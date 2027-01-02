@@ -181,8 +181,10 @@ while true; do
 done
 
 ${exec}
+EXIT_CODE=$?
 
 echo "Execution completed."
+exit $EXIT_CODE
 `;
 
 // A stopped Traefik must stay startable; keeping its container also keeps its image from `image prune --all`.
@@ -491,7 +493,10 @@ export const prepareEnvironmentVariables = (
 	const environmentVars = parse(environmentEnv ?? "");
 	const serviceVars = parse(serviceEnv ?? "");
 
-	const resolvedVars = Object.entries(serviceVars).map(([key, value]) => {
+	const resolvedVars = new Map<string, string>();
+	const resolveVariable = (key: string, value: string): string => {
+		// A circular reference finds this placeholder, so it stays as it is
+		resolvedVars.set(key, `\${{${key}}}`);
 		let resolvedValue = value;
 
 		// Replace project variables
@@ -524,16 +529,21 @@ export const prepareEnvironmentVariables = (
 
 		// Replace self-references (service variables)
 		resolvedValue = resolvedValue.replace(/\$\{\{(.*?)\}\}/g, (_, ref) => {
-			if (serviceVars[ref] !== undefined) {
-				return serviceVars[ref];
+			const referencedValue = serviceVars[ref];
+			if (referencedValue === undefined) {
+				throw new Error(`Invalid service environment variable: ${ref}`);
 			}
-			throw new Error(`Invalid service environment variable: ${ref}`);
+			return resolvedVars.get(ref) ?? resolveVariable(ref, referencedValue);
 		});
 
-		return `${key}=${resolvedValue}`;
-	});
+		resolvedVars.set(key, resolvedValue);
+		return resolvedValue;
+	};
 
-	return resolvedVars;
+	return Object.entries(serviceVars).map(
+		([key, value]) =>
+			`${key}=${resolvedVars.get(key) ?? resolveVariable(key, value)}`,
+	);
 };
 
 export const prepareEnvironmentVariablesForShell = (
@@ -616,6 +626,38 @@ export const generateVolumeMounts = (mounts: ApplicationNested["mounts"]) => {
 		}));
 };
 
+export const generateShmMount = (
+	shmSize: string | null | undefined,
+	existingMounts: ReadonlyArray<{ Target?: string }>,
+) => {
+	if (!shmSize) {
+		return [];
+	}
+	if (!/^[1-9]\d*$/.test(shmSize)) {
+		throw new Error("SHM size must be a positive safe integer in bytes");
+	}
+
+	const sizeBytes = Number(shmSize);
+	if (!Number.isSafeInteger(sizeBytes)) {
+		throw new Error("SHM size must be a positive safe integer in bytes");
+	}
+	if (existingMounts.some((mount) => mount.Target === "/dev/shm")) {
+		return [];
+	}
+
+	return [
+		{
+			Target: "/dev/shm",
+			Source: "",
+			Type: "tmpfs" as const,
+			TmpfsOptions: {
+				SizeBytes: sizeBytes,
+				Mode: 0o1777,
+			},
+		},
+	];
+};
+
 type Resources = {
 	memoryLimit: string | null;
 	memoryReservation: string | null;
@@ -657,6 +699,7 @@ export const generateConfigContainer = (
 		mounts,
 		stopGracePeriodSwarm,
 		endpointSpecSwarm,
+		logDriverSwarm,
 		ulimitsSwarm,
 	} = application;
 
@@ -734,6 +777,12 @@ export const generateConfigContainer = (
 			ulimitsSwarm.length > 0 && {
 				Ulimits: ulimitsSwarm,
 			}),
+		...(logDriverSwarm?.Name && {
+			LogDriver: {
+				Name: logDriverSwarm.Name,
+				...(logDriverSwarm.Options && { Options: logDriverSwarm.Options }),
+			},
+		}),
 	};
 };
 
@@ -904,7 +953,7 @@ export const getServiceContainer = async (
 };
 
 export const getComposeContainer = async (
-	compose: Compose,
+	compose: Pick<Compose, "appName" | "composeType" | "serverId">,
 	serviceName: string,
 ) => {
 	try {

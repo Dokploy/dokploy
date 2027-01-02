@@ -1,20 +1,13 @@
-import {
-	captureEvent,
-	findUserById,
-	getPostHogSessionId,
-	IS_CLOUD,
-	updateUser,
-} from "@dokploy/server";
+import { findUserById, IS_CLOUD, updateUser } from "@dokploy/server";
 import { TRPCError } from "@trpc/server";
 import Stripe from "stripe";
 import { z } from "zod";
 import {
 	getBillingStatus,
 	getCurrentPlan as getCurrentPlanForOrganization,
+	hasChatSupport,
+	isCloudServerSubscription,
 	LIVE_SUBSCRIPTION_STATUSES,
-	startTrial,
-	TRIAL_DURATION_DAYS,
-	TRIAL_SERVER_LIMITS,
 } from "@/server/utils/billing";
 import { canOwnerCreateMoreServers } from "@/server/utils/connect-server";
 import {
@@ -37,46 +30,20 @@ import {
 	protectedProcedure,
 	withPermission,
 } from "../trpc";
+import { audit } from "../utils/audit";
 
 export const stripeRouter = createTRPCRouter({
-	/** Returns the current billing plan for the user's organization. Used to gate features like chat (Startup only). */
 	getCurrentPlan: protectedProcedure.query(async ({ ctx }) => {
 		return getCurrentPlanForOrganization(ctx.session.activeOrganizationId);
+	}),
+
+	hasChatSupport: protectedProcedure.query(async ({ ctx }) => {
+		return hasChatSupport(ctx.session.activeOrganizationId);
 	}),
 
 	getBillingStatus: protectedProcedure.query(async ({ ctx }) => {
 		return getBillingStatus(ctx.user.ownerId);
 	}),
-
-	startFreeTrial: adminProcedure
-		.input(z.object({ tier: z.enum(["hobby", "startup"]) }))
-		.mutation(async ({ ctx, input }) => {
-			if (!IS_CLOUD) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "This feature is only available in Dokploy Cloud",
-				});
-			}
-
-			const { owner, trialEndsAt } = await startTrial(
-				ctx.user.ownerId,
-				input.tier,
-			);
-
-			void captureEvent({
-				distinctId: owner.id,
-				event: "trial_started",
-				organizationId: ctx.session.activeOrganizationId,
-				sessionId: getPostHogSessionId(ctx.req.headers),
-				properties: {
-					tier: input.tier,
-					trial_days: TRIAL_DURATION_DAYS,
-					$set: { billing_status: "trialing", plan_tier: input.tier },
-				},
-			});
-
-			return { trialEndsAt };
-		}),
 
 	getProducts: adminProcedure.query(async ({ ctx }) => {
 		const user = await findUserById(ctx.user.ownerId);
@@ -113,11 +80,17 @@ export const stripeRouter = createTRPCRouter({
 			};
 		}
 
-		const subscriptions = await stripe.subscriptions.list({
+		const allSubscriptions = await stripe.subscriptions.list({
 			customer: stripeCustomerId,
 			status: "active",
+			limit: 100,
 			expand: ["data.items.data.price"],
 		});
+		const subscriptions = {
+			data: allSubscriptions.data.filter(
+				(sub) => !isCloudServerSubscription(sub),
+			),
+		};
 
 		type CurrentPlan = "legacy" | "hobby" | "startup";
 		let currentPlan: CurrentPlan = "legacy";
@@ -225,8 +198,10 @@ export const stripeRouter = createTRPCRouter({
 					limit: 100,
 				});
 				if (
-					subscriptions.data.some((sub) =>
-						LIVE_SUBSCRIPTION_STATUSES.includes(sub.status),
+					subscriptions.data.some(
+						(sub) =>
+							!isCloudServerSubscription(sub) &&
+							LIVE_SUBSCRIPTION_STATUSES.includes(sub.status),
 					)
 				) {
 					throw new TRPCError({
@@ -244,6 +219,9 @@ export const stripeRouter = createTRPCRouter({
 					? {
 							customer: stripeCustomerId,
 							customer_update: { name: "auto", address: "auto" },
+							saved_payment_method_options: {
+								allow_redisplay_filters: ["always", "limited", "unspecified"],
+							},
 						}
 					: { customer_email: owner.email }),
 				metadata: {
@@ -253,11 +231,11 @@ export const stripeRouter = createTRPCRouter({
 				tax_id_collection: { enabled: true },
 				allow_promotion_codes: true,
 				success_url: input.fromOnboarding
-					? `${WEBSITE_URL}/dashboard/home?onboarding=path`
-					: `${WEBSITE_URL}/dashboard/settings/servers?success=true`,
+					? `${WEBSITE_URL}/onboarding?onboarding=path`
+					: `${WEBSITE_URL}/infrastructure?success=true`,
 				cancel_url: input.fromOnboarding
-					? `${WEBSITE_URL}/dashboard/home?onboarding=plan`
-					: `${WEBSITE_URL}/dashboard/settings/billing`,
+					? `${WEBSITE_URL}/onboarding?onboarding=plan`
+					: `${WEBSITE_URL}/settings/billing`,
 			});
 
 			return { sessionId: session.id };
@@ -281,7 +259,7 @@ export const stripeRouter = createTRPCRouter({
 		try {
 			const session = await stripe.billingPortal.sessions.create({
 				customer: stripeCustomerId,
-				return_url: `${WEBSITE_URL}/dashboard/settings/billing`,
+				return_url: `${WEBSITE_URL}/settings/billing`,
 			});
 
 			return { url: session.url };
@@ -323,25 +301,16 @@ export const stripeRouter = createTRPCRouter({
 				{ expand: ["items.data.price"] },
 			);
 
-			if (
-				subscription.status !== "active" &&
-				subscription.status !== "trialing"
-			) {
+			if (subscription.status !== "active") {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "Subscription is not active",
 				});
 			}
 
-			const isTrialing = subscription.status === "trialing";
-			// Trials are capped at the plan's included servers; paid plans can scale.
-			const serverQuantity = isTrialing
-				? TRIAL_SERVER_LIMITS[input.tier]
-				: input.serverQuantity;
-
 			const newItems = getStripeItems(
 				input.tier as BillingTier,
-				serverQuantity,
+				input.serverQuantity,
 				input.isAnnual,
 			);
 			const currentItems = subscription.items.data;
@@ -367,10 +336,13 @@ export const stripeRouter = createTRPCRouter({
 
 			await stripe.subscriptions.update(owner.stripeSubscriptionId, {
 				items: updateItems,
-				proration_behavior: isTrialing ? "none" : "create_prorations",
-				...(isTrialing && subscription.trial_end
-					? { trial_end: subscription.trial_end }
-					: {}),
+				proration_behavior: "create_prorations",
+			});
+
+			await audit(ctx, {
+				action: "update",
+				resourceType: "billing",
+				metadata: { type: "upgradeSubscription", ...input },
 			});
 
 			return { ok: true };
@@ -392,6 +364,11 @@ export const stripeRouter = createTRPCRouter({
 			const owner = await findUserById(ctx.user.ownerId);
 			await updateUser(owner.id, {
 				sendInvoiceNotifications: input.enabled,
+			});
+			await audit(ctx, {
+				action: "update",
+				resourceType: "billing",
+				metadata: { type: "invoiceNotifications", enabled: input.enabled },
 			});
 			return { ok: true };
 		}),

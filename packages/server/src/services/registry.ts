@@ -1,12 +1,13 @@
 import { db } from "@dokploy/server/db";
 import { type apiCreateRegistry, registry } from "@dokploy/server/db/schema";
+import { ExecError } from "@dokploy/server/utils/process/ExecError";
 import {
 	execAsync,
 	execAsyncRemote,
 	execFileAsync,
 } from "@dokploy/server/utils/process/execAsync";
 import { TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { IS_CLOUD } from "../constants";
 
@@ -33,6 +34,7 @@ export async function dockerLogin(
 	username: string | undefined,
 	password: string | undefined,
 	serverId?: string | null,
+	timeoutMs?: number,
 ): Promise<void> {
 	const args = [
 		"login",
@@ -46,7 +48,10 @@ export async function dockerLogin(
 			const command = `docker login ${shEscape(registryUrl)} --username ${shEscape(username)} --password-stdin`;
 			await execAsyncRemote(serverId, command, undefined, password ?? "");
 		} else {
-			await execFileAsync("docker", args, { input: password ?? "" });
+			await execFileAsync("docker", args, {
+				input: password ?? "",
+				...(timeoutMs !== undefined && { timeoutMs }),
+			});
 		}
 	} catch (error) {
 		// Do not retain an execution error that may contain echoed credentials.
@@ -54,12 +59,39 @@ export async function dockerLogin(
 	}
 }
 
+export const loginOrganizationRegistries = async (
+	organizationId: string,
+	serverId: string | null,
+	logPath: string,
+) => {
+	const registries = await findAllRegistryByOrganizationId(organizationId);
+	registries.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+	for (const registry of registries) {
+		try {
+			await dockerLogin(
+				registry.registryUrl,
+				registry.username,
+				registry.password,
+				serverId,
+			);
+		} catch (error) {
+			const warning = `echo ${shEscape(`⚠️ Could not log in to registry ${registry.registryName}: ${(error as Error).message}`)} >> ${shEscape(logPath)}`;
+			await (serverId
+				? execAsyncRemote(serverId, warning)
+				: execAsync(warning)
+			).catch(() => {});
+		}
+	}
+};
+
 function sanitizeRegistryError(
 	error: unknown,
 	password: string | null | undefined,
 ): string {
-	const message =
+	const base =
 		error instanceof Error ? error.message : "Error with registry login";
+	const stderr = error instanceof ExecError ? error.stderr?.trim() : "";
+	const message = stderr ? `${base}. Stderr: ${stderr}` : base;
 	if (!password) return message;
 	return message.split(password).join("***");
 }
@@ -233,4 +265,53 @@ export const findAllRegistryByOrganizationId = async (
 		where: eq(registry.organizationId, organizationId),
 	});
 	return registryResponse;
+};
+
+/**
+ * Re-runs `docker login` on the Dokploy host for every stored cloud registry.
+ * Docker's credential store (~/.docker/config.json) lives outside the database
+ * and the Dokploy data directory, so it is not recovered by a restore.
+ */
+export const reloginAllRegistries = async (
+	emit?: (log: string) => void,
+): Promise<{ succeeded: number; failed: number }> => {
+	let succeeded = 0;
+	let failed = 0;
+	if (IS_CLOUD) {
+		return { succeeded, failed };
+	}
+	const registries = await db.query.registry.findMany({
+		where: eq(registry.registryType, "cloud"),
+		orderBy: [asc(registry.createdAt), asc(registry.registryId)],
+	});
+	const activeRegistryNames = new Map<string, string>();
+	for (const item of registries) {
+		try {
+			await dockerLogin(
+				item.registryUrl,
+				item.username,
+				item.password,
+				null,
+				30_000,
+			);
+			succeeded++;
+			const host = item.registryUrl || "docker.io";
+			const previous = activeRegistryNames.get(host);
+			if (previous !== undefined) {
+				emit?.(
+					`Warning: registries "${previous}" and "${item.registryName}" share ${host}. Docker is now using "${item.registryName}" for that host.`,
+				);
+			}
+			activeRegistryNames.set(host, item.registryName);
+			emit?.(`Logged in to registry ${item.registryName}`);
+		} catch (error) {
+			failed++;
+			emit?.(
+				`Warning: could not log in to registry ${item.registryName}: ${
+					error instanceof Error ? error.message : "unknown error"
+				}`,
+			);
+		}
+	}
+	return { succeeded, failed };
 };

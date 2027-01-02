@@ -32,6 +32,7 @@ const DROPPED_FIELDS = [
 	"gitlabId",
 	"giteaId",
 	"bitbucketId",
+	"azureDevopsId",
 	"refreshToken",
 	"registryId",
 	"buildRegistryId",
@@ -39,6 +40,7 @@ const DROPPED_FIELDS = [
 	"customGitSSHKeyId",
 	"networkIds",
 	"organizationId",
+	"assignedTo",
 ];
 
 export const stripForeignReferences = (row: Row): Row => {
@@ -47,7 +49,13 @@ export const stripForeignReferences = (row: Row): Row => {
 	return result;
 };
 
-const GIT_PROVIDER_FIELDS = ["githubId", "gitlabId", "giteaId", "bitbucketId"];
+const GIT_PROVIDER_FIELDS = [
+	"githubId",
+	"gitlabId",
+	"giteaId",
+	"bitbucketId",
+	"azureDevopsId",
+];
 
 const serviceWarnings = (type: ServiceType, row: Row): string[] => {
 	const name = String(row.name ?? row.appName);

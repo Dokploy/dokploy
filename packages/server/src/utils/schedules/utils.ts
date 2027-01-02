@@ -7,7 +7,12 @@ import {
 	updateDeployment,
 	updateDeploymentStatus,
 } from "@dokploy/server/services/deployment";
-import { findScheduleById } from "@dokploy/server/services/schedule";
+import {
+	assertScheduleTarget,
+	findScheduleById,
+	getScheduleDatabase,
+	isServiceSchedule,
+} from "@dokploy/server/services/schedule";
 import { scheduledJobs, scheduleJob as scheduleJobNode } from "node-schedule";
 import { quote } from "shell-quote";
 import { getComposeContainer, getServiceContainer } from "../docker/utils";
@@ -27,7 +32,11 @@ export const scheduleJob = (schedule: Schedule) => {
 			rule: cronExpression,
 		},
 		async () => {
-			await runCommand(scheduleId);
+			try {
+				await runCommand(scheduleId);
+			} catch (error) {
+				console.error(`Schedule ${scheduleId} failed:`, error);
+			}
 		},
 	);
 };
@@ -38,6 +47,7 @@ export const removeScheduleJob = (scheduleId: string) => {
 };
 
 export const runCommand = async (scheduleId: string) => {
+	const schedule = await findScheduleById(scheduleId);
 	const {
 		application,
 		command,
@@ -47,7 +57,9 @@ export const runCommand = async (scheduleId: string) => {
 		serviceName,
 		appName,
 		serverId,
-	} = await findScheduleById(scheduleId);
+	} = schedule;
+	// Rows stored before create/update validated the target can carry extra ids.
+	assertScheduleTarget(schedule);
 
 	const deployment = await createDeploymentSchedule({
 		scheduleId,
@@ -56,7 +68,7 @@ export const runCommand = async (scheduleId: string) => {
 	});
 
 	try {
-		if (scheduleType === "application" || scheduleType === "compose") {
+		if (isServiceSchedule(scheduleType)) {
 			let containerId = "";
 			let serverId = "";
 			if (scheduleType === "application" && application) {
@@ -72,10 +84,20 @@ export const runCommand = async (scheduleId: string) => {
 				containerId = container?.Id || "";
 				serverId = compose.serverId || "";
 			}
+			const database = getScheduleDatabase(schedule);
+			if (database) {
+				const container = await getServiceContainer(
+					database.appName,
+					database.serverId,
+				);
+				containerId = container?.Id || "";
+				serverId = database.serverId || "";
+			}
 
 			if (!containerId) {
-				const target =
-					scheduleType === "compose"
+				const target = database
+					? `${scheduleType} database '${database.name}'`
+					: scheduleType === "compose"
 						? `service '${serviceName}' of compose '${compose?.name}'`
 						: `application '${application?.appName}'`;
 				const message = `Container not found for ${target}, make sure the service is running`;
