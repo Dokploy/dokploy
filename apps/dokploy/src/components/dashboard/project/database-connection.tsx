@@ -3,6 +3,7 @@ import copy from "copy-to-clipboard";
 import { Copy, Eye, EyeOff } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { LOCAL_SERVER } from "~/components/dashboard/infrastructure/sections";
 import { ListLoader } from "~/components/shared/list-states";
 import { UpdateDatabasePassword } from "~/components/shared/update-database-password";
 import { Button } from "~/components/ui/button";
@@ -21,6 +22,13 @@ type Field = {
 };
 
 type PortField = { key: string; label: string; value: number | null };
+
+export function getServerIpLinkTarget(serverId?: string | null) {
+	return {
+		to: "/infrastructure/$serverId" as const,
+		params: { serverId: serverId || LOCAL_SERVER },
+	};
+}
 
 function ConnectionView({
 	password,
@@ -172,8 +180,7 @@ function ConnectionView({
 							<p className="text-xs text-yellow-600 dark:text-yellow-500">
 								Set the{" "}
 								<Link
-									to="/settings/$section"
-									params={{ section: serverId ? "servers" : "web-server" }}
+									{...getServerIpLinkTarget(serverId)}
 									className="underline"
 								>
 									server IP

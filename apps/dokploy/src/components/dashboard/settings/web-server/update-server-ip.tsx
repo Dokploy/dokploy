@@ -30,7 +30,49 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+
+export async function invalidateServerIpQueries(utils: {
+	settings: {
+		getWebServerSettings: { invalidate: () => Promise<unknown> };
+		getIp: { invalidate: () => Promise<unknown> };
+	};
+}) {
+	await Promise.all([
+		utils.settings.getWebServerSettings.invalidate(),
+		utils.settings.getIp.invalidate(),
+	]);
+}
+
+export async function fetchCurrentPublicIp(
+	refetchPublicIp: () => Promise<{ data?: string | null; isError?: boolean }>,
+): Promise<string | null> {
+	const result = await refetchPublicIp();
+	if (result.isError || !result.data) {
+		return null;
+	}
+	return result.data;
+}
+
+export async function submitServerIp({
+	serverIp,
+	isFetchingPublicIp,
+	mutateAsync,
+	utils,
+}: {
+	serverIp: string;
+	isFetchingPublicIp: boolean;
+	mutateAsync: (input: { serverIp: string }) => Promise<unknown>;
+	utils: Parameters<typeof invalidateServerIpQueries>[0];
+}): Promise<boolean> {
+	if (isFetchingPublicIp) {
+		return false;
+	}
+	await mutateAsync({ serverIp });
+	await invalidateServerIpQueries(utils);
+	return true;
+}
 
 const schema = z.object({
 	serverIp: z.string(),
@@ -46,8 +88,10 @@ interface Props {
 export const UpdateServerIp = ({ children }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 
-	const { data, refetch } = api.settings.getWebServerSettings.useQuery();
-	const { data: ip } = api.server.publicIp.useQuery();
+	const utils = api.useUtils();
+	const { data } = api.settings.getWebServerSettings.useQuery();
+	const { refetch: refetchPublicIp, isFetching: isFetchingPublicIp } =
+		api.server.publicIp.useQuery(undefined, { enabled: false });
 
 	const { mutateAsync, isPending, error, isError } =
 		api.settings.updateServerIp.useMutation();
@@ -67,23 +111,29 @@ export const UpdateServerIp = ({ children }: Props) => {
 		}
 	}, [form, form.reset, data]);
 
-	const setCurrentIp = () => {
-		if (!ip) return;
-		form.setValue("serverIp", ip);
+	const setCurrentIp = async () => {
+		const currentIp = await fetchCurrentPublicIp(refetchPublicIp);
+		if (!currentIp) {
+			toast.error("Error fetching current public IP");
+			return;
+		}
+		form.setValue("serverIp", currentIp, { shouldDirty: true });
 	};
 
 	const onSubmit = async (data: Schema) => {
-		await mutateAsync({
-			serverIp: data.serverIp,
-		})
-			.then(async () => {
-				toast.success("Server IP Updated");
-				await refetch();
-				setIsOpen(false);
-			})
-			.catch(() => {
-				toast.error("Error updating the IP of the server");
+		try {
+			const submitted = await submitServerIp({
+				serverIp: data.serverIp,
+				isFetchingPublicIp,
+				mutateAsync,
+				utils,
 			});
+			if (!submitted) return;
+			toast.success("Server IP Updated");
+			setIsOpen(false);
+		} catch {
+			toast.error("Error updating the IP of the server");
+		}
 	};
 
 	return (
@@ -117,9 +167,15 @@ export const UpdateServerIp = ({ children }: Props) => {
 														<Button
 															variant="secondary"
 															type="button"
+															disabled={isFetchingPublicIp}
 															onClick={setCurrentIp}
 														>
-															<RefreshCw className="size-4 text-muted-foreground" />
+															<RefreshCw
+																className={cn(
+																	"size-4 text-muted-foreground",
+																	isFetchingPublicIp && "animate-spin",
+																)}
+															/>
 														</Button>
 													</TooltipTrigger>
 													<TooltipContent
@@ -144,7 +200,7 @@ export const UpdateServerIp = ({ children }: Props) => {
 					<DialogFooter>
 						<Button
 							isLoading={isPending}
-							disabled={isPending}
+							disabled={isPending || isFetchingPublicIp}
 							form="hook-form-update-server-ip"
 							type="submit"
 						>
