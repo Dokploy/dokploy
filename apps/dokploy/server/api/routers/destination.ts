@@ -4,11 +4,18 @@ import {
 	execAsync,
 	execAsyncRemote,
 	findDestinationById,
+	findDestinationOptionsByOrganization,
 	IS_CLOUD,
 	removeDestinationById,
 	updateDestinationById,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
+import { isEncrypted } from "@dokploy/server/lib/encryption";
+import type { Destination } from "@dokploy/server/services/destination";
+import {
+	getS3Credentials,
+	getS3CredentialsOptions,
+} from "@dokploy/server/utils/backups/utils";
 import { TRPCError } from "@trpc/server";
 import { desc, eq } from "drizzle-orm";
 import { quote } from "shell-quote";
@@ -26,14 +33,79 @@ import {
 	destinations,
 } from "@/server/db/schema";
 
+const assertEncryptionKeyPresent = (
+	encryptionEnabled: boolean | undefined,
+	encryptionKey: string | null | undefined,
+) => {
+	if (encryptionEnabled && !encryptionKey) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "An encryption key is required to encrypt backups",
+		});
+	}
+};
+
+const withReadableKey = (destination: Destination) =>
+	destination.encryptionKey && isEncrypted(destination.encryptionKey)
+		? { ...destination, encryptionKey: "" }
+		: destination;
+
+const assertEnvAuthAllowed = (
+	accessKey: string,
+	secretAccessKey: string,
+	role: string,
+) => {
+	if (accessKey.trim() || secretAccessKey.trim()) {
+		return;
+	}
+	if (IS_CLOUD) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message:
+				"Access Key ID and Secret Access Key are required on Dokploy Cloud",
+		});
+	}
+	if (role !== "owner") {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message:
+				"Only the organization owner can use IAM role / environment authentication",
+		});
+	}
+};
+
+const normalizeCredentials = <
+	T extends { accessKey?: string; secretAccessKey?: string },
+>(
+	input: T,
+): T => ({
+	...input,
+	...(input.accessKey !== undefined
+		? { accessKey: input.accessKey.trim() ? input.accessKey : "" }
+		: {}),
+	...(input.secretAccessKey !== undefined
+		? {
+				secretAccessKey: input.secretAccessKey.trim()
+					? input.secretAccessKey
+					: "",
+			}
+		: {}),
+});
+
 export const destinationRouter = createTRPCRouter({
 	create: withPermission("destination", "create")
 		.use(requireSensitiveVerification)
 		.input(apiCreateDestination)
 		.mutation(async ({ input, ctx }) => {
+			assertEncryptionKeyPresent(input.encryptionEnabled, input.encryptionKey);
+			assertEnvAuthAllowed(
+				input.accessKey,
+				input.secretAccessKey,
+				ctx.user.role,
+			);
 			try {
 				const result = await createDestination(
-					input,
+					normalizeCredentials(input),
 					ctx.session.activeOrganizationId,
 				);
 				await audit(ctx, {
@@ -54,7 +126,13 @@ export const destinationRouter = createTRPCRouter({
 	testConnection: withPermission("destination", "create")
 		.input(apiCreateDestination)
 		.mutation(async ({ input, ctx }) => {
-			await assertServerAccess(ctx.session, input.serverId ?? null);
+			const serverId = input.serverId?.trim() || null;
+			await assertServerAccess(ctx.session, serverId);
+			assertEnvAuthAllowed(
+				input.accessKey,
+				input.secretAccessKey,
+				ctx.user.role,
+			);
 			const {
 				secretAccessKey,
 				bucket,
@@ -66,35 +144,35 @@ export const destinationRouter = createTRPCRouter({
 			} = input;
 			try {
 				const rcloneFlags = [
-					`--s3-access-key-id=${quote([accessKey])}`,
-					`--s3-secret-access-key=${quote([secretAccessKey])}`,
-					`--s3-region=${quote([region])}`,
-					`--s3-endpoint=${quote([endpoint])}`,
-					"--s3-no-check-bucket",
-					"--s3-force-path-style",
+					...getS3Credentials(
+						{
+							accessKey,
+							secretAccessKey,
+							region,
+							endpoint,
+							provider,
+							additionalFlags,
+							organizationId: ctx.session.activeOrganizationId,
+						},
+						await getS3CredentialsOptions(serverId),
+					),
 					"--retries 1",
 					"--low-level-retries 1",
 					"--timeout 10s",
 					"--contimeout 5s",
 				];
-				if (provider) {
-					rcloneFlags.unshift(`--s3-provider=${quote([provider])}`);
-				}
-				if (additionalFlags?.length) {
-					rcloneFlags.push(...additionalFlags);
-				}
 				const rcloneDestination = `:s3:${bucket}`;
 				const rcloneCommand = `rclone ls ${rcloneFlags.join(" ")} ${quote([rcloneDestination])}`;
 
-				if (IS_CLOUD && !input.serverId) {
+				if (IS_CLOUD && !serverId) {
 					throw new TRPCError({
 						code: "NOT_FOUND",
 						message: "Server not found",
 					});
 				}
 
-				if (IS_CLOUD) {
-					await execAsyncRemote(input.serverId || "", rcloneCommand);
+				if (serverId) {
+					await execAsyncRemote(serverId, rcloneCommand);
 				} else {
 					await execAsync(rcloneCommand);
 				}
@@ -119,14 +197,21 @@ export const destinationRouter = createTRPCRouter({
 					message: "You are not allowed to access this destination",
 				});
 			}
-			return destination;
+			return withReadableKey(destination);
 		}),
 	all: withPermission("destination", "read").query(async ({ ctx }) => {
-		return await db.query.destinations.findMany({
+		const result = await db.query.destinations.findMany({
 			where: eq(destinations.organizationId, ctx.session.activeOrganizationId),
 			orderBy: [desc(destinations.createdAt)],
 		});
+		return result.map(withReadableKey);
 	}),
+	backupOptions: withPermission("backup", "read").query(({ ctx }) =>
+		findDestinationOptionsByOrganization(ctx.session.activeOrganizationId),
+	),
+	volumeBackupOptions: withPermission("volumeBackup", "read").query(({ ctx }) =>
+		findDestinationOptionsByOrganization(ctx.session.activeOrganizationId),
+	),
 	remove: withPermission("destination", "delete")
 		.use(requireSensitiveVerification)
 		.input(apiRemoveDestination)
@@ -167,8 +252,38 @@ export const destinationRouter = createTRPCRouter({
 						message: "You are not allowed to update this destination",
 					});
 				}
+				if (
+					destination.encryptionKey &&
+					input.encryptionKey !== undefined &&
+					input.encryptionKey !== destination.encryptionKey
+				) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "The encryption key cannot be changed",
+					});
+				}
+				assertEncryptionKeyPresent(
+					input.encryptionEnabled,
+					input.encryptionKey ?? destination.encryptionKey,
+				);
+				const nextAccessKey =
+					input.accessKey !== undefined
+						? input.accessKey.trim()
+							? input.accessKey
+							: ""
+						: destination.accessKey;
+				const nextSecretAccessKey =
+					input.secretAccessKey !== undefined
+						? input.secretAccessKey.trim()
+							? input.secretAccessKey
+							: ""
+						: destination.secretAccessKey;
+				assertEnvAuthAllowed(nextAccessKey, nextSecretAccessKey, ctx.user.role);
 				const result = await updateDestinationById(input.destinationId, {
-					...input,
+					...normalizeCredentials(input),
+					encryptionKey: destination.encryptionKey
+						? undefined
+						: input.encryptionKey,
 					organizationId: ctx.session.activeOrganizationId,
 				});
 				await audit(ctx, {
@@ -179,6 +294,9 @@ export const destinationRouter = createTRPCRouter({
 				});
 				return result;
 			} catch (error) {
+				if (error instanceof TRPCError) {
+					throw error;
+				}
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message:

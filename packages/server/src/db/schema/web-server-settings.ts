@@ -11,7 +11,12 @@ import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { organization } from "./account";
-import { certificateType } from "./shared";
+import {
+	type AgentConfig,
+	agentConfigSchema,
+	certificateType,
+	defaultAgentConfig,
+} from "./shared";
 import { user } from "./user";
 
 export const webServerSettings = pgTable("webServerSettings", {
@@ -36,53 +41,10 @@ export const webServerSettings = pgTable("webServerSettings", {
 		() => organization.id,
 		{ onDelete: "set null" },
 	),
-	// Metrics Configuration
-	metricsConfig: jsonb("metricsConfig")
-		.$type<{
-			server: {
-				type: "Dokploy" | "Remote";
-				refreshRate: number;
-				port: number;
-				token: string;
-				urlCallback: string;
-				retentionDays: number;
-				cronJob: string;
-				thresholds: {
-					cpu: number;
-					memory: number;
-				};
-			};
-			containers: {
-				refreshRate: number;
-				services: {
-					include: string[];
-					exclude: string[];
-				};
-			};
-		}>()
+	agentConfig: jsonb("agentConfig")
+		.$type<AgentConfig>()
 		.notNull()
-		.default({
-			server: {
-				type: "Dokploy",
-				refreshRate: 60,
-				port: 4500,
-				token: "",
-				retentionDays: 2,
-				cronJob: "",
-				urlCallback: "",
-				thresholds: {
-					cpu: 0,
-					memory: 0,
-				},
-			},
-			containers: {
-				refreshRate: 60,
-				services: {
-					include: [],
-					exclude: [],
-				},
-			},
-		}),
+		.default(defaultAgentConfig),
 	// Whitelabeling Configuration (Enterprise / Proprietary)
 	whitelabelingConfig: jsonb("whitelabelingConfig")
 		.$type<{
@@ -104,6 +66,11 @@ export const webServerSettings = pgTable("webServerSettings", {
 			loginLogoLightUrl: string | null;
 			faviconLightUrl: string | null;
 			dualModeBranding: boolean;
+			// Missing in rows saved before these fields existed.
+			loginHeading?: string | null;
+			loginDescription?: string | null;
+			loginTagline?: string | null;
+			loginLogos?: string[];
 		}>()
 		.default({
 			appName: null,
@@ -127,10 +94,15 @@ export const webServerSettings = pgTable("webServerSettings", {
 		}),
 	// Deployment Configuration (self-hosted only)
 	remoteServersOnly: boolean("remoteServersOnly").notNull().default(false),
+	s3EnvAuthOrganizationId: text("s3EnvAuthOrganizationId").references(
+		() => organization.id,
+		{ onDelete: "set null" },
+	),
 	// Concurrent builds on the local web server
 	buildsConcurrency: integer("buildsConcurrency").notNull().default(1),
 	// Auth Configuration (self-hosted only)
 	enforceSSO: boolean("enforceSSO").notNull().default(false),
+	mcpEnabled: boolean("mcpEnabled").notNull().default(false),
 	instanceOwnerId: text("instanceOwnerId").references(() => user.id, {
 		onDelete: "set null",
 	}),
@@ -138,16 +110,6 @@ export const webServerSettings = pgTable("webServerSettings", {
 		onDelete: "set null",
 	}),
 	pendingOwnerExpiresAt: timestamp("pendingOwnerExpiresAt"),
-	// Cache Cleanup Configuration
-	cleanupCacheApplications: boolean("cleanupCacheApplications")
-		.notNull()
-		.default(false),
-	cleanupCacheOnPreviews: boolean("cleanupCacheOnPreviews")
-		.notNull()
-		.default(false),
-	cleanupCacheOnCompose: boolean("cleanupCacheOnCompose")
-		.notNull()
-		.default(false),
 	createdAt: timestamp("created_at").defaultNow(),
 	updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -172,33 +134,7 @@ export const apiUpdateWebServerSettings = createSchema
 		sshPrivateKey: z.string().optional(),
 		enableDockerCleanup: z.boolean().optional(),
 		logCleanupCron: z.string().optional().nullable(),
-		metricsConfig: z
-			.object({
-				server: z.object({
-					type: z.enum(["Dokploy", "Remote"]),
-					refreshRate: z.number(),
-					port: z.number(),
-					token: z.string(),
-					urlCallback: z.string(),
-					retentionDays: z.number(),
-					cronJob: z.string(),
-					thresholds: z.object({
-						cpu: z.number(),
-						memory: z.number(),
-					}),
-				}),
-				containers: z.object({
-					refreshRate: z.number(),
-					services: z.object({
-						include: z.array(z.string()),
-						exclude: z.array(z.string()),
-					}),
-				}),
-			})
-			.optional(),
-		cleanupCacheApplications: z.boolean().optional(),
-		cleanupCacheOnPreviews: z.boolean().optional(),
-		cleanupCacheOnCompose: z.boolean().optional(),
+		agentConfig: agentConfigSchema.optional(),
 		remoteServersOnly: z.boolean().optional(),
 		enforceSSO: z.boolean().optional(),
 		buildsConcurrency: z.number().int().min(1).max(100).optional(),
@@ -206,6 +142,8 @@ export const apiUpdateWebServerSettings = createSchema
 	.omit({
 		telemetryProviderIds: true,
 		vectorAgentOrganizationId: true,
+		s3EnvAuthOrganizationId: true,
+		mcpEnabled: true,
 		instanceOwnerId: true,
 		pendingOwnerId: true,
 		pendingOwnerExpiresAt: true,
@@ -243,12 +181,10 @@ export const apiUpdateDockerCleanup = z.object({
 });
 
 // Whitelabeling validation schemas
-const safeUrl = z
-	.string()
-	.refine((url) => /^https?:\/\//i.test(url), {
-		message: "Only http:// and https:// URLs are allowed",
-	})
-	.nullable();
+const httpUrl = z.string().refine((url) => /^https?:\/\//i.test(url), {
+	message: "Only http:// and https:// URLs are allowed",
+});
+const safeUrl = httpUrl.nullable();
 
 export const whitelabelingConfigSchema = z.object({
 	appName: z.string().nullable(),
@@ -269,34 +205,18 @@ export const whitelabelingConfigSchema = z.object({
 	loginLogoLightUrl: safeUrl,
 	faviconLightUrl: safeUrl,
 	dualModeBranding: z.boolean(),
+	loginHeading: z.string().nullish(),
+	loginDescription: z.string().nullish(),
+	loginTagline: z.string().nullish(),
+	loginLogos: z.array(httpUrl).max(20).optional(),
 });
+
+export const apiUpdateWebServerMonitoring = z
+	.object({
+		agentConfig: agentConfigSchema.optional(),
+	})
+	.optional();
 
 export const apiUpdateWhitelabeling = z.object({
 	whitelabelingConfig: whitelabelingConfigSchema,
-});
-
-export const apiUpdateWebServerMonitoring = z.object({
-	metricsConfig: z
-		.object({
-			server: z.object({
-				refreshRate: z.number().min(2),
-				port: z.number().min(1),
-				token: z.string(),
-				urlCallback: z.string().url(),
-				retentionDays: z.number().min(1),
-				cronJob: z.string().min(1),
-				thresholds: z.object({
-					cpu: z.number().min(0),
-					memory: z.number().min(0),
-				}),
-			}),
-			containers: z.object({
-				refreshRate: z.number().min(2),
-				services: z.object({
-					include: z.array(z.string()).optional(),
-					exclude: z.array(z.string()).optional(),
-				}),
-			}),
-		})
-		.required(),
 });

@@ -27,13 +27,14 @@ import { createComposeByTemplate } from "@dokploy/server/services/compose";
 import { providerFetch } from "@dokploy/server/services/logs-and-metrics/provider-fetch";
 import {
 	addNewService,
-	checkServiceAccess,
+	checkServiceCreationAccess,
 	getDomainRestriction,
 	hasPermission,
 	isDomainAllowed,
 	templateDomainInput,
 } from "@dokploy/server/services/permission";
 import { findProjectById } from "@dokploy/server/services/project";
+import { generateAnswer } from "@dokploy/server/utils/ai/generate-answer";
 import {
 	getProviderHeaders,
 	getProviderName,
@@ -41,7 +42,6 @@ import {
 	selectAIProvider,
 } from "@dokploy/server/utils/ai/select-ai-provider";
 import { TRPCError } from "@trpc/server";
-import { generateText } from "ai";
 import { z } from "zod";
 import { slugify } from "@/lib/slug";
 import {
@@ -289,10 +289,16 @@ export const aiRouter = createTRPCRouter({
 	saveCustomProviders: adminProcedure
 		.input(apiSaveAiCustomProviders)
 		.mutation(async ({ ctx, input }) => {
-			return await saveCustomAiProviders(
+			const result = await saveCustomAiProviders(
 				ctx.session.activeOrganizationId,
 				input.providers,
 			);
+			await audit(ctx, {
+				action: "update",
+				resourceType: "ai",
+				metadata: { type: "customProviders" },
+			});
+			return result;
 		}),
 
 	getEnabledProviders: withPermission("ai", "read").query(async ({ ctx }) => {
@@ -325,15 +331,12 @@ export const aiRouter = createTRPCRouter({
 					});
 				}
 
-				const provider = selectAIProvider(aiSettings);
-				const model = provider(aiSettings.model);
-
 				const contextLabel =
 					input.context === "build" ? "build/deployment" : "runtime/container";
 
-				const result = await generateText({
-					model,
-					prompt: `You are a DevOps engineer analyzing ${contextLabel} logs. Analyze the following logs and provide:
+				const analysis = await generateAnswer(
+					aiSettings,
+					`You are a DevOps engineer analyzing ${contextLabel} logs. Analyze the following logs and provide:
 
 1. **Summary**: A brief summary of what's happening
 2. **Issues Found**: Any errors, warnings, or problems detected
@@ -344,9 +347,9 @@ Be concise and practical. Focus on the most important issues. If the logs look h
 
 Logs:
 ${input.logs}`,
-				});
+				);
 
-				return { analysis: result.text };
+				return { analysis };
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -370,7 +373,8 @@ ${input.logs}`,
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const apiKey = await resolveInputApiKey(input, ctx);
-				const provider = selectAIProvider({
+				const { generateText } = await import("ai");
+				const provider = await selectAIProvider({
 					apiUrl: input.apiUrl,
 					apiKey,
 				});
@@ -421,7 +425,7 @@ ${input.logs}`,
 			await assertServerAccess(ctx.session, input.serverId ?? null);
 			const environment = await findEnvironmentById(input.environmentId);
 			const project = await findProjectById(environment.projectId);
-			await checkServiceAccess(ctx, environment.projectId, "create");
+			await checkServiceCreationAccess(ctx, environment);
 
 			if (IS_CLOUD && !input.serverId) {
 				throw new TRPCError({

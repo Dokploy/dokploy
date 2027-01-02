@@ -4,7 +4,9 @@ import {
 	findApplicationById,
 	findComposeById,
 	findDestinationById,
-	getS3Credentials,
+	getDownloadRemote,
+	getRcloneFlags,
+	getS3CredentialsOptions,
 	paths,
 } from "../..";
 
@@ -19,9 +21,12 @@ export const restoreVolume = async (
 	const destination = await findDestinationById(destinationId);
 	const { VOLUME_BACKUPS_PATH } = paths(!!serverId);
 	const volumeBackupPath = path.join(VOLUME_BACKUPS_PATH, volumeName);
-	const rcloneFlags = getS3Credentials(destination);
-	const bucketPath = `:s3:${destination.bucket}`;
-	const backupPath = `${bucketPath}/${backupFileName}`;
+	const backupPath = getDownloadRemote(destination, backupFileName);
+	const rcloneFlags = getRcloneFlags(
+		destination,
+		backupPath,
+		await getS3CredentialsOptions(serverId),
+	);
 
 	// Command to download backup file from S3
 	const downloadCommand = `rclone copyto ${rcloneFlags.join(" ")} ${quote([backupPath])} ${quote([`${volumeBackupPath}/${backupFileName}`])}`;

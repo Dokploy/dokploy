@@ -11,10 +11,10 @@ const { APPLICATIONS_PATH } = paths();
 vi.mock("@dokploy/server/constants", async (importOriginal) => {
 	const actual = await importOriginal();
 	return {
-		// @ts-ignore
+		// @ts-expect-error
 		...actual,
 		paths: () => ({
-			// @ts-ignore
+			// @ts-expect-error
 			...actual.paths(),
 			BASE_PATH: OUTPUT_BASE,
 			APPLICATIONS_PATH: OUTPUT_BASE,
@@ -22,15 +22,10 @@ vi.mock("@dokploy/server/constants", async (importOriginal) => {
 	};
 });
 
-if (typeof window === "undefined") {
-	const undici = require("undici");
-	globalThis.File = undici.File as any;
-	globalThis.FileList = undici.FileList as any;
-}
-
 const baseApp: ApplicationNested = {
 	railpackVersion: "0.15.4",
 	applicationId: "",
+	assignedTo: null,
 	previewLabels: [],
 	networkIds: [],
 	detachDokployNetwork: false,
@@ -43,7 +38,13 @@ const baseApp: ApplicationNested = {
 	buildRegistry: null,
 	args: [],
 	giteaBuildPath: "",
+	azureDevopsProject: null,
+	azureDevopsRepository: null,
+	azureDevopsBranch: null,
+	azureDevopsBuildPath: "/",
+	azureDevopsId: null,
 	previewRequireCollaboratorPermissions: false,
+	previewIsolatedVolumes: true,
 	giteaId: "",
 	giteaOwner: "",
 	giteaRepository: "",
@@ -51,13 +52,14 @@ const baseApp: ApplicationNested = {
 	watchPaths: [],
 	rollbackRegistryId: "",
 	rollbackRegistry: null,
-	deployments: [],
 	enableSubmodules: false,
 	applicationStatus: "done",
+	triggerTags: null,
 	triggerType: "push",
 	appName: "",
 	autoDeploy: true,
 	endpointSpecSwarm: null,
+	logDriverSwarm: null,
 	serverId: "",
 	registryUrl: "",
 	branch: null,
@@ -80,14 +82,17 @@ const baseApp: ApplicationNested = {
 	environment: {
 		env: "",
 		isDefault: false,
+		assignedTo: null,
 		environmentId: "",
 		name: "",
 		createdAt: "",
 		description: "",
 		projectId: "",
 		project: {
+			icon: null,
 			env: "",
 			organizationId: "",
+			assignedTo: null,
 			name: "",
 			description: "",
 			createdAt: "",
@@ -124,7 +129,6 @@ const baseApp: ApplicationNested = {
 	dockerImage: null,
 	dropBuildPath: null,
 	environmentId: "",
-	enabled: null,
 	env: null,
 	icon: null,
 	healthCheckSwarm: null,
@@ -151,14 +155,14 @@ const baseApp: ApplicationNested = {
 	rollbackConfigSwarm: null,
 	security: [],
 	sourceType: "git",
-	subtitle: null,
-	title: null,
 	updateConfigSwarm: null,
 	username: null,
 	dockerContextPath: null,
 	rollbackActive: false,
 	stopGracePeriodSwarm: null,
+	shmSize: null,
 	ulimitsSwarm: null,
+	resourceLimitsOverride: false,
 };
 
 /**

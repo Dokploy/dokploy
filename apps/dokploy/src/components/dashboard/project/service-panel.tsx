@@ -1,0 +1,295 @@
+import { getRouteApi } from "@tanstack/react-router";
+import copy from "copy-to-clipboard";
+import { Link2, Search, X } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
+import { centerInTabBar, TAB_BAR, tabItem } from "~/components/shared/tab-bar";
+import { Button } from "~/components/ui/button";
+import { useSoloCard } from "~/hooks/use-solo-card";
+import { cn } from "~/lib/utils";
+import { isDatabaseType } from "./database-deploy";
+import { HEADER_TOOLS, ServiceActions } from "./service-actions";
+import { ServiceBadge } from "./service-badge";
+import { useServiceLayout } from "./service-layout";
+import { ServiceStatus } from "./service-status";
+import type { CanvasService } from "./services";
+import { useCloseService } from "./use-close-service";
+
+export interface Section {
+	id: string;
+	label: string;
+	content: ReactNode;
+	hidden?: boolean;
+	settings?: boolean;
+	fill?: boolean;
+}
+
+interface Props {
+	service: CanvasService;
+	appName?: string;
+	serverId?: string | null;
+	composeType?: "docker-compose" | "stack";
+	description?: string | null;
+	sections: Section[];
+	menu?: ReactNode;
+}
+
+const route = getRouteApi("/_app/project/$projectId");
+
+export const ServicePanel = ({
+	service,
+	appName,
+	serverId,
+	composeType,
+	description,
+	sections,
+	menu,
+}: Props) => {
+	const search = route.useSearch();
+	const [tab, setShownTab] = useState(search.tab);
+	// Closing also clears the tab from the URL; following it would switch tabs while the panel slides out.
+	if (search.service && tab !== search.tab) setShownTab(search.tab);
+	const close = useCloseService();
+	const isPage = useServiceLayout() === "page";
+	const navigate = route.useNavigate();
+	const visible = sections.filter((s) => !s.hidden);
+	const settings = visible.filter((s) => s.settings);
+	const general = settings.length
+		? [{ id: "settings", label: "General", content: null, fill: false }]
+		: [];
+	const others = visible.filter((s) => !s.settings);
+	const tabs = isDatabaseType(service.type)
+		? [...others, ...general]
+		: [...general, ...others];
+	const settingsTarget = settings.find((s) => s.id === tab)?.id;
+	const current = settingsTarget
+		? "settings"
+		: (tabs.find((s) => s.id === tab) ?? tabs[0])?.id;
+
+	const setTab = (id?: string) =>
+		navigate({
+			search: (prev) => ({
+				...prev,
+				tab: id,
+				deployment: undefined,
+				backup: undefined,
+			}),
+			replace: true,
+		});
+
+	return (
+		<div className="flex min-h-0 flex-1 flex-col">
+			<div className="@container/header flex flex-col gap-3 px-[22px] pt-5">
+				<div
+					data-service-header
+					className="group/header flex items-center gap-3"
+				>
+					<ServiceBadge service={service} className="size-9" />
+					<div className="flex min-w-0 flex-1 flex-col">
+						<span className="flex items-center gap-2">
+							<span
+								title={service.name}
+								className="truncate text-base font-semibold tracking-[-0.01em]"
+							>
+								{service.name}
+							</span>
+							<ServiceStatus
+								status={service.status}
+								className="flex-none text-xs text-muted-foreground"
+								labelClassName="@max-md/header:sr-only"
+							/>
+						</span>
+						<span className="truncate text-xs text-muted-foreground">
+							{[
+								SERVICE_TYPE_OPTIONS.find((o) => o.value === service.type)
+									?.label,
+								service.serverName ?? "Dokploy server",
+							]
+								.filter(Boolean)
+								.join(" · ")}
+						</span>
+					</div>
+					<div className="flex shrink-0 items-center gap-1">
+						<div className={HEADER_TOOLS}>{menu}</div>
+						<ServiceActions
+							service={service}
+							appName={appName}
+							serverId={serverId}
+							composeType={composeType}
+						/>
+						{/* Without the "More actions" menu there is nowhere to move this to. */}
+						<div className="contents @max-2xl/header:group-has-[[data-more-actions]]/header:hidden">
+							<span aria-hidden className="mx-1 h-5 w-px bg-border" />
+							<Button
+								variant="outline"
+								size="icon-sm"
+								className="size-8 text-muted-foreground"
+								aria-label="Copy link"
+								onClick={() => {
+									copy(window.location.href);
+									toast.success("Link copied");
+								}}
+							>
+								<Link2 className="size-3.5" />
+							</Button>
+						</div>
+						<Button
+							variant="outline"
+							size="icon-sm"
+							className="ml-1 size-8 text-muted-foreground"
+							aria-label={isPage ? "Back to all services" : "Close panel"}
+							onClick={close}
+						>
+							<X className="size-4" />
+						</Button>
+					</div>
+				</div>
+				{description && (
+					<p className="text-[13px] text-muted-foreground">{description}</p>
+				)}
+				<div role="tablist" className={TAB_BAR}>
+					{tabs.map((s) => (
+						<button
+							key={s.id}
+							type="button"
+							role="tab"
+							aria-selected={s.id === current}
+							onClick={() => setTab(s.id)}
+							ref={s.id === current ? centerInTabBar : undefined}
+							className={tabItem(s.id === current)}
+						>
+							{s.label}
+						</button>
+					))}
+				</div>
+			</div>
+			<div className="flex min-h-0 flex-1 flex-col">
+				{current === "settings" ? (
+					<SettingsPage
+						key="settings"
+						sections={settings}
+						target={settingsTarget}
+					/>
+				) : (
+					<TabContent
+						key={current}
+						fill={tabs.find((s) => s.id === current)?.fill}
+					>
+						{tabs.find((s) => s.id === current)?.content}
+					</TabContent>
+				)}
+			</div>
+		</div>
+	);
+};
+
+const TabContent = ({
+	children,
+	fill,
+}: {
+	children: ReactNode;
+	fill?: boolean;
+}) => {
+	const ref = useSoloCard();
+	return (
+		<div
+			ref={ref}
+			className={cn(
+				"flex min-h-0 flex-1 flex-col gap-4 px-[22px] pt-4 pb-6",
+				fill ? "overflow-hidden" : "overflow-y-auto *:shrink-0",
+			)}
+		>
+			{children}
+		</div>
+	);
+};
+
+const SettingsSection = ({ section }: { section: Section }) => (
+	<section
+		id={`settings-${section.id}`}
+		data-settings-section={section.id}
+		className="flex flex-col gap-3"
+	>
+		<h3 className="app-label">{section.label}</h3>
+		<div className="flex flex-col gap-3">{section.content}</div>
+	</section>
+);
+
+const SettingsPage = ({
+	sections,
+	target,
+}: {
+	sections: Section[];
+	target?: string;
+}) => {
+	const scrollRef = useRef<HTMLDivElement>(null);
+	const [query, setQuery] = useState("");
+	const [hidden, setHidden] = useState<Set<string>>(new Set());
+
+	// scrollIntoView would also scroll the panel's overflow-hidden ancestors.
+	const scrollTo = (id: string) => {
+		const root = scrollRef.current;
+		const el = document.getElementById(`settings-${id}`);
+		if (!root || !el) return;
+		root.scrollTo({
+			top:
+				el.getBoundingClientRect().top -
+				root.getBoundingClientRect().top +
+				root.scrollTop -
+				16,
+		});
+	};
+
+	useEffect(() => {
+		if (target) scrollTo(target);
+	}, [target]);
+
+	useEffect(() => {
+		const root = scrollRef.current;
+		if (!root) return;
+		const q = query.trim().toLowerCase();
+		const next = new Set<string>();
+		for (const el of root.querySelectorAll<HTMLElement>(
+			"[data-settings-section]",
+		)) {
+			const id = el.dataset.settingsSection ?? "";
+			const match = !q || el.textContent?.toLowerCase().includes(q);
+			el.hidden = !match;
+			if (!match) next.add(id);
+		}
+		setHidden(next);
+	}, [query]);
+
+	return (
+		<div className="flex min-h-0 flex-1 flex-col">
+			<div className="px-[22px] pt-4 pb-2">
+				<label className="flex h-9 items-center gap-2 rounded-md border border-input bg-card px-3 text-muted-foreground transition-colors focus-within:border-muted-foreground/30 focus-within:text-foreground hover:border-muted-foreground/30">
+					<Search className="size-3.5 shrink-0" />
+					<input
+						type="search"
+						value={query}
+						onChange={(e) => setQuery(e.target.value)}
+						placeholder="Filter settings…"
+						className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+					/>
+				</label>
+			</div>
+			<div
+				ref={scrollRef}
+				className="@container min-h-0 flex-1 overflow-y-auto px-[22px] pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]"
+			>
+				<div className="flex flex-col gap-10 pb-12">
+					{sections.map((s) => (
+						<SettingsSection key={s.id} section={s} />
+					))}
+					{hidden.size === sections.length && (
+						<p className="py-10 text-center text-sm text-muted-foreground">
+							No settings match "{query}".
+						</p>
+					)}
+				</div>
+			</div>
+		</div>
+	);
+};

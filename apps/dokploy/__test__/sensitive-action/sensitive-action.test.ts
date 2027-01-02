@@ -1,33 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type SessionRow = {
-	userId: string;
+	activeOrganizationId: string | null;
 	createdAt: Date;
 	sensitiveVerifiedAt: Date | null;
 	impersonatedBy: string | null;
 };
 
 const state = vi.hoisted(() => ({
-	requiredForUser: true,
+	requiringOrgIds: new Set<string>(["org-1"]),
 	session: null as SessionRow | null,
 }));
 
-vi.mock("@dokploy/server/db", () => {
-	const chain = {
-		from: () => chain,
-		innerJoin: () => chain,
-		where: () => chain,
-		limit: async () => (state.requiredForUser ? [{ id: "member-1" }] : []),
-	};
-	return {
-		db: {
-			select: () => chain,
-			query: {
-				session: { findFirst: vi.fn(async () => state.session) },
+vi.mock("@dokploy/server/db", () => ({
+	db: {
+		query: {
+			session: { findFirst: vi.fn(async () => state.session) },
+			organization: {
+				findFirst: vi.fn(async () => {
+					const orgId = state.session?.activeOrganizationId;
+					return orgId
+						? {
+								requireSensitiveActionVerification:
+									state.requiringOrgIds.has(orgId),
+							}
+						: undefined;
+				}),
 			},
 		},
-	};
-});
+	},
+}));
 
 import {
 	consumeVerificationAttempt,
@@ -73,7 +75,7 @@ describe("isSessionFresh", () => {
 
 describe("isSensitiveActionAllowed", () => {
 	const staleSession = (overrides: Partial<SessionRow> = {}): SessionRow => ({
-		userId: "user-1",
+		activeOrganizationId: "org-1",
 		createdAt: minutesAgo(60),
 		sensitiveVerifiedAt: null,
 		impersonatedBy: null,
@@ -81,12 +83,22 @@ describe("isSensitiveActionAllowed", () => {
 	});
 
 	beforeEach(() => {
-		state.requiredForUser = true;
+		state.requiringOrgIds = new Set(["org-1"]);
 		state.session = staleSession();
 	});
 
-	it("allows everything when none of the user's organizations require it", async () => {
-		state.requiredForUser = false;
+	it("allows everything when the active organization does not require it", async () => {
+		state.requiringOrgIds = new Set();
+		expect(await check()).toBe(true);
+	});
+
+	it("ignores other organizations the user belongs to", async () => {
+		state.requiringOrgIds = new Set(["org-2"]);
+		expect(await check()).toBe(true);
+	});
+
+	it("allows sessions without an active organization", async () => {
+		state.session = staleSession({ activeOrganizationId: null });
 		expect(await check()).toBe(true);
 	});
 

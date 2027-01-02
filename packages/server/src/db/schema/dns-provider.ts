@@ -58,8 +58,7 @@ export const namecheapDnsConfigSchema = z.object({
 	providerType: z.literal("namecheap"),
 	apiUser: z.string().trim().min(1),
 	apiKey: z.string().trim().min(1),
-	clientIp: z.string().trim().pipe(z.ipv4()),
-	sandbox: z.boolean().default(false),
+	clientIp: z.string().trim().min(1),
 });
 
 export const dnsProviderConfigSchema = z.discriminatedUnion("providerType", [

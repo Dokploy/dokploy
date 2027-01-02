@@ -1,6 +1,7 @@
 import type { ApplicationNested, Domain } from "@dokploy/server";
 import {
 	assertPreviewMatchesAuthSettings,
+	buildAuthDomainRouter,
 	buildForwardAuthEnv,
 	buildForwardAuthMiddlewares,
 	createRouterConfig,
@@ -343,5 +344,30 @@ describe("assertPreviewMatchesAuthSettings", () => {
 				previewHttps: true,
 			}),
 		).not.toThrow();
+	});
+});
+
+describe("buildAuthDomainRouter", () => {
+	const router = (cfg: Parameters<typeof buildAuthDomainRouter>[0]) =>
+		buildAuthDomainRouter(cfg).http?.routers?.["forward-auth-oauth"];
+
+	test("HTTPS without a certificate provider stays on websecure without a resolver", () => {
+		const r = router({
+			authDomain: "auth.acme.com",
+			https: true,
+			certificateType: "none",
+		});
+		expect(r?.entryPoints).toEqual(["websecure"]);
+		expect(r?.tls).toEqual({});
+	});
+
+	test("HTTP stays on web without TLS", () => {
+		const r = router({
+			authDomain: "auth.acme.com",
+			https: false,
+			certificateType: "none",
+		});
+		expect(r?.entryPoints).toEqual(["web"]);
+		expect(r?.tls).toBeUndefined();
 	});
 });

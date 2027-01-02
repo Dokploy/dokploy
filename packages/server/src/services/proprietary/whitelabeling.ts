@@ -20,6 +20,10 @@ export interface PublicWhitelabelingConfig {
 	loginLogoLightUrl: string | null;
 	faviconLightUrl: string | null;
 	dualModeBranding: boolean;
+	loginHeading: string | null;
+	loginDescription: string | null;
+	loginTagline: string | null;
+	loginLogos: string[];
 }
 
 // Self-hosted is single-tenant; gate on the oldest organization's license,
@@ -72,5 +76,9 @@ export const getPublicWhitelabelingConfig =
 			faviconLightUrl: config.dualModeBranding
 				? (config.faviconLightUrl ?? null)
 				: null,
+			loginHeading: config.loginHeading ?? null,
+			loginDescription: config.loginDescription ?? null,
+			loginTagline: config.loginTagline ?? null,
+			loginLogos: config.loginLogos ?? [],
 		};
 	};

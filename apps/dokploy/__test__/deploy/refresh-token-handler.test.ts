@@ -1,5 +1,9 @@
-import type { NextApiRequest, NextApiResponse } from "next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	createNodeRequest,
+	createNodeResponse,
+	type RequestDescriptor,
+} from "../utils/node-http";
 
 const mocks = vi.hoisted(() => ({
 	applicationsFindFirst: vi.fn(),
@@ -38,35 +42,25 @@ vi.mock("@/server/queues/queueSetup", () => ({
 	},
 }));
 
+vi.mock("@/server/services/webhook-audit", () => ({
+	auditWebhookDeploy: vi.fn(),
+}));
+
 vi.mock("@/server/utils/deploy", () => ({
 	deploy: vi.fn(),
 }));
 
-import handler from "@/pages/api/deploy/[refreshToken]";
+import handler from "@/server/routes/deploy/refresh-token";
 
 const IMAGE = "ghcr.io/dokploy/app";
 
-const createResponse = () => {
-	const res = {
-		status: vi.fn(),
-		json: vi.fn(),
-	} as unknown as NextApiResponse & {
-		status: ReturnType<typeof vi.fn>;
-		json: ReturnType<typeof vi.fn>;
-	};
-
-	res.status.mockImplementation(() => res);
-	res.json.mockImplementation(() => res);
-
-	return res;
-};
+const createResponse = () => createNodeResponse();
 
 const createRequest = (headers: Record<string, string>, body: unknown) =>
 	({
-		query: { refreshToken: "refresh-token" },
 		headers,
 		body,
-	}) as unknown as NextApiRequest;
+	}) satisfies RequestDescriptor;
 
 // Trimmed from real deliveries for a single `docker/github-builder` push:
 // per-platform manifests and the index arrive untagged, tags arrive last
@@ -115,7 +109,7 @@ describe("Deploy webhook for docker applications", () => {
 	])("skips untagged registry_package events (%s)", async (_, mediaType) => {
 		const res = createResponse();
 
-		await handler(createRegistryPackageRequest("", mediaType), res);
+		await callHandler(createRegistryPackageRequest("", mediaType), res);
 
 		expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
 		expect(res.json).toHaveBeenCalledWith({
@@ -127,7 +121,7 @@ describe("Deploy webhook for docker applications", () => {
 	it("deploys registry_package events for the configured tag", async () => {
 		const res = createResponse();
 
-		await handler(createRegistryPackageRequest("latest", INDEX), res);
+		await callHandler(createRegistryPackageRequest("latest", INDEX), res);
 
 		expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
 		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
@@ -143,7 +137,7 @@ describe("Deploy webhook for docker applications", () => {
 	])("rejects registry_package events for other tags (%s)", async (tag) => {
 		const res = createResponse();
 
-		await handler(createRegistryPackageRequest(tag, INDEX), res);
+		await callHandler(createRegistryPackageRequest(tag, INDEX), res);
 
 		expect(res.status).toHaveBeenCalledExactlyOnceWith(301);
 		expect(mocks.queueAdd).not.toHaveBeenCalled();
@@ -152,34 +146,44 @@ describe("Deploy webhook for docker applications", () => {
 	it("deploys the configured image when the request has no image info", async () => {
 		const res = createResponse();
 
-		await handler(createRequest({}, {}), res);
+		await callHandler(createRequest({}, {}), res);
 
 		expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
 		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
 	});
 
-	it("deploys Docker Hub webhooks for the configured tag", async () => {
-		mocks.applicationsFindFirst.mockResolvedValue({
-			applicationId: "application-id",
-			sourceType: "docker",
-			dockerImage: "dokploy/app:latest",
-			autoDeploy: true,
-			serverId: null,
-		});
-		const res = createResponse();
+	it.each(["latest", "42"])(
+		"deploys Docker Hub webhooks for the configured tag %s",
+		async (tag) => {
+			mocks.applicationsFindFirst.mockResolvedValue({
+				applicationId: "application-id",
+				sourceType: "docker",
+				dockerImage: `dokploy/app:${tag}`,
+				autoDeploy: true,
+				serverId: null,
+			});
+			const res = createResponse();
 
-		await handler(
-			createRequest(
-				{ "user-agent": "Go-http-client/1.1" },
-				{
-					push_data: { tag: "latest" },
-					repository: { repo_name: "dokploy/app" },
-				},
-			),
-			res,
-		);
+			await callHandler(
+				createRequest(
+					{ "user-agent": "Go-http-client/1.1" },
+					{
+						push_data: { tag },
+						repository: { repo_name: "dokploy/app" },
+					},
+				),
+				res,
+			);
 
-		expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
-		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
-	});
+			expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+			expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
+		},
+	);
 });
+
+function callHandler(
+	req: RequestDescriptor,
+	res: ReturnType<typeof createNodeResponse>,
+) {
+	return handler(createNodeRequest(req), res, "refresh-token");
+}

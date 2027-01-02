@@ -1,5 +1,5 @@
 {
-  "id": "dd101507-96c6-4ad2-a954-de38e3f5b9a8",
+  "id": "b7a3ba2e-76f2-4c98-83d0-a62b57e864f2",
   "prevId": "414c13e9-e943-4fb8-be78-d561590f6769",
   "version": "7",
   "dialect": "postgresql",
@@ -1298,6 +1298,12 @@
         },
         "cpuLimit": {
           "name": "cpuLimit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shmSize": {
+          "name": "shmSize",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -4461,6 +4467,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "shmSize": {
+          "name": "shmSize",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "externalPort": {
           "name": "externalPort",
           "type": "integer",
@@ -4709,6 +4721,12 @@
         },
         "cpuLimit": {
           "name": "cpuLimit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shmSize": {
+          "name": "shmSize",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -5196,6 +5214,12 @@
         },
         "cpuLimit": {
           "name": "cpuLimit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shmSize": {
+          "name": "shmSize",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -6557,6 +6581,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "shmSize": {
+          "name": "shmSize",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "applicationStatus": {
           "name": "applicationStatus",
           "type": "applicationStatus",
@@ -7054,6 +7084,12 @@
         },
         "cpuLimit": {
           "name": "cpuLimit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shmSize": {
+          "name": "shmSize",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -9423,8 +9459,7 @@
         "route53",
         "porkbun",
         "infomaniak",
-        "ovh",
-        "namecheap"
+        "ovh"
       ]
     },
     "public.domainType": {

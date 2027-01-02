@@ -2,9 +2,10 @@ import {
 	applications,
 	compose,
 	deployments,
+	previewDeployments,
 	schedules,
 } from "@dokploy/server/db/schema";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
 import { db } from "../../db/index";
 
 export const initCancelDeployments = async () => {
@@ -29,18 +30,16 @@ export const initCancelDeployments = async () => {
 			)
 			.map((deployment) => deployment.deploymentId);
 
-		if (deploymentIdsToCancel.length === 0) {
-			console.log("Cancelled 0 deployments");
-			return;
-		}
-
-		const result = await db
-			.update(deployments)
-			.set({
-				status: "cancelled",
-			})
-			.where(inArray(deployments.deploymentId, deploymentIdsToCancel))
-			.returning();
+		const result =
+			deploymentIdsToCancel.length > 0
+				? await db
+						.update(deployments)
+						.set({
+							status: "cancelled",
+						})
+						.where(inArray(deployments.deploymentId, deploymentIdsToCancel))
+						.returning()
+				: [];
 
 		const applicationIds = [
 			...new Set(
@@ -56,20 +55,52 @@ export const initCancelDeployments = async () => {
 					.filter((id): id is string => !!id),
 			),
 		];
+		const previewDeploymentIds = [
+			...new Set(
+				result
+					.map((deployment) => deployment.previewDeploymentId)
+					.filter((id): id is string => !!id),
+			),
+		];
 
-		if (applicationIds.length > 0) {
-			await db
-				.update(applications)
-				.set({ applicationStatus: "idle" })
-				.where(inArray(applications.applicationId, applicationIds));
-		}
+		await db
+			.update(applications)
+			.set({ applicationStatus: "idle" })
+			.where(
+				applicationIds.length > 0
+					? or(
+							eq(applications.applicationStatus, "running"),
+							inArray(applications.applicationId, applicationIds),
+						)
+					: eq(applications.applicationStatus, "running"),
+			);
 
-		if (composeIds.length > 0) {
-			await db
-				.update(compose)
-				.set({ composeStatus: "idle" })
-				.where(inArray(compose.composeId, composeIds));
-		}
+		await db
+			.update(compose)
+			.set({ composeStatus: "idle" })
+			.where(
+				composeIds.length > 0
+					? or(
+							eq(compose.composeStatus, "running"),
+							inArray(compose.composeId, composeIds),
+						)
+					: eq(compose.composeStatus, "running"),
+			);
+
+		await db
+			.update(previewDeployments)
+			.set({ previewStatus: "idle" })
+			.where(
+				previewDeploymentIds.length > 0
+					? or(
+							eq(previewDeployments.previewStatus, "running"),
+							inArray(
+								previewDeployments.previewDeploymentId,
+								previewDeploymentIds,
+							),
+						)
+					: eq(previewDeployments.previewStatus, "running"),
+			);
 
 		console.log(`Cancelled ${result.length} deployments`);
 	} catch (error) {

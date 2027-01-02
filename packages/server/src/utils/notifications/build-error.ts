@@ -1,9 +1,7 @@
 import { db } from "@dokploy/server/db";
 import { notifications } from "@dokploy/server/db/schema";
-import BuildFailedEmail from "@dokploy/server/emails/emails/build-failed";
-import { render } from "@react-email/components";
 import { format } from "date-fns";
-import { and, eq } from "drizzle-orm";
+import { and, arrayContains, eq, isNull, or } from "drizzle-orm";
 import {
 	escapeHtml,
 	formatTelegramErrorMessage,
@@ -28,6 +26,7 @@ interface Props {
 	errorMessage: string;
 	buildLink: string;
 	organizationId: string;
+	projectId: string;
 }
 
 export const sendBuildErrorNotifications = async ({
@@ -37,6 +36,7 @@ export const sendBuildErrorNotifications = async ({
 	errorMessage,
 	buildLink,
 	organizationId,
+	projectId,
 }: Props) => {
 	const date = new Date();
 	const unixDate = ~~(Number(date) / 1000);
@@ -44,6 +44,10 @@ export const sendBuildErrorNotifications = async ({
 		where: and(
 			eq(notifications.appBuildError, true),
 			eq(notifications.organizationId, organizationId),
+			or(
+				isNull(notifications.projectIds),
+				arrayContains(notifications.projectIds, [projectId]),
+			),
 		),
 		with: {
 			email: true,
@@ -78,6 +82,10 @@ export const sendBuildErrorNotifications = async ({
 		} = notification;
 		try {
 			if (email || resend) {
+				const { render } = await import("@react-email/components");
+				const { default: BuildFailedEmail } = await import(
+					"@dokploy/server/emails/emails/build-failed"
+				);
 				const template = await render(
 					BuildFailedEmail({
 						projectName,

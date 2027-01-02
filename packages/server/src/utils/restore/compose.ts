@@ -3,7 +3,11 @@ import type { Compose } from "@dokploy/server/services/compose";
 import type { Destination } from "@dokploy/server/services/destination";
 import { quote } from "shell-quote";
 import type { z } from "zod";
-import { getS3Credentials } from "../backups/utils";
+import {
+	getDownloadRemote,
+	getRcloneFlags,
+	getS3CredentialsOptions,
+} from "../backups/utils";
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 import { getRestoreCommand } from "./utils";
 
@@ -24,9 +28,12 @@ export const restoreComposeBackup = async (
 		}
 		const { serverId, appName, composeType } = compose;
 
-		const rcloneFlags = getS3Credentials(destination);
-		const bucketPath = `:s3:${destination.bucket}`;
-		const backupPath = `${bucketPath}/${backupInput.backupFile}`;
+		const backupPath = getDownloadRemote(destination, backupInput.backupFile);
+		const rcloneFlags = getRcloneFlags(
+			destination,
+			backupPath,
+			await getS3CredentialsOptions(serverId),
+		);
 		let rcloneCommand = `rclone cat ${rcloneFlags.join(" ")} ${quote([backupPath])} | gunzip`;
 
 		if (backupInput.metadata?.mongo) {
@@ -74,7 +81,7 @@ export const restoreComposeBackup = async (
 			},
 			restoreType: composeType,
 			rcloneCommand,
-			backupFile: backupInput.backupFile,
+			backupFile: backupInput.backupFile.replace(/\.bin$/, ""),
 		});
 
 		emit("Starting restore...");
@@ -85,7 +92,7 @@ export const restoreComposeBackup = async (
 		if (serverId) {
 			await execAsyncRemote(serverId, restoreCommand);
 		} else {
-			await execAsync(restoreCommand);
+			await execAsync(restoreCommand, { shell: "/bin/bash" });
 		}
 
 		emit("Restore completed successfully!");

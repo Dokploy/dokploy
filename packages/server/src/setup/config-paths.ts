@@ -16,7 +16,6 @@ export const setupDirectories = () => {
 		DYNAMIC_TRAEFIK_PATH,
 		LOGS_PATH,
 		MAIN_TRAEFIK_PATH,
-		MONITORING_PATH,
 		SSH_PATH,
 		SCHEDULES_PATH,
 		VOLUME_BACKUPS_PATH,
@@ -29,7 +28,6 @@ export const setupDirectories = () => {
 		APPLICATIONS_PATH,
 		SSH_PATH,
 		CERTIFICATES_PATH,
-		MONITORING_PATH,
 		SCHEDULES_PATH,
 		VOLUME_BACKUPS_PATH,
 	];

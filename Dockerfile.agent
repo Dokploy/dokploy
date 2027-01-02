@@ -1,0 +1,13 @@
+# syntax=docker/dockerfile:1
+FROM --platform=$BUILDPLATFORM golang:1.25-alpine3.22 AS builder
+ARG TARGETOS
+ARG TARGETARCH
+
+WORKDIR /src
+COPY apps/agent/ .
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w" -o /agent .
+
+FROM scratch
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=builder /agent /agent
+ENTRYPOINT ["/agent"]
