@@ -1,4 +1,3 @@
-import { useSearch } from "@tanstack/react-router";
 import { ShowClusterSettings } from "~/components/dashboard/application/advanced/cluster/show-cluster-settings";
 import { ShowHighAvailability } from "~/components/dashboard/application/advanced/cluster/show-high-availability";
 import { AddCommand } from "~/components/dashboard/application/advanced/general/add-command";
@@ -26,10 +25,11 @@ import { api } from "~/utils/api";
 import { ServiceMonitoring } from "./service-monitoring";
 import { ServicePanel } from "./service-panel";
 import type { CanvasService } from "./services";
+import { useDeployment } from "./use-deployment";
 
 export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 	const applicationId = service.id;
-	const { deployment } = useSearch({ from: "/_app/project/$projectId" });
+	const { deployment, setDeployment } = useDeployment();
 	const { data } = api.application.one.useQuery(
 		{ applicationId },
 		{ refetchInterval: 5000 },
@@ -66,7 +66,8 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 							type="application"
 							serverId={serverId}
 							refreshToken={data?.refreshToken || ""}
-							initialOpenId={deployment}
+							openId={deployment}
+							onOpenIdChange={setDeployment}
 							isDeploying={service.status === "running"}
 						/>
 					),
