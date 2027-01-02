@@ -45,6 +45,7 @@ const providerLabels = {
 	infomaniak: "Infomaniak",
 	ovh: "OVHcloud",
 	hetzner: "Hetzner",
+	digitalocean: "DigitalOcean",
 } as const;
 
 const ovhEndpointLabels = {
@@ -86,6 +87,12 @@ const providerHints: Record<ProviderType, ReactNode> = {
 	),
 	hetzner:
 		"Read & Write token from your Hetzner Console project, under Security → API tokens.",
+	digitalocean: (
+		<>
+			Token from cloud.digitalocean.com/account/api/tokens with the{" "}
+			<code>domain</code> create, read, update and delete scopes.
+		</>
+	),
 };
 
 const DnsProviderSchema = z.object({
@@ -102,6 +109,7 @@ const DnsProviderSchema = z.object({
 		"infomaniak",
 		"ovh",
 		"hetzner",
+		"digitalocean",
 	]),
 	apiToken: z.string(),
 	accessKeyId: z.string(),
@@ -173,6 +181,11 @@ const buildConfig = (data: DnsProviderForm) => {
 		case "hetzner":
 			return {
 				providerType: "hetzner" as const,
+				apiToken: data.apiToken,
+			};
+		case "digitalocean":
+			return {
+				providerType: "digitalocean" as const,
 				apiToken: data.apiToken,
 			};
 	}
@@ -247,6 +260,9 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					zone: provider.config.zone ?? "",
 				}),
 				...(provider.config.providerType === "hetzner" && {
+					apiToken: provider.config.apiToken,
+				}),
+				...(provider.config.providerType === "digitalocean" && {
 					apiToken: provider.config.apiToken,
 				}),
 			});
@@ -397,6 +413,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 											providerType !== "cloudflare" &&
 												providerType !== "infomaniak" &&
 												providerType !== "hetzner" &&
+												providerType !== "digitalocean" &&
 												"sm:col-span-2",
 										)}
 									>
@@ -410,7 +427,8 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 							/>
 							{(providerType === "cloudflare" ||
 								providerType === "infomaniak" ||
-								providerType === "hetzner") &&
+								providerType === "hetzner" ||
+								providerType === "digitalocean") &&
 								textField("apiToken", "API token", true)}
 							{providerType === "route53" && (
 								<>
