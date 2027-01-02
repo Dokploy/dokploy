@@ -24,6 +24,7 @@ const SENSITIVE_FIELDS: Record<DnsProviderConfig["providerType"], string[]> = {
 	digitalocean: ["apiToken"],
 	hostinger: ["apiToken"],
 	parspack: ["apiToken"],
+	arvancloud: ["apiToken"],
 };
 
 export const maskDnsProviderConfig = (

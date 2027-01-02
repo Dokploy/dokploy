@@ -48,6 +48,7 @@ const providerLabels = {
 	digitalocean: "DigitalOcean",
 	hostinger: "Hostinger",
 	parspack: "Parspack",
+	arvancloud: "ArvanCloud",
 } as const;
 
 const ovhEndpointLabels = {
@@ -97,6 +98,12 @@ const providerHints: Record<ProviderType, ReactNode> = {
 	),
 	hostinger: "Create the token in hPanel → Account → API.",
 	parspack: "Parspack API token with access to CDN zones and DNS records.",
+	arvancloud: (
+		<>
+			API key of a machine user from panel.arvancloud.ir, without the{" "}
+			<code>Apikey</code> prefix.
+		</>
+	),
 };
 
 const DnsProviderSchema = z.object({
@@ -116,6 +123,7 @@ const DnsProviderSchema = z.object({
 		"digitalocean",
 		"hostinger",
 		"parspack",
+		"arvancloud",
 	]),
 	apiToken: z.string(),
 	accessKeyId: z.string(),
@@ -204,6 +212,11 @@ const buildConfig = (data: DnsProviderForm) => {
 				providerType: "parspack" as const,
 				apiToken: data.apiToken,
 			};
+		case "arvancloud":
+			return {
+				providerType: "arvancloud" as const,
+				apiToken: data.apiToken,
+			};
 	}
 };
 
@@ -285,6 +298,9 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					apiToken: provider.config.apiToken,
 				}),
 				...(provider.config.providerType === "parspack" && {
+					apiToken: provider.config.apiToken,
+				}),
+				...(provider.config.providerType === "arvancloud" && {
 					apiToken: provider.config.apiToken,
 				}),
 			});
@@ -438,6 +454,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 												providerType !== "digitalocean" &&
 												providerType !== "hostinger" &&
 												providerType !== "parspack" &&
+												providerType !== "arvancloud" &&
 												"sm:col-span-2",
 										)}
 									>
@@ -454,7 +471,8 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 								providerType === "hetzner" ||
 								providerType === "digitalocean" ||
 								providerType === "hostinger" ||
-								providerType === "parspack") &&
+								providerType === "parspack" ||
+								providerType === "arvancloud") &&
 								textField("apiToken", "API token", true)}
 							{providerType === "route53" && (
 								<>

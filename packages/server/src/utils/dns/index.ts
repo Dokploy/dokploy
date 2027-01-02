@@ -1,4 +1,5 @@
 import type { DnsProviderConfig } from "@dokploy/server/db/schema";
+import { arvancloudClient } from "./arvancloud";
 import { cloudflareClient } from "./cloudflare";
 import { digitaloceanClient } from "./digitalocean";
 import { hetznerClient } from "./hetzner";
@@ -20,6 +21,7 @@ const clients: Record<DnsProviderConfig["providerType"], DnsClient> = {
 	digitalocean: digitaloceanClient as DnsClient,
 	hostinger: hostingerClient as DnsClient,
 	parspack: parspackClient as DnsClient,
+	arvancloud: arvancloudClient as DnsClient,
 };
 
 export const getDnsClient = (providerType: DnsProviderConfig["providerType"]) =>

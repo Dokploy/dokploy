@@ -27,6 +27,7 @@ const providerLabels: Record<string, string> = {
 	digitalocean: "DigitalOcean",
 	hostinger: "Hostinger",
 	parspack: "Parspack",
+	arvancloud: "ArvanCloud",
 };
 
 export const ShowDnsProviders = () => {

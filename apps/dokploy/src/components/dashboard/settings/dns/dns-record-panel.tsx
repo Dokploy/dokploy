@@ -176,7 +176,8 @@ export const DnsRecordPanel = ({
 		provider?.providerType === "cloudflare" && PROXIABLE_TYPES.includes(type);
 	const supportsMultipleValues =
 		provider?.providerType === "route53" ||
-		provider?.providerType === "hetzner";
+		provider?.providerType === "hetzner" ||
+		(provider?.providerType === "arvancloud" && ["A", "AAAA"].includes(type));
 	const usesAutomaticTtl = canProxy && proxied;
 
 	const onSubmit = async (data: DnsRecordForm) => {
