@@ -65,6 +65,41 @@ const getCloudServerId = (metadata?: Stripe.Metadata | null) =>
 		? (metadata.cloudServerId ?? null)
 		: null;
 
+type InvoiceSubscriptionDetails = {
+	metadata?: Stripe.Metadata | null;
+	subscription?: string | Stripe.Subscription | null;
+};
+
+// Basil moved invoice.subscription_details and invoice.subscription under
+// invoice.parent.subscription_details; read both so the routing does not depend
+// on the API version the webhook endpoint is pinned to.
+export const getInvoiceSubscriptionDetails = (
+	invoice: Stripe.Invoice,
+): InvoiceSubscriptionDetails | null => {
+	const parent = (
+		invoice as Stripe.Invoice & {
+			parent?: {
+				subscription_details?: InvoiceSubscriptionDetails | null;
+			} | null;
+		}
+	).parent;
+	return (
+		parent?.subscription_details ??
+		(invoice.subscription_details as InvoiceSubscriptionDetails | null) ??
+		null
+	);
+};
+
+export const getInvoiceSubscriptionId = (
+	invoice: Stripe.Invoice,
+): string | null => {
+	const subscription =
+		getInvoiceSubscriptionDetails(invoice)?.subscription ??
+		invoice.subscription;
+	if (typeof subscription === "string") return subscription;
+	return subscription?.id ?? null;
+};
+
 const getOrCreateStripeCustomer = async (ownerId: string, stripe: Stripe) => {
 	const owner = await findUserById(ownerId);
 
@@ -624,9 +659,9 @@ const chargeExtraBandwidth = async (
 	stripe: Stripe,
 	invoice: Stripe.Invoice,
 ) => {
-	const stored = await findCloudServerBySubscriptionId(
-		invoice.subscription as string,
-	);
+	const subscriptionId = getInvoiceSubscriptionId(invoice);
+	if (!subscriptionId) return;
+	const stored = await findCloudServerBySubscriptionId(subscriptionId);
 	const plan = DOKPLOY_PLANS.find((p) => p.id === stored?.plan);
 	if (!stored || !plan) return;
 
@@ -679,7 +714,7 @@ export const handleCloudServerEvent = async (
 		}
 		case "invoice.created": {
 			const invoice = event.data.object;
-			if (!getCloudServerId(invoice.subscription_details?.metadata)) {
+			if (!getCloudServerId(getInvoiceSubscriptionDetails(invoice)?.metadata)) {
 				return false;
 			}
 			if (invoice.billing_reason === "subscription_cycle") {
@@ -691,7 +726,7 @@ export const handleCloudServerEvent = async (
 		case "invoice.payment_failed":
 			// Suspension and resume follow the subscription status, invoices only need to stay away from the plan logic.
 			return !!getCloudServerId(
-				event.data.object.subscription_details?.metadata,
+				getInvoiceSubscriptionDetails(event.data.object)?.metadata,
 			);
 		default:
 			return false;
