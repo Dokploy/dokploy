@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { findServerById } from "@dokploy/server/services/server";
 import type { ClientChannel } from "ssh2";
 import { openSshChannel } from "./sshPool";
@@ -17,6 +18,10 @@ export const openProcessStream = async (
 ): Promise<ProcessStream> => {
 	if (!serverId) {
 		const child = spawn("sh", ["-c", command]);
+		if (child.pid === undefined) {
+			const [error] = await once(child, "error");
+			throw error;
+		}
 		const exit = new Promise<number>((resolve, reject) => {
 			child.once("error", reject);
 			child.once("close", (code) => resolve(code ?? 1));
@@ -69,7 +74,14 @@ export const pipeBetweenServers = async ({
 	to.stdout.resume();
 	to.stdin.on("error", () => {});
 
-	const from = await openProcessStream(source.serverId, source.command);
+	const from = await openProcessStream(source.serverId, source.command).catch(
+		(error) => {
+			to.exit.catch(() => {});
+			to.stdin.end();
+			to.close();
+			throw error;
+		},
+	);
 	const sourceError = collectOutput(from.stderr);
 	let bytes = 0;
 	from.stdout.on("data", (chunk: Buffer) => {

@@ -6,6 +6,7 @@ import {
 	createDeploymentSchedule,
 	updateDeployment,
 	updateDeploymentStatus,
+	writeDeploymentErrorLog,
 } from "@dokploy/server/services/deployment";
 import {
 	assertScheduleTarget,
@@ -15,8 +16,10 @@ import {
 } from "@dokploy/server/services/schedule";
 import { scheduledJobs, scheduleJob as scheduleJobNode } from "node-schedule";
 import { quote } from "shell-quote";
+import { findServiceContainerOnOtherNode } from "../docker/swarm-node";
 import { getComposeContainer, getServiceContainer } from "../docker/utils";
 import { execAsyncRemote } from "../process/execAsync";
+import { pipeBetweenServers } from "../process/remoteStream";
 import { spawnAsync } from "../process/spawnAsync";
 
 export const scheduleJob = (schedule: Schedule) => {
@@ -71,6 +74,7 @@ export const runCommand = async (scheduleId: string) => {
 		if (isServiceSchedule(scheduleType)) {
 			let containerId = "";
 			let serverId = "";
+			let hint = "make sure the service is running";
 			if (scheduleType === "application" && application) {
 				const container = await getServiceContainer(
 					application.appName,
@@ -94,13 +98,51 @@ export const runCommand = async (scheduleId: string) => {
 				serverId = database.serverId || "";
 			}
 
+			const swarmService =
+				scheduleType === "application" ? application : database;
+			if (!containerId && swarmService && (serverId || !IS_CLOUD)) {
+				const found = await findServiceContainerOnOtherNode(
+					swarmService.appName,
+					swarmService.serverId,
+					swarmService.environment.project.organizationId,
+				);
+				if (found && "containerId" in found) {
+					// The log stays on the service's own server, wherever the command runs.
+					await pipeBetweenServers({
+						source: {
+							serverId: found.serverId,
+							command: `{
+								echo "Running scheduled command on another swarm node";
+								docker exec ${quote([found.containerId])} ${quote([shellType])} -c ${quote([command])} || {
+									echo "❌ Command failed";
+									exit 1;
+								}
+								echo "✅ Command executed successfully";
+							} 2>&1`,
+						},
+						target: {
+							serverId: serverId || null,
+							command: `cat >> ${quote([deployment.logPath])}`,
+						},
+					}).catch(async (error) => {
+						await writeDeploymentErrorLog(deployment, serverId, error);
+						throw error;
+					});
+					await updateDeploymentStatus(deployment.deploymentId, "done");
+					return { ...deployment, status: "done" as const };
+				}
+				if (found) {
+					hint = `it runs on the swarm node '${found.node}'. Add that node to Dokploy as a remote server, or check its connection if it is already added`;
+				}
+			}
+
 			if (!containerId) {
 				const target = database
 					? `${scheduleType} database '${database.name}'`
 					: scheduleType === "compose"
 						? `service '${serviceName}' of compose '${compose?.name}'`
 						: `application '${application?.appName}'`;
-				const message = `Container not found for ${target}, make sure the service is running`;
+				const message = `Container not found for ${target}, ${hint}`;
 				if (serverId) {
 					await execAsyncRemote(
 						serverId,
