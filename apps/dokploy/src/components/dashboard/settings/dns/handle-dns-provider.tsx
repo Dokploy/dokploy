@@ -44,6 +44,7 @@ const providerLabels = {
 	porkbun: "Porkbun",
 	infomaniak: "Infomaniak",
 	ovh: "OVHcloud",
+	hetzner: "Hetzner",
 	parspack: "Parspack",
 } as const;
 
@@ -84,6 +85,8 @@ const providerHints: Record<ProviderType, ReactNode> = {
 			<code>/domain/zone/*</code>. The first right must be granted on its own.
 		</>
 	),
+	hetzner:
+		"Read & Write token from your Hetzner Console project, under Security → API tokens.",
 	parspack: "Parspack API token with access to CDN zones and DNS records.",
 };
 
@@ -100,6 +103,7 @@ const DnsProviderSchema = z.object({
 		"porkbun",
 		"infomaniak",
 		"ovh",
+		"hetzner",
 		"parspack",
 	]),
 	apiToken: z.string(),
@@ -168,6 +172,11 @@ const buildConfig = (data: DnsProviderForm) => {
 				applicationSecret: data.applicationSecret,
 				consumerKey: data.consumerKey,
 				zone: data.zone.trim() || undefined,
+			};
+		case "hetzner":
+			return {
+				providerType: "hetzner" as const,
+				apiToken: data.apiToken,
 			};
 		case "parspack":
 			return {
@@ -244,6 +253,9 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					applicationSecret: provider.config.applicationSecret,
 					consumerKey: provider.config.consumerKey,
 					zone: provider.config.zone ?? "",
+				}),
+				...(provider.config.providerType === "hetzner" && {
+					apiToken: provider.config.apiToken,
 				}),
 				...(provider.config.providerType === "parspack" && {
 					apiToken: provider.config.apiToken,
@@ -395,6 +407,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 										className={cn(
 											providerType !== "cloudflare" &&
 												providerType !== "infomaniak" &&
+												providerType !== "hetzner" &&
 												providerType !== "parspack" &&
 												"sm:col-span-2",
 										)}
@@ -409,6 +422,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 							/>
 							{(providerType === "cloudflare" ||
 								providerType === "infomaniak" ||
+								providerType === "hetzner" ||
 								providerType === "parspack") &&
 								textField("apiToken", "API token", true)}
 							{providerType === "route53" && (

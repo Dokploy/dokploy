@@ -1,5 +1,6 @@
 import type { DnsProviderConfig } from "@dokploy/server/db/schema";
 import { cloudflareClient } from "./cloudflare";
+import { hetznerClient } from "./hetzner";
 import { infomaniakClient } from "./infomaniak";
 import { ovhClient } from "./ovh";
 import { parspackClient } from "./parspack";
@@ -13,6 +14,7 @@ const clients: Record<DnsProviderConfig["providerType"], DnsClient> = {
 	porkbun: porkbunClient as DnsClient,
 	infomaniak: infomaniakClient as DnsClient,
 	ovh: ovhClient as DnsClient,
+	hetzner: hetznerClient as DnsClient,
 	parspack: parspackClient as DnsClient,
 };
 
